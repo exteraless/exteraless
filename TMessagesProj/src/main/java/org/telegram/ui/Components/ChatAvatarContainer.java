@@ -76,6 +76,7 @@ import org.telegram.ui.Stories.StoriesUtilities;
 import org.telegram.ui.TopicsFragment;
 import org.telegram.ui.community.CommunityArrowDrawable;
 
+import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 import me.vkryl.android.animator.BoolAnimator;
@@ -1185,56 +1186,66 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
         titleTextView.setText(value);
         titleTextView.setScrollNonFitText(scrollable || isCentered());
-        rightDrawableIsScam = false;
+        Drawable oldRightDrawable = titleTextView.getRightDrawable();
+        if (oldRightDrawable instanceof AnimatedEmojiDrawable.WrapSizeDrawable && ((AnimatedEmojiDrawable.WrapSizeDrawable) oldRightDrawable).getDrawable() instanceof AnimatedEmojiDrawable) {
+            ((AnimatedEmojiDrawable) ((AnimatedEmojiDrawable.WrapSizeDrawable) oldRightDrawable).getDrawable()).removeView(titleTextView);
+        }
+        Drawable oldRightDrawable2 = titleTextView.getRightDrawable2();
+        if (oldRightDrawable2 instanceof AnimatedEmojiDrawable.WrapSizeDrawable && ((AnimatedEmojiDrawable.WrapSizeDrawable) oldRightDrawable2).getDrawable() instanceof AnimatedEmojiDrawable) {
+            ((AnimatedEmojiDrawable) ((AnimatedEmojiDrawable.WrapSizeDrawable) oldRightDrawable2).getDrawable()).removeView(titleTextView);
+        }
+        rightDrawableContentDescription = null;
+        rightDrawable2ContentDescription = null;
+        rightDrawableIsScamOrVerified = false;
+        rightDrawableIsScam = scam || fake;
+        titleTextView.setRightDrawableTopPadding(0);
+        ArrayList<Drawable> badges = new ArrayList<>();
         if (scam || fake) {
-            rightDrawableIsScam = true;
-            if (!(titleTextView.getRightDrawable() instanceof ScamDrawable)) {
-                ScamDrawable drawable = new ScamDrawable(11, scam ? 0 : 1);
-                drawable.setColor(getThemedColor(Theme.key_actionBarDefaultSubtitle));
-                titleTextView.setRightDrawable2(drawable);
-//                titleTextView.setRightPadding(0);
-                rightDrawable2ContentDescription = getString(R.string.ScamMessage);
-                rightDrawableIsScamOrVerified = true;
-            }
+            ScamDrawable drawable = new ScamDrawable(11, scam ? 0 : 1);
+            drawable.setColor(getThemedColor(Theme.key_actionBarDefaultSubtitle));
+            badges.add(drawable);
+            rightDrawable2ContentDescription = getString(R.string.ScamMessage);
+            rightDrawableIsScamOrVerified = true;
         } else if (verified) {
             verifiedBackground = getResources().getDrawable(R.drawable.verified_area).mutate();
             ThemeBind.drawableColorFilter(this, verifiedBackground, Theme.key_profile_verifiedBackground, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             verifiedCheck = getResources().getDrawable(R.drawable.verified_check).mutate();
             ThemeBind.drawableColorFilter(this, verifiedCheck, Theme.key_profile_verifiedCheck, resourcesProvider, PorterDuff.Mode.MULTIPLY);
-            Drawable verifiedDrawable = new CombinedDrawable(verifiedBackground, verifiedCheck);
-            titleTextView.setRightDrawable2(verifiedDrawable);
-            rightDrawableIsScamOrVerified = true;
+            badges.add(new CombinedDrawable(verifiedBackground, verifiedCheck));
             rightDrawable2ContentDescription = getString(R.string.AccDescrVerified);
-        } else if (titleTextView.getRightDrawable() instanceof ScamDrawable) {
-            titleTextView.setRightDrawable2(null);
-            rightDrawableIsScamOrVerified = false;
-            rightDrawable2ContentDescription = null;
+            rightDrawableIsScamOrVerified = true;
         }
-        if (premium || DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0) {
-            if (titleTextView.getRightDrawable() instanceof AnimatedEmojiDrawable.WrapSizeDrawable &&
-                ((AnimatedEmojiDrawable.WrapSizeDrawable) titleTextView.getRightDrawable()).getDrawable() instanceof AnimatedEmojiDrawable) {
-                ((AnimatedEmojiDrawable) ((AnimatedEmojiDrawable.WrapSizeDrawable) titleTextView.getRightDrawable()).getDrawable()).removeView(titleTextView);
-            }
-            if (DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0) {
-                emojiStatusDrawable.set(DialogObject.getEmojiStatusDocumentId(emojiStatus), animated);
-            } else if (premium) {
-                emojiStatusDefaultDrawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.msg_premium_liststar).mutate();
-                ThemeBind.drawableColorFilter(this, emojiStatusDefaultDrawable, Theme.key_profile_verifiedBackground, resourcesProvider, PorterDuff.Mode.MULTIPLY);
-                emojiStatusDrawable.set(emojiStatusDefaultDrawable, animated);
-            } else {
-                emojiStatusDrawable.set((Drawable) null, animated);
-            }
+        Drawable primaryDrawable;
+        Drawable secondaryDrawable = null;
+        long emojiStatusId = DialogObject.getEmojiStatusDocumentId(emojiStatus);
+        if (emojiStatusId != 0) {
+            emojiStatusDrawable.set(emojiStatusId, animated);
             emojiStatusDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
-            titleTextView.setRightDrawable(emojiStatusDrawable);
-            rightDrawableIsScamOrVerified = false;
+            primaryDrawable = emojiStatusDrawable;
             rightDrawableContentDescription = getString(R.string.AccDescrPremium);
-            if (isCentered()) {
-                titleTextView.setRightDrawable2(null);
+            if (!badges.isEmpty()) {
+                secondaryDrawable = badges.get(0);
+            }
+        } else if (premium) {
+            emojiStatusDefaultDrawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.msg_premium_liststar).mutate();
+            ThemeBind.drawableColorFilter(this, emojiStatusDefaultDrawable, Theme.key_profile_verifiedBackground, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+            emojiStatusDrawable.set(emojiStatusDefaultDrawable, animated);
+            emojiStatusDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
+            primaryDrawable = emojiStatusDrawable;
+            rightDrawableContentDescription = getString(R.string.AccDescrPremium);
+            if (!badges.isEmpty()) {
+                secondaryDrawable = badges.get(0);
             }
         } else {
-            titleTextView.setRightDrawable(null);
-            rightDrawableContentDescription = null;
+            primaryDrawable = !badges.isEmpty() ? badges.get(0) : null;
+            secondaryDrawable = badges.size() > 1 ? badges.get(1) : null;
+            if (primaryDrawable != null && secondaryDrawable == null) {
+                rightDrawableContentDescription = rightDrawable2ContentDescription;
+                rightDrawable2ContentDescription = null;
+            }
         }
+        titleTextView.setRightDrawable(primaryDrawable);
+        titleTextView.setRightDrawable2(secondaryDrawable);
         checkActionBar(animated);
     }
 
