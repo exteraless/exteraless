@@ -41,8 +41,6 @@ import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-import xyz.nextalone.nagram.NaConfig;
-
 public class ChatThemeController extends BaseController {
 
     private final long reloadTimeoutMs = 2 * 60 * 60 * 1000;
@@ -378,9 +376,6 @@ public class ChatThemeController extends BaseController {
         // Перенос exteraGram 12.9.0:ChatThemeController:950 — «Индивидуальные
         // темы в чатах». NagramX-условие рядом про своё: показ обоев премиума.
         if (!AppearanceConfig.customThemes()) {
-            return null;
-        }
-        if (!NaConfig.INSTANCE.getPremiumItemCustomWallpaper().Bool()) {
             return null;
         }
         if (dialogId >= 0) {

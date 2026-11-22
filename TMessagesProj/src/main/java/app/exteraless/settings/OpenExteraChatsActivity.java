@@ -264,9 +264,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private int actionBarForwardRow = -1;
     private int premiumElementsGroupRow = -1;
     private int premiumEmojiStatusRow = -1;
-    private int premiumEmojiInRepliesRow = -1;
-    private int premiumColorsInRepliesRow = -1;
-    private int premiumWallpapersRow = -1;
     private int premiumVideoAvatarsRow = -1;
     private int premiumStarReactionsRow = -1;
     private int premiumStickerEffectsRow = -1;
@@ -770,16 +767,12 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         premiumElementsGroupRow = addRow("premiumElements", "PremiumElements");
         if (premiumElementsExpanded) {
             premiumEmojiStatusRow = addRow();
-            premiumEmojiInRepliesRow = addRow();
-            premiumColorsInRepliesRow = addRow();
-            premiumWallpapersRow = addRow();
             premiumVideoAvatarsRow = addRow();
             premiumStarReactionsRow = addRow();
             premiumStickerEffectsRow = addRow();
             premiumBoostsRow = addRow();
         } else {
-            premiumEmojiStatusRow = premiumEmojiInRepliesRow = premiumColorsInRepliesRow = premiumWallpapersRow = -1;
-            premiumVideoAvatarsRow = premiumStarReactionsRow = premiumStickerEffectsRow = premiumBoostsRow = -1;
+            premiumEmojiStatusRow = premiumVideoAvatarsRow = premiumStarReactionsRow = premiumStickerEffectsRow = premiumBoostsRow = -1;
         }
         hidingAiDividerRow = addRow();
 
@@ -1157,9 +1150,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private static ConfigItem[] premiumElementItems() {
         return new ConfigItem[]{
                 NaConfig.INSTANCE.getPremiumItemEmojiStatus(),
-                NaConfig.INSTANCE.getPremiumItemEmojiInReplies(),
-                NaConfig.INSTANCE.getPremiumItemCustomColorInReplies(),
-                NaConfig.INSTANCE.getPremiumItemCustomWallpaper(),
                 NaConfig.INSTANCE.getPremiumItemVideoAvatar(),
                 NaConfig.INSTANCE.getPremiumItemStarInReactions(),
                 NaConfig.INSTANCE.getPremiumItemStickerEffects(),
@@ -2028,8 +2018,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             return extendedSettingsGroupRow;
         } else if (position == pauseVideoRow || position == pauseVoiceRow || position == pauseRoundRow) {
             return pauseGroupRow;
-        } else if (position == premiumEmojiStatusRow || position == premiumEmojiInRepliesRow
-                || position == premiumColorsInRepliesRow || position == premiumWallpapersRow
+        } else if (position == premiumEmojiStatusRow
                 || position == premiumVideoAvatarsRow || position == premiumStarReactionsRow
                 || position == premiumStickerEffectsRow || position == premiumBoostsRow) {
             return premiumElementsGroupRow;
@@ -2181,9 +2170,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         if (position == showTimeHintRow) return NaConfig.INSTANCE.getShowTimeHint();
         if (position == rememberAllRepliesRow) return NekoConfig.rememberAllBackMessages;
         if (position == premiumEmojiStatusRow) return NaConfig.INSTANCE.getPremiumItemEmojiStatus();
-        if (position == premiumEmojiInRepliesRow) return NaConfig.INSTANCE.getPremiumItemEmojiInReplies();
-        if (position == premiumColorsInRepliesRow) return NaConfig.INSTANCE.getPremiumItemCustomColorInReplies();
-        if (position == premiumWallpapersRow) return NaConfig.INSTANCE.getPremiumItemCustomWallpaper();
         if (position == premiumVideoAvatarsRow) return NaConfig.INSTANCE.getPremiumItemVideoAvatar();
         if (position == premiumStarReactionsRow) return NaConfig.INSTANCE.getPremiumItemStarInReactions();
         if (position == premiumStickerEffectsRow) return NaConfig.INSTANCE.getPremiumItemStickerEffects();
@@ -2741,12 +2727,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setText(getString(R.string.OEChatsPauseRound), "", ChatsConfig.pauseOnMinimizeRound.Bool(), false, true);
             } else if (position == premiumEmojiStatusRow) {
                 cell.setText(getString(R.string.PremiumItemEmojiStatus), "", NaConfig.INSTANCE.getPremiumItemEmojiStatus().Bool(), true, true);
-            } else if (position == premiumEmojiInRepliesRow) {
-                cell.setText(getString(R.string.PremiumItemEmojiInReplies), "", NaConfig.INSTANCE.getPremiumItemEmojiInReplies().Bool(), true, true);
-            } else if (position == premiumColorsInRepliesRow) {
-                cell.setText(getString(R.string.PremiumItemCustomColorInReplies), "", NaConfig.INSTANCE.getPremiumItemCustomColorInReplies().Bool(), true, true);
-            } else if (position == premiumWallpapersRow) {
-                cell.setText(getString(R.string.PremiumItemCustomWallpaper), "", NaConfig.INSTANCE.getPremiumItemCustomWallpaper().Bool(), true, true);
             } else if (position == premiumVideoAvatarsRow) {
                 cell.setText(getString(R.string.PremiumItemVideoAvatar), "", NaConfig.INSTANCE.getPremiumItemVideoAvatar().Bool(), true, true);
             } else if (position == premiumStarReactionsRow) {
