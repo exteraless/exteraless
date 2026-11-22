@@ -278,6 +278,7 @@ public class PaintingOverlay extends FrameLayout {
                         editText.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
                     }
                     editText.setShadowLayer(0, 0, 0, 0);
+                    editText.setStrokeColor(Color.TRANSPARENT);
                     int textColor = entity.color;
                     if (entity.subType == 0) {
                         editText.setFrameColor(entity.color);
@@ -286,8 +287,11 @@ public class PaintingOverlay extends FrameLayout {
                         editText.setFrameColor(AndroidUtilities.computePerceivedBrightness(entity.color) >= .25f ? 0x99000000 : 0x99ffffff);
                     } else if (entity.subType == 2) {
                         editText.setFrameColor(AndroidUtilities.computePerceivedBrightness(entity.color) >= .25f ? Color.BLACK : Color.WHITE);
+                    } else if (entity.subType == 3) {
+                        editText.setFrameColor(0);
                     } else {
                         editText.setFrameColor(0);
+                        editText.setStrokeColor(AndroidUtilities.computePerceivedBrightness(entity.color) >= .25f ? Color.BLACK : Color.WHITE);
                     }
                     editText.setTextColor(textColor);
                     editText.setCursorColor(textColor);

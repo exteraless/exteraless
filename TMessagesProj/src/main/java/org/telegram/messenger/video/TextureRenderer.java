@@ -1406,6 +1406,10 @@ public class TextureRenderer {
         } else if (entity.subType == 3) {
             editText.setFrameColor(0);
             editText.setTextColor(entity.color);
+        } else if (entity.subType == 4) {
+            editText.setFrameColor(0);
+            editText.setTextColor(entity.color);
+            editText.setStrokeColor(AndroidUtilities.computePerceivedBrightness(entity.color) >= .25f ? Color.BLACK : Color.WHITE);
         }
 
         editText.measure(View.MeasureSpec.makeMeasureSpec(entity.viewWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(entity.viewHeight, View.MeasureSpec.EXACTLY));
