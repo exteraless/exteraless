@@ -2964,6 +2964,7 @@ public class MediaDataController extends BaseController {
         TLRPC.TL_messages_getStickerSet req = new TLRPC.TL_messages_getStickerSet();
         req.stickerset = new TLRPC.TL_inputStickerSetEmojiDefaultTopicIcons();
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            loadingDefaultTopicIcons = false;
             if (response instanceof TLRPC.TL_messages_stickerSet) {
                 TLRPC.TL_messages_stickerSet stickerSet = (TLRPC.TL_messages_stickerSet) response;
                 getUserConfig().defaultTopicIcons = stickerSet.set.short_name;
