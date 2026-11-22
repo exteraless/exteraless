@@ -3,6 +3,7 @@ package org.telegram.ui.Components.inset;
 import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -12,9 +13,13 @@ import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.jspecify.annotations.Nullable;
+import org.lsposed.hiddenapibypass.HiddenApiBypass;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 
+import java.lang.reflect.Field;
+import java.util.HashSet;
 import java.util.List;
 
 import me.vkryl.core.BitwiseUtils;
@@ -47,13 +52,23 @@ public class WindowAnimatedInsetsProvider extends WindowInsetsAnimationCompat.Ca
     }
 
     private int activeAnimationsCounter;
+    private final HashSet<WindowInsetsAnimationCompat> unstartedAnimations = new HashSet<>();
+    private int startedAnimations;
 
     public boolean hasActiveAnimations() {
         return activeAnimationsCounter > 0;
     }
 
     @Override
+    public void onPrepare(@NonNull WindowInsetsAnimationCompat animation) {
+        unstartedAnimations.add(animation);
+        super.onPrepare(animation);
+    }
+
+    @Override
     public WindowInsetsAnimationCompat.@NonNull BoundsCompat onStart(@NonNull WindowInsetsAnimationCompat animation, WindowInsetsAnimationCompat.@NonNull BoundsCompat bounds) {
+        unstartedAnimations.remove(animation);
+        startedAnimations++;
         if (activeAnimationsCounter == 0) {
             dispatchWindowInsetsAnimationStart();
         }
@@ -64,9 +79,48 @@ public class WindowAnimatedInsetsProvider extends WindowInsetsAnimationCompat.Ca
     @Override
     public void onEnd(@NonNull WindowInsetsAnimationCompat animation) {
         super.onEnd(animation);
-        activeAnimationsCounter--;
+        if (unstartedAnimations.remove(animation)) {
+            restoreWindowInsetsAnimationCount(root, startedAnimations);
+            return;
+        }
+        startedAnimations = Math.max(0, startedAnimations - 1);
+        activeAnimationsCounter = Math.max(0, activeAnimationsCounter - 1);
         if (activeAnimationsCounter == 0) {
             dispatchWindowInsetsAnimationFinish();
+        }
+    }
+
+    private static Field windowInsetsAnimationCountField;
+    private static boolean windowInsetsAnimationCountFieldResolved;
+
+    private static void restoreWindowInsetsAnimationCount(View view, int count) {
+        if (Build.VERSION.SDK_INT < 37 || view == null) {
+            return;
+        }
+        try {
+            final Object viewRootImpl = view.getRootView().getParent();
+            if (viewRootImpl == null || !"android.view.ViewRootImpl".equals(viewRootImpl.getClass().getName())) {
+                return;
+            }
+            if (!windowInsetsAnimationCountFieldResolved) {
+                windowInsetsAnimationCountFieldResolved = true;
+                for (Field field : HiddenApiBypass.getInstanceFields(viewRootImpl.getClass())) {
+                    if ("mWindowInsetsAnimationCount".equals(field.getName())) {
+                        field.setAccessible(true);
+                        windowInsetsAnimationCountField = field;
+                        break;
+                    }
+                }
+            }
+            final Field field = windowInsetsAnimationCountField;
+            if (field == null) {
+                return;
+            }
+            if (field.getInt(viewRootImpl) < count) {
+                field.setInt(viewRootImpl, count);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
         }
     }
 
