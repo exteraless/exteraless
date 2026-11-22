@@ -210,4 +210,13 @@ Source:
     <string name="PluginsImportInvalid">This file is not a plugins backup</string>
     <string name="PluginsRetryHooks">Retry hooks</string>
     <string name="PluginsHooksBrokenInfo">The app crashed twice while starting the hook engine, so plugin hooks were turned off. Tap to try again — it takes effect after a restart.</string>
+    <string name="PluginVersionValue">Version %1$s</string>
+    <string name="PluginRequired">Required Plugins</string>
+    <string name="PluginRequiredMissing">Not installed</string>
+    <string name="PluginRequiredVersion">Requires version %1$s</string>
+    <string name="PluginRequiredDisabled">Installed, but disabled</string>
+    <string name="PluginRequiredOutdated">Version %1$s, requires %2$s</string>
+    <string name="PluginRequiredDownload">Download</string>
+    <string name="PluginRequiredUpdate">Update</string>
+    <string name="PluginRequiredInstalled">Installed</string>
 </resources>

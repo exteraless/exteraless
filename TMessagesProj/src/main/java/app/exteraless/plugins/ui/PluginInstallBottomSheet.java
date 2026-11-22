@@ -23,6 +23,7 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
@@ -42,8 +43,11 @@ import app.exteraless.player.PlayerColors;
 import app.exteraless.plugins.Plugin;
 import app.exteraless.plugins.PluginCapabilityScan;
 import app.exteraless.plugins.PluginPermissions;
+import app.exteraless.plugins.PluginsController;
 import app.exteraless.plugins.ui.components.PluginAiReview;
 import app.exteraless.plugins.ui.components.PluginFileViewer;
+import app.exteraless.plugins.ui.components.RequiredPluginCell;
+import app.exteraless.plugins.ui.components.RequiredPluginInfo;
 
 /**
  * Лист установки плагина.
@@ -173,6 +177,33 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
             content.addView(chips, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36, 0, 16, 0, 0));
         }
 
+        if (plugin != null && plugin.requires != null && !plugin.requires.isEmpty()) {
+            TextView requiredSection = new TextView(context);
+            requiredSection.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            requiredSection.setTypeface(AndroidUtilities.bold());
+            requiredSection.setTextColor(colors.primary);
+            requiredSection.setText(getString(R.string.PluginRequired));
+            content.addView(requiredSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 28, 4, 0));
+
+            LinearLayout requiredGroup = createCard(context);
+            requiredGroup.setPadding(0, dp(4), 0, dp(4));
+            int index = 0;
+            final int count = plugin.requires.size();
+            for (Map.Entry<String, String[]> entry : plugin.requires.entrySet()) {
+                final String[] meta = entry.getValue();
+                final RequiredPluginInfo info = new RequiredPluginInfo(entry.getKey());
+                info.requiredVersion = meta != null && meta.length > 0 ? meta[0] : null;
+                info.downloadUrl = meta != null && meta.length > 1 ? meta[1] : null;
+                final RequiredPluginCell cell = new RequiredPluginCell(context, resourcesProvider);
+                cell.applyColors(colors.onSurface, colors.onSurfaceVariant, Theme.getColor(Theme.key_text_RedBold),
+                        colors.primary, colors.onPrimary);
+                cell.setNeedDivider(++index < count);
+                refreshInfo(info, cell);
+                requiredGroup.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            }
+            content.addView(requiredGroup, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 0));
+        }
+
         TextView section = new TextView(context);
         section.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         section.setTypeface(AndroidUtilities.bold());
@@ -285,6 +316,40 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
     @Override
     protected boolean canDismissWithSwipe() {
         return scroll == null || !scroll.canScrollVertically(-1);
+    }
+
+    private void refreshInfo(RequiredPluginInfo info, RequiredPluginCell cell) {
+        final Plugin dep = PluginsController.getInstance().getPlugin(info.id);
+        if (dep == null) {
+            info.state = RequiredPluginInfo.STATE_MISSING;
+            info.name = null;
+            info.currentVersion = null;
+        } else {
+            info.name = dep.getDisplayName();
+            info.currentVersion = dep.version;
+            if (!dep.enabled) {
+                info.state = RequiredPluginInfo.STATE_DISABLED;
+            } else if (info.requiredVersion != null
+                    && !PluginsController.checkVersionConstraint(">=" + info.requiredVersion, dep.version)) {
+                info.state = RequiredPluginInfo.STATE_OUTDATED;
+            } else {
+                info.state = RequiredPluginInfo.STATE_SATISFIED;
+            }
+        }
+        cell.set(info, i -> onRequiredAction(i, cell));
+    }
+
+    private void onRequiredAction(RequiredPluginInfo info, RequiredPluginCell cell) {
+        if (info.state == RequiredPluginInfo.STATE_DISABLED) {
+            cell.setLoading(true);
+            PluginsController.getInstance().setPluginEnabled(info.id, true, err -> {
+                cell.setLoading(false);
+                refreshInfo(info, cell);
+            });
+        } else if ((info.state == RequiredPluginInfo.STATE_MISSING || info.state == RequiredPluginInfo.STATE_OUTDATED)
+                && !TextUtils.isEmpty(info.downloadUrl)) {
+            Browser.openUrl(getContext(), info.downloadUrl);
+        }
     }
 
     private LinearLayout createCard(Context context) {

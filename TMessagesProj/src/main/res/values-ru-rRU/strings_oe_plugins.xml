@@ -205,4 +205,13 @@
     <string name="PluginsImportInvalid">Это не резервная копия плагинов</string>
     <string name="PluginsRetryHooks">Включить хуки снова</string>
     <string name="PluginsHooksBrokenInfo">Приложение дважды упало при запуске движка хуков, поэтому хуки плагинов выключены. Нажмите, чтобы попробовать снова — сработает после перезапуска.</string>
+    <string name="PluginVersionValue">Версия %1$s</string>
+    <string name="PluginRequired">Необходимые плагины</string>
+    <string name="PluginRequiredMissing">Не установлен</string>
+    <string name="PluginRequiredVersion">Требуется версия %1$s</string>
+    <string name="PluginRequiredDisabled">Установлен, но выключен</string>
+    <string name="PluginRequiredOutdated">Версия %1$s, нужна %2$s</string>
+    <string name="PluginRequiredDownload">Скачать</string>
+    <string name="PluginRequiredUpdate">Обновить</string>
+    <string name="PluginRequiredInstalled">Установлен</string>
 </resources>
