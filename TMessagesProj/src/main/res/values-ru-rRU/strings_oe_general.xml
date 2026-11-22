@@ -191,4 +191,5 @@
     <string name="OELiteFollowSystemSaver">Как в системе</string>
     <string name="OELiteFollowSystemSaverInfo">Энергосбережение включается вместе с системным режимом экономии заряда.</string>
     <string name="OEUnknownSettingsOption">В настройках exteraless нет такой опции.</string>
+    <string name="OEQrNotFoundInImage">QR-код на изображении не найден</string>
 </resources>

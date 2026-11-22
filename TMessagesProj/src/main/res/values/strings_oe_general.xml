@@ -194,4 +194,5 @@
     <string name="OELiteFollowSystemSaver">Follow system battery saver</string>
     <string name="OELiteFollowSystemSaverInfo">Power saving turns on together with the system battery saver.</string>
     <string name="OEUnknownSettingsOption">There is no such option in exteraless settings.</string>
+    <string name="OEQrNotFoundInImage">No QR code found in this image</string>
 </resources>
