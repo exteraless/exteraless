@@ -6068,6 +6068,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (currentNameEmojiStatusDrawable != null) {
             currentNameEmojiStatusDrawable.detach();
         }
+        if (effectDrawable != null) {
+            effectDrawable.detach();
+        }
 
         if (mediaSpoilerEffect2 != null) {
             mediaSpoilerEffect2.detach(this);
@@ -6203,6 +6206,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if (currentNameEmojiStatusDrawable != null) {
             currentNameEmojiStatusDrawable.attach();
+        }
+        if (effectDrawable != null) {
+            effectDrawable.attach();
         }
         if (mediaSpoilerEffect2 != null) {
             if (mediaSpoilerEffect2.destroyed) {
@@ -16311,6 +16317,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (effectId != (effect != null ? effect.id : 0)) {
             if (effectDrawable == null) {
                 effectDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(this, !(delegate != null && delegate.canDrawOutboundsContent()), dp(14), AnimatedEmojiDrawable.CACHE_TYPE_MESSAGE_EFFECT_MINI);
+                if (attachedToWindow) {
+                    effectDrawable.attach();
+                }
             }
             final boolean animated = effectMessageId == currentMessageObject.getId();
             if (effect != null) {
