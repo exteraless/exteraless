@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Чтение ленты из локальной базы: перечисление каналов пользователя и выборка их сообщений,
@@ -34,7 +35,8 @@ final class FeedTimelineLoader {
 
     private final int currentAccount;
 
-    private ChannelSet channelSetCache;
+    private volatile ChannelSet channelSetCache;
+    private final AtomicInteger channelCacheEpoch = new AtomicInteger();
 
     private enum Direction {
         OLDER("<"),
@@ -49,6 +51,8 @@ final class FeedTimelineLoader {
 
     public static final class ChannelEnumeration {
         boolean hasChannels;
+        int configGeneration;
+        int cacheEpoch;
         final ArrayList<ChannelSnapshot> included = new ArrayList<>();
         final ArrayList<TLRPC.Chat> channels = new ArrayList<>();
     }
@@ -440,14 +444,21 @@ final class FeedTimelineLoader {
      * или настроек; forceRefresh пересобирает его принудительно.
      */
     public ChannelEnumeration enumerateChannels(FeedConfig feedConfig, int sessionGen, boolean forceRefresh) {
+        final int epoch = channelCacheEpoch.get();
         ChannelSet channelSet = channelSetCache;
         int configGen = feedConfig.getGeneration();
         if (forceRefresh || channelSet == null || channelSet.sessionGen != sessionGen || channelSet.configGen != configGen) {
             channelSet = buildChannelSet(feedConfig, sessionGen, configGen);
-            channelSetCache = channelSet;
+            synchronized (this) {
+                if (epoch == channelCacheEpoch.get()) {
+                    channelSetCache = channelSet;
+                }
+            }
         }
         ChannelEnumeration enumeration = new ChannelEnumeration();
         enumeration.hasChannels = channelSet.hasChannels;
+        enumeration.configGeneration = channelSet.configGen;
+        enumeration.cacheEpoch = epoch;
         enumeration.channels.addAll(channelSet.channels);
         for (int i = 0; i < channelSet.includedRows.size(); i++) {
             long[] row = channelSet.includedRows.get(i);
@@ -456,8 +467,17 @@ final class FeedTimelineLoader {
         return enumeration;
     }
 
-    public void invalidateChannelCache() {
+    public synchronized void invalidateChannelCache() {
         channelSetCache = null;
+        channelCacheEpoch.incrementAndGet();
+    }
+
+    public int getChannelCacheEpoch() {
+        return channelCacheEpoch.get();
+    }
+
+    public boolean isEnumerationCurrent(ChannelEnumeration enumeration) {
+        return enumeration != null && enumeration.cacheEpoch == channelCacheEpoch.get();
     }
 
     /**

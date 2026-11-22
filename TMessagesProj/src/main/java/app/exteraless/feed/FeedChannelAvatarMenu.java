@@ -6,6 +6,7 @@ import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AlertsCreator;
@@ -21,42 +22,49 @@ import java.util.function.Consumer;
  */
 public abstract class FeedChannelAvatarMenu {
 
-    private static void deleteFeedRows(ChatActivity chatActivity, long dialogId, Consumer<ArrayList<Integer>> onRowsDeleted) {
-        ArrayList<Integer> deletedIds = FeedController.getInstance(chatActivity.getCurrentAccount())
+    public static boolean canLeave(TLRPC.Chat chat) {
+        return chat != null && !chat.creator && !ChatObject.isNotInChat(chat);
+    }
+
+    private static void deleteFeedRows(BaseFragment fragment, long dialogId, Consumer<ArrayList<Integer>> onRowsDeleted) {
+        ArrayList<Integer> deletedIds = FeedController.getInstance(fragment.getCurrentAccount())
                 .deleteHistory(dialogId, Integer.MAX_VALUE);
         if (onRowsDeleted != null) {
             onRowsDeleted.accept(deletedIds);
         }
     }
 
-    private static void leaveChannel(final ChatActivity chatActivity, final TLRPC.Chat chat, final Runnable onLeft, final Consumer<ArrayList<Integer>> onRowsDeleted) {
-        if (chatActivity.getParentActivity() == null) {
+    public static void leaveChannel(final BaseFragment fragment, final TLRPC.Chat chat, final Runnable onLeft, final Consumer<ArrayList<Integer>> onRowsDeleted) {
+        if (fragment == null || chat == null || fragment.getParentActivity() == null) {
             return;
         }
-        AlertsCreator.createClearOrDeleteDialogAlert(chatActivity, false, chat, null, false, true, false, false, revoke -> {
+        AlertsCreator.createClearOrDeleteDialogAlert(fragment, false, chat, null, false, true, false, false, revoke -> {
             long dialogId = -chat.id;
             if (ChatObject.isNotInChat(chat)) {
-                chatActivity.getMessagesController().deleteDialog(dialogId, 0, revoke);
+                fragment.getMessagesController().deleteDialog(dialogId, 0, revoke);
             } else {
-                chatActivity.getMessagesController().deleteParticipantFromChat(
+                fragment.getMessagesController().deleteParticipantFromChat(
                         chat.id,
-                        chatActivity.getMessagesController().getUser(chatActivity.getUserConfig().getClientUserId()),
+                        fragment.getMessagesController().getUser(fragment.getUserConfig().getClientUserId()),
                         null,
                         revoke,
                         revoke);
             }
-            deleteFeedRows(chatActivity, dialogId, onRowsDeleted);
+            deleteFeedRows(fragment, dialogId, onRowsDeleted);
             if (onLeft != null) {
                 onLeft.run();
             }
         });
     }
 
+    private static void leaveChannel(final ChatActivity chatActivity, final TLRPC.Chat chat, final Runnable onLeft, final Consumer<ArrayList<Integer>> onRowsDeleted) {
+        leaveChannel((BaseFragment) chatActivity, chat, onLeft, onRowsDeleted);
+    }
+
     public static void show(final ChatActivity chatActivity, ChatMessageCell cell, final TLRPC.Chat chat, Runnable onOpenChat, final Runnable onLeft, final Consumer<ArrayList<Integer>> onRowsDeleted) {
         if (chatActivity == null || cell == null || chat == null) {
             return;
         }
-        boolean canLeave = !chat.creator && !ChatObject.isNotInChat(chat);
         boolean isChannel = chat.broadcast;
         ItemOptions.makeOptions(chatActivity, cell)
                 .add(
@@ -68,7 +76,7 @@ public abstract class FeedChannelAvatarMenu {
                         LocaleController.getString(R.string.FeedHideChannel),
                         () -> chatActivity.hideFeedChannelWithUndo(-chat.id, chat.title))
                 .addIf(
-                        canLeave,
+                        canLeave(chat),
                         R.drawable.msg_leave,
                         LocaleController.getString(isChannel ? R.string.LeaveChannelMenu : R.string.LeaveMegaMenu),
                         true,
