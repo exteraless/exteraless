@@ -315,6 +315,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         this.itemAnimator = itemAnimator;
         this.dialogsActivity = dialogsActivity;
         this.resourcesProvider = resourcesProvider;
+        if (dialogsActivity != null) {
+            currentAccount = dialogsActivity.getCurrentAccount();
+        }
         searchAdapterHelper = new SearchAdapterHelper(false) {
             @Override
             protected boolean filter(TLObject obj) {
@@ -360,6 +363,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         });
         this.allowGlobalSearch = allowGlobalSearch;
         searchAdapterHelper.setAllowGlobalResults(globalResultsAllowed());
+        searchAdapterHelper.currentAccount = currentAccount;
         mContext = context;
         needMessagesSearch = messagesSearch;
         dialogsType = type;

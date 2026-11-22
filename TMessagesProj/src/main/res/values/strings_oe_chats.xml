@@ -198,4 +198,7 @@
     <string name="OEChatsWidgetPlaceholderTap">Tap to load</string>
     <string name="OEChatsWidgetPlaceholderLoading">Loading…</string>
     <string name="OEChatsWidgetPlaceholderPreview">Preview disabled</string>
+    <string name="OECrossAccountForwardDone">Forwarded via %1$s</string>
+    <string name="OECrossAccountForwardFailed">Couldn\'t forward via %1$s: %2$s</string>
+    <string name="OECrossAccountForwardNotDelivered">messages didn\'t reach the other account</string>
 </resources>
