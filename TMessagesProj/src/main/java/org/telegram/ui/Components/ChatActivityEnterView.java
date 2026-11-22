@@ -6829,7 +6829,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             public boolean onEditorAction(TextView textView, int i, KeyEvent keyEvent) {
                 if (i == EditorInfo.IME_ACTION_SEND) {
-                    sendMessage();
+                    if (editingMessageObject != null) {
+                        doneEditingMessage();
+                    } else {
+                        sendMessage();
+                    }
                     return true;
                 } else if (keyEvent != null && i == EditorInfo.IME_NULL) {
                     if (!keyEvent.isShiftPressed() && (sendByEnter ? !keyEvent.isCtrlPressed() : keyEvent.isCtrlPressed()) && keyEvent.getAction() == KeyEvent.ACTION_DOWN) {
