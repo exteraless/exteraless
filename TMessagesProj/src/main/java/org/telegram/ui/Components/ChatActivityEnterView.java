@@ -9807,6 +9807,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                             updateFieldRight(1);
                         }
                     }
+                    if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && botButton != null) {
+                        botButton.setScaleX(0.1f);
+                        botButton.setScaleY(0.1f);
+                        botButton.setAlpha(0.0f);
+                        botButton.setVisibility(View.GONE);
+                        updateFieldRight(1);
+                    }
                     scheduleButtonHidden = true;
                     if (scheduledButton != null) {
                         if (delegate != null && delegate.hasScheduledMessages()) {
@@ -10079,6 +10086,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                     }
                     if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && checkBotButton()) {
+                        botButton.setVisibility(VISIBLE);
                         animators.add(ObjectAnimator.ofFloat(botButton, View.SCALE_X, 1f));
                         animators.add(ObjectAnimator.ofFloat(botButton, View.SCALE_Y, 1f));
                         animators.add(ObjectAnimator.ofFloat(botButton, View.ALPHA, 1f));
@@ -10092,8 +10100,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 runningAnimation2 = null;
                             }
                             if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && checkBotButton()) {
-                                updateBotButton(true);
-                                updateFieldRight(1);
+                                updateBotButton(false);
                             }
                         }
 
@@ -10106,7 +10113,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     });
                     runningAnimation2.start();
                     checkAttachButton(false, 150);
-                    updateFieldRight(1);
+                    updateFieldRight(botButton != null && botButton.getVisibility() == VISIBLE ? 2 : 1);
                     if (getVisibility() == VISIBLE) {
                         delegate.onAttachButtonShow();
                     }
@@ -10229,6 +10236,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                     scheduledButton.setScaleX(1.0f);
                     scheduledButton.setScaleY(1.0f);
                     scheduledButton.setTranslationX(0);
+                }
+                if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && checkBotButton()) {
+                    botButton.setScaleX(1.0f);
+                    botButton.setScaleY(1.0f);
+                    botButton.setAlpha(1.0f);
+                    botButton.setVisibility(VISIBLE);
+                    updateBotButton(false);
                 }
             }
         }
@@ -12995,24 +13009,26 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (botButton == null) {
             return false;
         }
-        boolean canShowBotsMenu = hasBotCommands && dialog_id > 0;
+        boolean hasBotWebView = hasBotWebView();
+        boolean canShowBotsMenu = botMenuButtonType != BotMenuButtonType.NO_BUTTON && dialog_id > 0;
 //        if (canShowBotsMenu && ) {
 //            TLRPC.Chat chat = accountInstance.getMessagesController().getChat(-(int) dialog_id);
 //            canShowBotsMenu = chat == null || !chat.megagroup;
 //        }
 
-        if (hasBotCommands || botReplyMarkup != null) {
+        if (hasBotWebView || hasBotCommands || hasQuickReplies || botReplyMarkup != null) {
             if (botReplyMarkup != null) {
-                if (isPopupShowing() && currentPopupContentType == 1) {
+                if (isPopupShowing() && currentPopupContentType == POPUP_CONTENT_BOT_KEYBOARD && botReplyMarkup.is_persistent) {
+                    return false;
+                }
+                if (isPopupShowing() && currentPopupContentType == POPUP_CONTENT_BOT_KEYBOARD) {
                     botButtonDrawable.setIcon(R.drawable.input_keyboard, true);
                     botButton.setContentDescription(LocaleController.getString(R.string.AccDescrShowKeyboard));
                 } else {
                     botButtonDrawable.setIcon(R.drawable.input_bot2, true);
                     botButton.setContentDescription(LocaleController.getString("AccDescrBotKeyboard", R.string.AccDescrBotKeyboard));
                 }
-                if (botButton.getVisibility() != VISIBLE) {
-                    return true;
-                }
+                return true;
             } else {
                 if (!canShowBotsMenu && !NaConfig.INSTANCE.getHideBotButtonInInputField().Bool()) {
                     botButtonDrawable.setIcon(R.drawable.input_bot1, true);
@@ -13022,7 +13038,6 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         }
         return false;
-
     }
 
     public boolean isRtlText() {
