@@ -77,7 +77,7 @@
     <string name="OEChatsMenuSave">Сохранить</string>
     <string name="OEChatsMenuRepeat">Повторить</string>
     <string name="OEChatsMenuClear">Очистить из кэша</string>
-    <string name="OEChatsMenuHistory">История сообщения</string>
+    <string name="OEChatsMenuHistory">Сообщения пользователя</string>
     <string name="OEChatsMenuReport">Пожаловаться</string>
     <string name="OEChatsMenuDetails">Подробности</string>
     <string name="OEChatsSeamlessSwitching">Бесшовное переключение</string>
