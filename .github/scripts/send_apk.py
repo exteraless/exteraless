@@ -11,6 +11,15 @@ TITLE = "New CI Build!"
 
 
 def commits():
+    commits_file = os.environ.get("CI_COMMITS_FILE")
+    if commits_file and os.path.isfile(commits_file):
+        try:
+            with open(commits_file, encoding="utf-8") as handle:
+                lines = [line.strip() for line in handle if line.strip()]
+            if lines:
+                return lines
+        except Exception:
+            pass
     try:
         with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
             payload = json.load(event).get("commits") or []

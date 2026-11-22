@@ -102,6 +102,25 @@ jobs:
           name: Release
           path: |
             TMessagesProj/build/outputs/apk/release/*.apk
+      - name: Collect changes since last CI
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish) && !contains(github.event.head_commit.message, '[skip publish]') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
+          CHANGELOG_FILE="$RUNNER_TEMP/ci-commits.txt"
+          : > "$CHANGELOG_FILE"
+          PREV_TAG=$(gh release list --limit 100 --json tagName,isPrerelease,publishedAt \
+            -q "[.[] | select(.isPrerelease and (.tagName | startswith(\"ci-\")) and .tagName != \"ci-$SHORT\")] | sort_by(.publishedAt) | reverse | .[0].tagName // empty")
+          if [ -n "$PREV_TAG" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${GITHUB_SHA}" \
+              --jq 'if (.status == "ahead" or .status == "diverged") then (.commits[] | .commit.message | split("\n")[0]) else empty end' \
+              > "$CHANGELOG_FILE" 2>/dev/null || : > "$CHANGELOG_FILE"
+          fi
+          if [ ! -s "$CHANGELOG_FILE" ]; then
+            jq -r '(.commits // []) | map(.message | split("\n")[0]) | .[]' "$GITHUB_EVENT_PATH" > "$CHANGELOG_FILE" 2>/dev/null || true
+          fi
+          echo "CI_COMMITS_FILE=$CHANGELOG_FILE" >> "$GITHUB_ENV"
       - name: Publish GitHub pre-release
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.publish) && !contains(github.event.head_commit.message, '[skip publish]') }}
         env:
@@ -109,13 +128,15 @@ jobs:
         run: |
           SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
           TAG="ci-$SHORT"
-          NOTES=$(jq -r '(.commits // []) | map("• " + (.message | split("\n")[0])) | join("\n")' "$GITHUB_EVENT_PATH")
-          if [ -z "$NOTES" ]; then
-            NOTES="CI build $SHORT"
+          NOTES_FILE="$RUNNER_TEMP/ci-notes.txt"
+          if [ -n "$CI_COMMITS_FILE" ] && [ -s "$CI_COMMITS_FILE" ]; then
+            sed 's/^/• /' "$CI_COMMITS_FILE" > "$NOTES_FILE"
+          else
+            printf 'CI build %s\n' "$SHORT" > "$NOTES_FILE"
           fi
           gh release create "$TAG" TMessagesProj/build/outputs/apk/release/*.apk \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "exteraless CI $SHORT" --notes "$NOTES"
+            --title "exteraless CI $SHORT" --notes-file "$NOTES_FILE"
           gh release list --limit 100 --json tagName,isPrerelease,createdAt \
             -q '[.[] | select(.isPrerelease and (.tagName | startswith("ci-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
             while read -r old; do
