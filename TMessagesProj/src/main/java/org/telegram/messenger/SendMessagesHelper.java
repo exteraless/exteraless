@@ -4503,14 +4503,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (!NaConfig.INSTANCE.getGhostScheduledSend().Bool() || NekoConfig.sendOnlinePackets.Bool()) {
             return false;
         }
-        if (peer == 0 || DialogObject.isEncryptedDialog(peer) || peer == UserConfig.getInstance(currentAccount).getClientUserId()) {
-            return false;
-        }
-        if (peer > 0) {
-            TLRPC.User user = getMessagesController().getUser(peer);
-            return user != null && !user.bot;
-        }
-        return true;
+        return peer != 0 && !DialogObject.isEncryptedDialog(peer);
     }
 
     public void sendMessage(SendMessageParams originalParams) {
