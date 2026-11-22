@@ -19715,7 +19715,7 @@ public class MessagesStorage extends BaseController {
                 }
                 if (chat != null && chat.forum) {
                     value |= FORUM_TYPE_CHAT;
-                    if (chat.forum_tabs) {
+                    if (ChatObject.areTabsEnabled(chat)) {
                         value |= FORUM_TYPE_CHAT_TABS;
                     }
                 }
@@ -19750,7 +19750,7 @@ public class MessagesStorage extends BaseController {
         return (value & type) != 0;
     }
 
-    private synchronized void isForumCacheInvalidate(long dialogId) {
+    public synchronized void isForumCacheInvalidate(long dialogId) {
         dialogIsForumTyped.delete(dialogId);
     }
 

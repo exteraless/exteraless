@@ -2647,14 +2647,19 @@ public class ChatObject {
     }
 
     public static boolean areTabsEnabled(TLRPC.Chat chat) {
-        if (chat != null && DialogConfig.hasCustomForumTabsConfig(-chat.id)) {
-            return DialogConfig.isCustomForumTabsEnable(-chat.id);
+        int mode = chat == null ? DialogConfig.FORUM_MODE_DEFAULT : DialogConfig.getForumDisplayMode(-chat.id);
+        if (mode != DialogConfig.FORUM_MODE_DEFAULT) {
+            return mode == DialogConfig.FORUM_MODE_TABS;
         }
         return SharedConfig.forceForumTabs || chat != null && chat.forum_tabs;
     }
 
     /** The topics in a panel that slides in from the right: a forum's own choice, apart from its tabs; always in direct messages. */
     public static boolean isSidebarEnabled(TLRPC.Chat chat) {
+        int mode = chat == null || !chat.forum ? DialogConfig.FORUM_MODE_DEFAULT : DialogConfig.getForumDisplayMode(-chat.id);
+        if (mode != DialogConfig.FORUM_MODE_DEFAULT) {
+            return mode == DialogConfig.FORUM_MODE_SIDEBAR;
+        }
         return chat != null && (chat.forum && chat.forum_sidebar || chat.monoforum);
     }
 }
