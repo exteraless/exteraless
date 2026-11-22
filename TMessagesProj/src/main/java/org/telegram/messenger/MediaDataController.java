@@ -9544,7 +9544,8 @@ public class MediaDataController extends BaseController {
                             set = MediaDataController.getInstance(currentAccount).getStickerSetByEmojiOrName(topicIconsName);
                         }
                     }
-                    if (set != null) {
+                    if (set != null && !emojiPacks[0].contains(set)) {
+                        emojiPacks[0] = new ArrayList<>(emojiPacks[0]);
                         emojiPacks[0].add(set);
                     }
                 }
