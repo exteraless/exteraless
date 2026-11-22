@@ -941,6 +941,7 @@ public class QrShareActivity extends BaseFragment {
      */
     private void stripUnder(android.graphics.Canvas cv, View strip, float l, float t, float r, float b) {
         if (emojiGrid == null || view == null) return;
+        if (app.exteraless.appearance.AppearanceConfig.md3QrScanner()) return;
         stripCut.set(l + stripRimOut, t + stripInsetTop, r - stripRimOut, b - stripInsetBottom);
         cv.save();
         stripClip.rewind();
@@ -998,6 +999,7 @@ public class QrShareActivity extends BaseFragment {
         strip.underDraw = (cv, l, t, r, b2) -> stripUnder(cv, strip, l, t, r, b2);
         // the picks island's rim (Dark out, Big group), so both islands read as one family
         strip.overDraw = (cv, l, t, r, b2) -> {
+            if (app.exteraless.appearance.AppearanceConfig.md3QrScanner()) return;
             stripRect.set(l + stripRimOut, t + stripInsetTop, r - stripRimOut, b2 - stripInsetBottom);
             stripRim.draw(cv, stripRect, stripRect.height() / 2f, RimTune.BIG, 1f);
         };
