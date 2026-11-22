@@ -321,8 +321,10 @@ public final class CrashLog {
             return null;
         }
         final File file = file(context);
-        if (!file.exists() || file.length() == 0) {
-            return null;
+        final boolean hasJavaCrash = file.exists() && file.length() > 0;
+        final String nativeReport = NativeExitCollector.collect(context, hasJavaCrash);
+        if (!hasJavaCrash) {
+            return nativeReport;
         }
         try {
             return read(file);
