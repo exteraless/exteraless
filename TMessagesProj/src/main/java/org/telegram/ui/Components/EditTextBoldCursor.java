@@ -71,6 +71,8 @@ import org.telegram.ui.ActionBar.FloatingToolbar;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 
+import xyz.nextalone.nagram.NaConfig;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -125,6 +127,7 @@ public class EditTextBoldCursor extends EditTextEffects {
     private boolean forceCursorEnd = false;
     private float cursorWidth = 2.0f;
     private boolean supportRtlHint;
+    private boolean showDisableMarkdown;
 
     public boolean ignoreClipTop;
     private boolean cursorDrawn;
@@ -188,11 +191,15 @@ public class EditTextBoldCursor extends EditTextEffects {
         }
 
         public boolean onCreateActionMode(ActionMode mode, Menu menu) {
-            return mWrapped.onCreateActionMode(mode, menu);
+            boolean result = mWrapped.onCreateActionMode(mode, menu);
+            addMarkdownToggle(menu);
+            return result;
         }
 
         public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
-            return mWrapped.onPrepareActionMode(mode, menu);
+            boolean result = mWrapped.onPrepareActionMode(mode, menu);
+            addMarkdownToggle(menu);
+            return result;
         }
 
         public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
@@ -623,6 +630,28 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     public void setSupportRtlHint(boolean value) {
         supportRtlHint = value;
+    }
+
+    public void setShowDisableMarkdown(boolean value) {
+        showDisableMarkdown = value;
+    }
+
+    private void addMarkdownToggle(Menu menu) {
+        if (showDisableMarkdown && menu != null && menu.findItem(R.id.menu_markdown) == null) {
+            menu.add(R.id.menu_groupbolditalic, R.id.menu_markdown, 20, LocaleController.getString(NaConfig.INSTANCE.getDisableMarkdown().Bool() ? R.string.EnableMarkdown : R.string.DisableMarkdown));
+        }
+    }
+
+    @Override
+    public boolean onTextContextMenuItem(int id) {
+        if (id == R.id.menu_markdown) {
+            NaConfig.INSTANCE.getDisableMarkdown().toggleConfigBool();
+            if (floatingActionMode != null) {
+                floatingActionMode.finish();
+            }
+            return true;
+        }
+        return super.onTextContextMenuItem(id);
     }
 
     @Override

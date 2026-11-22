@@ -7515,6 +7515,9 @@ public class MediaDataController extends BaseController {
         if (message == null || message[0] == null) {
             return null;
         }
+        if (NaConfig.INSTANCE.getDisableMarkdown().Bool()) {
+            parseMarkdown = false;
+        }
         ArrayList<TLRPC.MessageEntity> entities = null;
         int index;
         int start = -1;
@@ -7608,7 +7611,7 @@ public class MediaDataController extends BaseController {
             entities.add(entity);
         }
 
-        if (NaConfig.INSTANCE.getMarkdownParser().Int() == NekoConfig.MARKDOWN_PARSER_NEKO)  {
+        if (parseMarkdown && NaConfig.INSTANCE.getMarkdownParser().Int() == NekoConfig.MARKDOWN_PARSER_NEKO)  {
             EntitiesHelper.parseMarkdown(message, allowStrike);
         }
 
@@ -7803,7 +7806,7 @@ public class MediaDataController extends BaseController {
         CharSequence cs = message[0];
         if (entities == null) entities = new ArrayList<>();
         addTonAddressEntities(cs, entities);
-        if (NaConfig.INSTANCE.getMarkdownParser().Int() == NekoConfig.MARKDOWN_PARSER_NEKO) return entities;
+        if (parseMarkdown && NaConfig.INSTANCE.getMarkdownParser().Int() == NekoConfig.MARKDOWN_PARSER_NEKO) return entities;
         if (parseMarkdown) {
             cs = parsePattern(cs, BOLD_PATTERN, entities, obj -> new TLRPC.TL_messageEntityBold());
             cs = parsePattern(cs, ITALIC_PATTERN, entities, obj -> new TLRPC.TL_messageEntityItalic());

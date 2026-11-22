@@ -195,6 +195,7 @@
     <string name="OEChatsWidgetPlaceholderTap">Нажмите, чтобы загрузить</string>
     <string name="OEChatsWidgetPlaceholderLoading">Загрузка…</string>
     <string name="OEChatsWidgetPlaceholderPreview">Предпросмотр отключён</string>
+    <string name="EnableMarkdown">Включить Markdown</string>
     <string name="OECrossAccountForwardDone">Переслано через %1$s</string>
     <string name="OECrossAccountForwardFailed">Не удалось переслать через %1$s: %2$s</string>
     <string name="OECrossAccountForwardNotDelivered">сообщения не дошли до другого аккаунта</string>
