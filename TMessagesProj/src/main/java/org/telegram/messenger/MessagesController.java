@@ -14963,6 +14963,68 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    private final ConcurrentHashMap<String, byte[]> recentReactionUpdates = new ConcurrentHashMap<>();
+
+    private void rememberReactionsUpdate(long dialogId, int messageId, TLRPC.TL_messageReactions reactions) {
+        if (reactions == null) {
+            return;
+        }
+        final String key = dialogId + "_" + messageId;
+        final SerializedData data = new SerializedData(reactions.getObjectSize());
+        reactions.serializeToStream(data);
+        final byte[] bytes = data.toByteArray();
+        data.cleanup();
+        recentReactionUpdates.put(key, bytes);
+        Utilities.stageQueue.postRunnable(() -> recentReactionUpdates.remove(key, bytes), 15000);
+    }
+
+    private TLRPC.TL_messageReactions getRecentReactionsUpdate(long dialogId, int messageId) {
+        final byte[] bytes = recentReactionUpdates.get(dialogId + "_" + messageId);
+        if (bytes == null) {
+            return null;
+        }
+        final SerializedData data = new SerializedData(bytes);
+        final TLRPC.TL_messageReactions reactions = TLRPC.MessageReactions.TLdeserialize(data, data.readInt32(false), false);
+        data.cleanup();
+        return reactions;
+    }
+
+    private boolean hasUnreadReactionsAfterEdit(MessageObject messageObject) {
+        final TLRPC.TL_messageReactions reactions = getRecentReactionsUpdate(messageObject.getDialogId(), messageObject.getId());
+        return reactions != null ? ReactionFilter.hasUnreadReactions(currentAccount, messageObject.getDialogId(), reactions) : ReactionFilter.hasUnreadReactions(currentAccount, messageObject.messageOwner);
+    }
+
+    private void keepRecentReactionsOnEdit(TLRPC.Message message) {
+        final TLRPC.TL_messageReactions reactions = getRecentReactionsUpdate(message.dialog_id, message.id);
+        if (reactions == null) {
+            return;
+        }
+        MessageObject.updateReactions(message, reactions);
+    }
+
+    private final ConcurrentHashMap<String, Integer> reactionReloadGen = new ConcurrentHashMap<>();
+
+    private int nextReactionReloadGen(long dialogId, long topicId) {
+        return reactionReloadGen.merge(dialogId + "_" + topicId, 1, Integer::sum);
+    }
+
+    private void invalidateReactionReloads(long dialogId, long topicId) {
+        nextReactionReloadGen(dialogId, topicId);
+        if (topicId == 0) {
+            final String prefix = dialogId + "_";
+            for (String key : reactionReloadGen.keySet()) {
+                if (key.startsWith(prefix)) {
+                    reactionReloadGen.merge(key, 1, Integer::sum);
+                }
+            }
+        }
+    }
+
+    private boolean isReactionReloadCurrent(long dialogId, long topicId, int gen) {
+        final Integer current = reactionReloadGen.get(dialogId + "_" + topicId);
+        return current != null && current == gen;
+    }
+
     public void ignorePendingReadReactions(long dialogId, int messageId, TLRPC.MessageReactions reactions) {
         if (reactions == null || reactions.recent_reactions == null || !pendingReactionReads.containsKey(dialogId + "_" + messageId)) {
             return;
@@ -20160,6 +20222,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 });
 
+                keepRecentReactionsOnEdit(message);
                 ignorePendingReadReactions(message.dialog_id, message.id, message.reactions);
                 boolean isDialogCreated = createdDialogIds.contains(message.dialog_id);
                 MessageObject obj = new MessageObject(currentAccount, message, usersDict, chatsDict, isDialogCreated, isDialogCreated);
@@ -20237,6 +20300,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 long dialogId = MessageObject.getPeerId(update.peer);
 
                 ignorePendingReadReactions(dialogId, update.msg_id, update.reactions);
+                rememberReactionsUpdate(dialogId, update.msg_id, update.reactions);
                 if (NaConfig.INSTANCE.getSaveLocalLastSeen().Bool()) {
                     LastSeenHelper.saveLastSeenFromMessageReactions(update.reactions, getUserConfig().getClientUserId());
                 }
@@ -21656,7 +21720,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             if (unreadReactions == null) {
                                 unreadReactions = new SparseBooleanArray();
                             }
-                            unreadReactions.put(messageObject.getId(), ReactionFilter.hasUnreadReactions(currentAccount, messageObject.messageOwner));
+                            unreadReactions.put(messageObject.getId(), hasUnreadReactionsAfterEdit(messageObject));
 
                             if (messageObject != null && messageObject.messageOwner instanceof TLRPC.TL_messageService && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionConferenceCall && VoIPService.getSharedInstance() != null) {
                                 VoIPService.getSharedInstance().processMessageUpdate(messageObject);
@@ -22118,6 +22182,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     private void checkUnreadReactionsInternal2(long dialogId, long topicId, boolean needReload, boolean changed, int newUnreadCount, ArrayList<Integer> newUnreadMessages) {
         if (needReload) {
+            final int reloadGen = nextReactionReloadGen(dialogId, topicId);
             if (topicId == 0) {
                 TLRPC.TL_messages_getPeerDialogs req = new TLRPC.TL_messages_getPeerDialogs();
                 TLRPC.TL_inputDialogPeer inputDialogPeer = new TLRPC.TL_inputDialogPeer();
@@ -22128,6 +22193,9 @@ public class MessagesController extends BaseController implements NotificationCe
                         TLRPC.TL_messages_peerDialogs dialogs = (TLRPC.TL_messages_peerDialogs) response;
                         int count = dialogs.dialogs.size() == 0 ? 0 : dialogs.dialogs.get(0).unread_reactions_count;
                         AndroidUtilities.runOnUIThread(() -> {
+                            if (!isReactionReloadCurrent(dialogId, topicId, reloadGen)) {
+                                return;
+                            }
                             TLRPC.Dialog dialog = dialogs_dict.get(dialogId);
                             if (dialog == null) {
                                 getMessagesStorage().updateDialogUnreadReactions(dialogId, 0, count, false);
@@ -22148,6 +22216,9 @@ public class MessagesController extends BaseController implements NotificationCe
                         TLRPC.TL_messages_savedDialogs topics = (TLRPC.TL_messages_savedDialogs) response;
                         int count = topics.dialogs.size() == 0 ? 0 : topics.dialogs.get(0).unread_reactions_count;
                         AndroidUtilities.runOnUIThread(() -> {
+                            if (!isReactionReloadCurrent(dialogId, topicId, reloadGen)) {
+                                return;
+                            }
                             getMessagesController().getTopicsController().updateReactionsUnread(dialogId, topicId, count, false);
                             getMessagesStorage().updateUnreadReactionsCount(dialogId, topicId, count);
                             getNotificationCenter().postNotificationName(NotificationCenter.dialogsUnreadReactionsCounterChanged, dialogId, topicId, count, newUnreadMessages);
@@ -22163,6 +22234,9 @@ public class MessagesController extends BaseController implements NotificationCe
                         TLRPC.TL_messages_forumTopics topics = (TLRPC.TL_messages_forumTopics) response;
                         int count = topics.topics.size() == 0 ? 0 : topics.topics.get(0).unread_reactions_count;
                         AndroidUtilities.runOnUIThread(() -> {
+                            if (!isReactionReloadCurrent(dialogId, topicId, reloadGen)) {
+                                return;
+                            }
                             getMessagesController().getTopicsController().updateReactionsUnread(dialogId, topicId, count, false);
                             getMessagesStorage().updateUnreadReactionsCount(dialogId, topicId, count);
                             getNotificationCenter().postNotificationName(NotificationCenter.dialogsUnreadReactionsCounterChanged, dialogId, topicId, count, newUnreadMessages);
@@ -22335,6 +22409,7 @@ public class MessagesController extends BaseController implements NotificationCe
             topicsController.markAllReactionsAsRead(-dialogId, topicId);
         }
         getMessagesStorage().updateUnreadReactionsCount(dialogId, topicId, 0);
+        invalidateReactionReloads(dialogId, topicId);
         TLRPC.TL_messages_readReactions req = new TLRPC.TL_messages_readReactions();
         req.peer = getInputPeer(dialogId);
 
@@ -22348,7 +22423,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         getConnectionsManager().sendRequest(req, (response, error) -> {
-
+            invalidateReactionReloads(dialogId, topicId);
         });
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_REACTIONS_READ);
     }
