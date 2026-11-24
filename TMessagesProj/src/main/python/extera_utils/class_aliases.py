@@ -53,6 +53,8 @@ _EXACT = {
         "com.exteragram.messenger.ai.ui.GenerateFromMessageBottomSheet",
     "com.exteragram.messenger.plugins.ui.components.InstallPluginBottomSheet":
         "com.exteragram.messenger.plugins.ui.components.InstallPluginBottomSheet",
+    "com.exteragram.messenger.plugins.utils.ClassProxy":
+        "app.exteraless.plugins.utils.ClassProxyFactory",
     "com.exteragram.messenger.utils.system.SystemUtils":
         "com.exteragram.messenger.utils.system.SystemUtils",
     "com.exteragram.messenger.utils.SystemUtils":

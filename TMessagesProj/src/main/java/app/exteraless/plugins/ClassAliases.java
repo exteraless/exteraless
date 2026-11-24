@@ -21,6 +21,7 @@ public final class ClassAliases {
             {"com.exteragram.messenger.ai.ui.ResponseAlert", "com.exteragram.messenger.ai.ui.ResponseAlert"},
             {"com.exteragram.messenger.ai.ui.GenerateFromMessageBottomSheet", "com.exteragram.messenger.ai.ui.GenerateFromMessageBottomSheet"},
             {"com.exteragram.messenger.plugins.ui.components.InstallPluginBottomSheet", "com.exteragram.messenger.plugins.ui.components.InstallPluginBottomSheet"},
+            {"com.exteragram.messenger.plugins.utils.ClassProxy", "app.exteraless.plugins.utils.ClassProxyFactory"},
             {"com.exteragram.messenger.utils.system.SystemUtils", "com.exteragram.messenger.utils.system.SystemUtils"},
             {"com.exteragram.messenger.utils.SystemUtils", "com.exteragram.messenger.utils.system.SystemUtils"},
             {"com.exteragram.messenger.preferences.MainPreferencesActivity", "app.exteraless.settings.OpenExteraSettingsActivity"},

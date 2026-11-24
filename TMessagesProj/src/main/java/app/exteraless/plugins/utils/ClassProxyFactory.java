@@ -17,6 +17,7 @@ import org.mvel2.MVEL;
 import org.mvel2.optimizers.OptimizerFactory;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.Utilities;
 
 import java.io.Serializable;
 import java.lang.reflect.Array;
@@ -29,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -38,7 +40,12 @@ import java.util.Random;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
+import app.exteraless.plugins.PluginPermissions;
+import app.exteraless.plugins.PluginRuntime;
+import app.exteraless.plugins.PluginSinkGate;
+import app.exteraless.plugins.PythonPluginsEngine;
 import dalvik.system.InMemoryDexClassLoader;
 
 /**
@@ -62,10 +69,6 @@ import dalvik.system.InMemoryDexClassLoader;
  * самого инстанса (реестр не нужен; освобождение — {@link #releaseProxyInstance(Object)}
  * или Python-side Base.release()).
  *
- * super(): в классе генерируется публичный trampoline {@code super$<name>(args)} с
- * прямым invoke-super; {@link #invokeSuper} находит его рефлексией по methodSig
- * (= spec key; перегрузки различаются по арности args).
- *
  * ClassLoader: цепочка InMemoryDexClassLoader (minSdk=27), каждый следующий класс
  * грузится лоадером с parent = предыдущий лоадер — видны все ранее сгенерированные
  * классы (прокси может наследовать прокси), коллизий имён нет за счёт random-суффикса.
@@ -80,11 +83,25 @@ public final class ClassProxyFactory {
     private static final String TAG = "ClassProxyFactory";
     private static final String GENERATED_PACKAGE = "app.exteraless.plugins.proxy.";
     private static final String PEER_FIELD_NAME = "__extera_peer__";
-    private static final String SUPER_PREFIX = "super$";
+    private static final String REF_PEER_FIELD_NAME = "__extera_internal_python_peer__";
+    private static final String SUPER_PREFIX = "SUPER_";
+    private static final String LEGACY_SUPER_PREFIX = "super$";
+    private static final String CONSTRUCTOR_NAME = "<constructor>";
     private static final String DISPATCH_ATTR = "__extera_dispatch__";
     private static final String PRECONSTRUCT_ATTR = "__extera_java_preconstruct__";
+    private static final String POSTCONSTRUCT_ATTR = "__extera_java_postconstruct__";
+    private static final String PEER_ATTR = "__extera_java_peer__";
+    private static final String STATIC_ATTR = "__extera_java_static__";
     private static final String CLASSES_MODULE = "extera_utils.classes";
     private static final Object[] EMPTY_ARGS = new Object[0];
+    private static final int VISIBILITY_MODIFIERS = Modifier.PUBLIC | Modifier.PROTECTED | Modifier.PRIVATE;
+    private static final int METHOD_MODIFIERS = VISIBILITY_MODIFIERS | Modifier.STATIC | Modifier.FINAL
+            | Modifier.SYNCHRONIZED;
+    private static final int OVERRIDE_MODIFIERS = Modifier.FINAL | Modifier.SYNCHRONIZED;
+    private static final int FIELD_MODIFIERS = VISIBILITY_MODIFIERS | Modifier.STATIC | Modifier.FINAL
+            | Modifier.VOLATILE | Modifier.TRANSIENT;
+
+    public static final Object RETIRED_PEER = new Object();
 
     /** classKey -> сгенерированный класс и его методы. */
     private static final ConcurrentHashMap<String, ClassRecord> CLASSES = new ConcurrentHashMap<>();
@@ -92,7 +109,9 @@ public final class ClassProxyFactory {
     private static final ConcurrentHashMap<String, Set<String>> PLUGIN_CLASSES = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Serializable> MVEL_CACHE = new ConcurrentHashMap<>();
     private static final Object GENERATE_LOCK = new Object();
+    private static final Object PEER_LOCK = new Object();
     private static final Random RANDOM = new Random();
+    private static final AtomicLong UNIQUE_KEYS = new AtomicLong();
 
     private static volatile ClassLoader sharedGeneratedClassLoader;
 
@@ -106,6 +125,9 @@ public final class ClassProxyFactory {
     @SuppressWarnings("rawtypes")
     private static final MethodId PRECONSTRUCT_ID = SELF_ID.getMethod(OBJECT_ARRAY_ID, "preConstruct",
             TypeId.STRING, TypeId.STRING, OBJECT_ARRAY_ID);
+    @SuppressWarnings("rawtypes")
+    private static final MethodId POSTCONSTRUCT_ID = SELF_ID.getMethod(TypeId.VOID, "postConstruct",
+            TypeId.STRING, TypeId.STRING, OBJECT_ID, OBJECT_ARRAY_ID);
 
     /** Текст последнего отказа генератора: питон видит только «see logcat». */
     private static volatile String lastError;
@@ -122,11 +144,147 @@ public final class ClassProxyFactory {
     private ClassProxyFactory() {
     }
 
+    public interface DexMakerHook {
+        void apply(DexMaker dexMaker, TypeId<?> proxyType, TypeId<?> superType, List<TypeId<?>> interfaces);
+    }
+
+    public static final class ProxyMethodSpec {
+        private final String name;
+        private final Class<?> returnType;
+        private final Class<?>[] parameterTypes;
+        private final int modifiers;
+        private final boolean overrideExisting;
+        private final String implementation;
+        private final String mvelCode;
+        private final List<String> argumentNames;
+
+        public ProxyMethodSpec(String name, Class<?> returnType, Class<?>[] parameterTypes, int modifiers,
+                               boolean overrideExisting, String implementation, String mvelCode,
+                               List<String> argumentNames) {
+            this.name = name;
+            this.returnType = returnType;
+            this.parameterTypes = parameterTypes;
+            this.modifiers = modifiers;
+            this.overrideExisting = overrideExisting;
+            this.implementation = implementation;
+            this.mvelCode = mvelCode;
+            this.argumentNames = argumentNames;
+        }
+
+        public ProxyMethodSpec(String name, Class<?> returnType, Class<?>[] parameterTypes, int modifiers,
+                               boolean overrideExisting) {
+            this(name, returnType, parameterTypes, modifiers, overrideExisting, "python", null, null);
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public Class<?> returnType() {
+            return returnType;
+        }
+
+        public Class<?>[] parameterTypes() {
+            return parameterTypes;
+        }
+
+        public int modifiers() {
+            return modifiers;
+        }
+
+        public boolean overrideExisting() {
+            return overrideExisting;
+        }
+
+        public String implementation() {
+            return implementation;
+        }
+
+        public String mvelCode() {
+            return mvelCode;
+        }
+
+        public List<String> argumentNames() {
+            return argumentNames;
+        }
+
+        public boolean isMvel() {
+            return "mvel".equals(implementation) && mvelCode != null;
+        }
+    }
+
+    public static final class FieldSpec {
+        private final String name;
+        private final Class<?> type;
+        private final int modifiers;
+        private final List<FieldMethodSpec> methods;
+
+        public FieldSpec(String name, Class<?> type, int modifiers, List<FieldMethodSpec> methods) {
+            this.name = name;
+            this.type = type;
+            this.modifiers = modifiers;
+            this.methods = methods;
+        }
+
+        public FieldSpec(String name, Class<?> type, int modifiers) {
+            this(name, type, modifiers, null);
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public Class<?> type() {
+            return type;
+        }
+
+        public int modifiers() {
+            return modifiers;
+        }
+
+        public List<FieldMethodSpec> methods() {
+            return methods;
+        }
+    }
+
+    public static final class FieldMethodSpec {
+        private final String name;
+        private final int modifiers;
+        private final boolean getter;
+
+        public FieldMethodSpec(String name, int modifiers, boolean getter) {
+            this.name = name;
+            this.modifiers = modifiers;
+            this.getter = getter;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public int modifiers() {
+            return modifiers;
+        }
+
+        public boolean getter() {
+            return getter;
+        }
+    }
+
     // ---------- публичный фасад (сигнатуры финальны) ----------
 
     public static String generateProxyClass(String pluginId, String specJson) {
+        if (pluginId == null) {
+            lastError = "no current plugin: called outside plugin context";
+            return null;
+        }
+        String permission = needsHooks(specJson) ? PluginPermissions.HOOKS : PluginPermissions.UI;
+        if (!PluginPermissions.check(pluginId, permission, "generateProxyClass")) {
+            lastError = "permission '" + permission + "' not granted to " + pluginId;
+            return null;
+        }
         try {
-            return generateInternal(pluginId, specJson);
+            return generateInternal(pluginId, specJson, Collections.emptyList());
         } catch (Throwable t) {
             // Через logcat, а не только FileLog: причина нужна и тогда, когда логи выключены,
             // иначе плагин видит лишь «see logcat», а в logcat пусто.
@@ -135,6 +293,87 @@ public final class ClassProxyFactory {
             lastError = t.getClass().getSimpleName() + ": " + t.getMessage();
             return null;
         }
+    }
+
+    public static String generateProxyClass(String pluginId, String specJson, List<DexMakerHook> hooks) {
+        List<DexMakerHook> active = compactHooks(hooks);
+        String permission = !active.isEmpty() || needsHooks(specJson)
+                ? PluginPermissions.HOOKS : PluginPermissions.UI;
+        String owner = authorize(pluginId, permission, "generateProxyClass");
+        if (owner == null) {
+            return null;
+        }
+        try {
+            return generateInternal(owner, specJson, active);
+        } catch (Throwable t) {
+            android.util.Log.e(TAG, "generateProxyClass failed for plugin " + owner, t);
+            FileLog.e(TAG + ": generateProxyClass failed for plugin " + owner, t);
+            lastError = t.getClass().getSimpleName() + ": " + t.getMessage();
+            return null;
+        }
+    }
+
+    public static Class<?> createProxyClass(Class<?> baseClass,
+                                            Utilities.Callback3Return<Object, String, Object[], Object> handler,
+                                            List<Method> methodsToOverride,
+                                            List<Constructor<?>> constructorsToOverride) throws Exception {
+        return createLegacy(baseClass, handler, null, null, methodsToOverride, constructorsToOverride,
+                null, null, null, true);
+    }
+
+    public static Class<?> createProxyClass(Class<?> baseClass,
+                                            Utilities.Callback3Return<Object, String, Object[], Object> handler,
+                                            List<Method> methodsToOverride,
+                                            List<Constructor<?>> constructorsToOverride,
+                                            String customName) throws Exception {
+        return createLegacy(baseClass, handler, null, null, methodsToOverride, constructorsToOverride,
+                null, null, customName, true);
+    }
+
+    public static Class<?> createProxyClass(Class<?> baseClass,
+                                            Utilities.Callback3Return<Object, String, Object[], Object> handler,
+                                            List<Method> methodsToOverride,
+                                            List<Constructor<?>> constructorsToOverride,
+                                            List<ProxyMethodSpec> methodSpecs,
+                                            List<FieldSpec> fieldSpecs) throws Exception {
+        return createLegacy(baseClass, handler, null, null, methodsToOverride, constructorsToOverride,
+                methodSpecs, fieldSpecs, null, false);
+    }
+
+    public static Class<?> createProxyClass(Class<?> baseClass,
+                                            Utilities.Callback3Return<Object, String, Object[], Object> handler,
+                                            List<Method> methodsToOverride,
+                                            List<Constructor<?>> constructorsToOverride,
+                                            List<ProxyMethodSpec> methodSpecs,
+                                            List<FieldSpec> fieldSpecs,
+                                            String customName) throws Exception {
+        return createLegacy(baseClass, handler, null, null, methodsToOverride, constructorsToOverride,
+                methodSpecs, fieldSpecs, customName, false);
+    }
+
+    public static Class<?> createProxyClass(Class<?> baseClass,
+                                            Utilities.Callback3Return<Object, String, Object[], Object> handler,
+                                            DexMakerHook dexMakerHook,
+                                            List<Class<?>> interfaces,
+                                            List<Method> methodsToOverride,
+                                            List<Constructor<?>> constructorsToOverride,
+                                            List<ProxyMethodSpec> methodSpecs,
+                                            List<FieldSpec> fieldSpecs) throws Exception {
+        return createLegacy(baseClass, handler, dexMakerHook, interfaces, methodsToOverride,
+                constructorsToOverride, methodSpecs, fieldSpecs, null, false);
+    }
+
+    public static Class<?> createProxyClass(Class<?> baseClass,
+                                            Utilities.Callback3Return<Object, String, Object[], Object> handler,
+                                            DexMakerHook dexMakerHook,
+                                            List<Class<?>> interfaces,
+                                            List<Method> methodsToOverride,
+                                            List<Constructor<?>> constructorsToOverride,
+                                            List<ProxyMethodSpec> methodSpecs,
+                                            List<FieldSpec> fieldSpecs,
+                                            String customName) throws Exception {
+        return createLegacy(baseClass, handler, dexMakerHook, interfaces, methodsToOverride,
+                constructorsToOverride, methodSpecs, fieldSpecs, customName, false);
     }
 
     public static boolean needsHooks(String specJson) {
@@ -174,6 +413,14 @@ public final class ClassProxyFactory {
             FileLog.e(TAG + ": newProxyInstance: unknown classKey " + classKey);
             return null;
         }
+        if (pluginId == null) {
+            return null;
+        }
+        String permission = needsHooks(rec.clazz.getSuperclass())
+                ? PluginPermissions.HOOKS : PluginPermissions.UI;
+        if (!PluginPermissions.check(pluginId, permission, "newProxyInstance")) {
+            return null;
+        }
         if (args == null) {
             args = EMPTY_ARGS;
         }
@@ -185,10 +432,14 @@ public final class ClassProxyFactory {
                 return null;
             }
             Object instance = ctor.newInstance(coerceArgs(args, ctor.getParameterTypes()));
-            Field peerField = rec.clazz.getField(PEER_FIELD_NAME);
-            peerField.set(instance, peer);
-            for (FieldInitial initial : rec.instanceInitials) {
-                initial.field.set(instance, coerce(initial.value, initial.field.getType()));
+            if (peer != null) {
+                Field peerField = rec.clazz.getField(PEER_FIELD_NAME);
+                synchronized (PEER_LOCK) {
+                    Object current = peerField.get(instance);
+                    if (current == null || current == peer) {
+                        peerField.set(instance, peer);
+                    }
+                }
             }
             return instance;
         } catch (Throwable t) {
@@ -250,8 +501,26 @@ public final class ClassProxyFactory {
         }
         try {
             Field field = proxy.getClass().getField(PEER_FIELD_NAME);
-            field.set(proxy, null);
+            field.set(proxy, RETIRED_PEER);
         } catch (Throwable ignore) {
+        }
+    }
+
+    public static boolean attachPeer(Object proxy, PyObject peer) {
+        if (proxy == null || peer == null) {
+            return false;
+        }
+        try {
+            Field field = proxy.getClass().getField(PEER_FIELD_NAME);
+            synchronized (PEER_LOCK) {
+                if (field.get(proxy) != null) {
+                    return false;
+                }
+                field.set(proxy, peer);
+                return true;
+            }
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -261,21 +530,23 @@ public final class ClassProxyFactory {
      * Интегратору: звать из PluginsController при unload плагина.
      */
     public static void releaseAllForPlugin(String pluginId) {
+        if (PluginSinkGate.refuseForeign(pluginId, "releaseAllForPlugin")) {
+            return;
+        }
         Set<String> keys = PLUGIN_CLASSES.remove(pluginId);
         if (keys == null) {
             return;
         }
         for (String key : keys) {
-            CLASSES.remove(key);
+            ClassRecord rec = CLASSES.remove(key);
+            if (rec != null) {
+                rec.handler = null;
+            }
         }
     }
 
     // ---------- точки входа из сгенерированного байткода (public!) ----------
 
-    /**
-     * Единая диспетчеризация методов прокси. peer == null (конструктор суперкласса,
-     * прямое Java-создание) → fallback на super-trampoline или default-значение.
-     */
     public static Object dispatch(String classKey, String methodKey, Object peer, Object proxy, Object[] args) {
         ClassRecord rec = CLASSES.get(classKey);
         if (rec == null) {
@@ -288,10 +559,21 @@ public final class ClassProxyFactory {
         if (args == null) {
             args = EMPTY_ARGS;
         }
+        boolean frozen = org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen();
         if (mr.mvel != null) {
-            return executeMvel(mr, peer, proxy, args);
+            return frozen ? superOrDefault(mr, proxy, args) : executeMvel(rec, mr, peer, proxy, args);
         }
-        if (peer instanceof PyObject && !org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
+        Utilities.Callback3Return<Object, String, Object[], Object> handler = rec.handler;
+        if (handler != null) {
+            return frozen ? superOrDefault(mr, proxy, args) : invokeHandler(handler, mr, proxy, args);
+        }
+        if (mr.isStatic) {
+            return frozen ? defaultValue(mr.returnType) : invokeStaticPython(classKey, mr, args);
+        }
+        if (peer == null && proxy != null && !frozen) {
+            peer = ensurePeer(rec, classKey, proxy);
+        }
+        if (peer instanceof PyObject && !frozen) {
             try {
                 Object[] callArgs = new Object[2 + args.length];
                 callArgs[0] = mr.pyKey;
@@ -302,14 +584,7 @@ public final class ClassProxyFactory {
                 FileLog.e(TAG + ": python dispatch failed for " + methodKey, t);
             }
         }
-        if (mr.trampoline != null && proxy != null) {
-            try {
-                return mr.trampoline.invoke(proxy, args);
-            } catch (Throwable t) {
-                FileLog.e(TAG + ": super fallback failed for " + methodKey, t);
-            }
-        }
-        return defaultValue(mr.returnType);
+        return superOrDefault(mr, proxy, args);
     }
 
     /**
@@ -318,7 +593,19 @@ public final class ClassProxyFactory {
      * до первой инстанциации). Возврат: новые аргументы или null (= оставить как есть).
      */
     public static Object[] preConstruct(String classKey, String ctorSig, Object[] args) {
+        if (args == null) {
+            args = EMPTY_ARGS;
+        }
         try {
+            if (org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
+                return null;
+            }
+            ClassRecord rec = CLASSES.get(classKey);
+            Utilities.Callback3Return<Object, String, Object[], Object> handler = rec != null ? rec.handler : null;
+            if (handler != null) {
+                return checkReplacement(toObjectArray(handler.run(null, constructorName(rec, ctorSig), args)),
+                        args, classKey);
+            }
             if (!Python.isStarted()) {
                 return null;
             }
@@ -331,31 +618,61 @@ public final class ClassProxyFactory {
             callArgs[1] = ctorSig;
             System.arraycopy(args, 0, callArgs, 2, args.length);
             PyObject result = module.callAttr(PRECONSTRUCT_ATTR, callArgs);
-            if (result == null) {
-                return null;
-            }
-            try {
-                Object[] arr = result.toJava(Object[].class);
-                if (arr != null) {
-                    return arr;
-                }
-            } catch (Throwable ignore) {
-            }
-            try {
-                List<PyObject> items = result.asList();
-                if (items != null) {
-                    Object[] out = new Object[items.size()];
-                    for (int i = 0; i < items.size(); i++) {
-                        out[i] = items.get(i) != null ? items.get(i).toJava(Object.class) : null;
-                    }
-                    return out;
-                }
-            } catch (Throwable ignore) {
-            }
-            return null;
+            return checkReplacement(toObjectArray(result), args, classKey);
         } catch (Throwable t) {
             FileLog.e(TAG + ": preConstruct failed for " + classKey, t);
             return null;
+        }
+    }
+
+    public static void postConstruct(String classKey, String ctorSig, Object proxy, Object[] args) {
+        ClassRecord rec = CLASSES.get(classKey);
+        if (rec == null || proxy == null) {
+            return;
+        }
+        if (args == null) {
+            args = EMPTY_ARGS;
+        }
+        for (FieldInitial initial : rec.instanceInitials) {
+            try {
+                initial.field.set(proxy, coerce(initial.value, initial.field.getType()));
+            } catch (Throwable t) {
+                FileLog.e(TAG + ": field initial failed for " + initial.field.getName(), t);
+            }
+        }
+        if (org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
+            return;
+        }
+        Utilities.Callback3Return<Object, String, Object[], Object> handler = rec.handler;
+        if (handler != null) {
+            try {
+                handler.run(proxy, constructorName(rec, ctorSig), args);
+            } catch (Throwable t) {
+                FileLog.e(TAG + ": post-init handler failed for " + classKey, t);
+            }
+            return;
+        }
+        if (proxy.getClass() != rec.clazz) {
+            return;
+        }
+        Object peer = ensurePeer(rec, classKey, proxy);
+        if (!(peer instanceof PyObject)) {
+            return;
+        }
+        try {
+            PyObject module = Python.getInstance().getModule(CLASSES_MODULE);
+            if (module == null) {
+                return;
+            }
+            Object[] callArgs = new Object[4 + args.length];
+            callArgs[0] = classKey;
+            callArgs[1] = ctorSig;
+            callArgs[2] = peer;
+            callArgs[3] = proxy;
+            System.arraycopy(args, 0, callArgs, 4, args.length);
+            module.callAttr(POSTCONSTRUCT_ATTR, callArgs);
+        } catch (Throwable t) {
+            FileLog.e(TAG + ": postConstruct failed for " + classKey, t);
         }
     }
 
@@ -389,10 +706,13 @@ public final class ClassProxyFactory {
 
     private static final class MethodRecord {
         String pyKey;          // spec "key" — его знает Python-сторона
+        String handlerName;
         Class<?>[] paramTypes;
         Class<?> returnType;
         String mvel;           // null → диспетчеризация в Python
-        volatile Method trampoline;  // super$<name> или null (abstract/interface/new)
+        String[] argNames;
+        boolean isStatic;
+        volatile Method trampoline;
     }
 
     private static final class FieldInitial {
@@ -410,9 +730,26 @@ public final class ClassProxyFactory {
         final Map<String, MethodRecord> methods = new ConcurrentHashMap<>();       // expandedKey -> record
         final Map<String, List<MethodRecord>> byPyKey = new ConcurrentHashMap<>(); // pyKey -> перегрузки
         final List<FieldInitial> instanceInitials = new ArrayList<>();
+        final Map<String, String> constructorNames = new ConcurrentHashMap<>();
+        String owner;
+        volatile Utilities.Callback3Return<Object, String, Object[], Object> handler;
+        Field peerField;
+        Field refPeerField;
 
         ClassRecord(Class<?> clazz) {
             this.clazz = clazz;
+        }
+    }
+
+    private static final class AccessorLite {
+        final String name;
+        final int modifiers;
+        final boolean getter;
+
+        AccessorLite(String name, int modifiers, boolean getter) {
+            this.name = name;
+            this.modifiers = modifiers;
+            this.getter = getter;
         }
     }
 
@@ -420,10 +757,10 @@ public final class ClassProxyFactory {
         String name;
         Class<?> type;
         boolean isStatic;
+        int modifiers;
         boolean hasInitial;
         Object initial;
-        String getter;
-        String setter;
+        final List<AccessorLite> accessors = new ArrayList<>();
     }
 
     private static final class MethodSpecLite {
@@ -433,6 +770,12 @@ public final class ClassProxyFactory {
         String returnName;
         boolean wantSuper;
         String mvel;
+        int modifiers = -1;
+        List<String> argNames;
+        Class<?>[] params;
+        Class<?> returnType;
+        boolean forceNew;
+        boolean strict;
     }
 
     private static final class PendingMethod {
@@ -440,31 +783,46 @@ public final class ClassProxyFactory {
         Class<?>[] params;
         Class<?> returnType;
         String pyKey;
+        String handlerName;
         String mvel;
+        List<String> argNames;
+        int modifiers;
         Method superMethod;  // null → новый метод (jmethod)
         boolean trampoline;
     }
 
+    private static final class GenerationRequest {
+        String pluginId;
+        String classKey;
+        String name;
+        Class<?> superclass;
+        List<Class<?>> interfaces = Collections.emptyList();
+        List<FieldSpecLite> fields = Collections.emptyList();
+        List<MethodSpecLite> methods = Collections.emptyList();
+        List<Class<?>[]> constructors = Collections.emptyList();
+        List<Method> legacyMethods;
+        boolean overrideAll;
+        Utilities.Callback3Return<Object, String, Object[], Object> handler;
+        List<DexMakerHook> hooks = Collections.emptyList();
+    }
+
     // ---------- генерация ----------
 
-    private static String generateInternal(String pluginId, String specJson) throws Exception {
+    private static String generateInternal(String pluginId, String specJson, List<DexMakerHook> hooks)
+            throws Exception {
         String classKey = (pluginId != null ? pluginId : "?") + ":" + sha256Hex(specJson);
-        if (CLASSES.containsKey(classKey)) {
+        if (!hooks.isEmpty()) {
+            classKey = classKey + "-h" + UNIQUE_KEYS.incrementAndGet();
+        } else if (CLASSES.containsKey(classKey)) {
             return classKey;
         }
 
         JSONObject spec = new JSONObject(specJson);
-        ClassLoader resolveLoader = sharedGeneratedClassLoader != null
-                ? sharedGeneratedClassLoader : appClassLoader();
+        ClassLoader resolveLoader = currentLoader();
 
         String superName = optString(spec, "superclass", "java.lang.Object");
         Class<?> superclass = resolveTypeName(superName, resolveLoader);
-        if (superclass.isPrimitive() || superclass.isArray() || superclass.isInterface()) {
-            throw new IllegalArgumentException("superclass must be a class, got " + superName);
-        }
-        if (Modifier.isFinal(superclass.getModifiers())) {
-            throw new IllegalArgumentException("cannot subclass final class " + superName);
-        }
+        checkSuperclass(superclass, superName);
 
         List<Class<?>> interfaces = new ArrayList<>();
         JSONArray ifaces = spec.optJSONArray("interfaces");
@@ -482,47 +840,129 @@ public final class ClassProxyFactory {
             }
         }
 
-        List<FieldSpecLite> fieldSpecs = parseFields(spec, resolveLoader);
-        List<MethodSpecLite> methodSpecs = parseMethodSpecs(spec);
+        GenerationRequest req = new GenerationRequest();
+        req.pluginId = pluginId;
+        req.classKey = classKey;
+        req.name = optString(spec, "name", null);
+        req.superclass = superclass;
+        req.interfaces = interfaces;
+        req.fields = parseFields(spec, resolveLoader);
+        req.methods = parseMethodSpecs(spec);
+        req.constructors = constructorParams(spec, superclass, resolveLoader);
+        req.hooks = hooks;
+        register(req, resolveLoader);
+        return classKey;
+    }
 
-        synchronized (GENERATE_LOCK) {
-            if (CLASSES.containsKey(classKey)) {
-                return classKey;
+    private static Class<?> createLegacy(Class<?> baseClass,
+                                         Utilities.Callback3Return<Object, String, Object[], Object> handler,
+                                         DexMakerHook dexMakerHook, List<Class<?>> interfaces,
+                                         List<Method> methodsToOverride,
+                                         List<Constructor<?>> constructorsToOverride,
+                                         List<ProxyMethodSpec> methodSpecs, List<FieldSpec> fieldSpecs,
+                                         String customName, boolean overrideAllByDefault) throws Exception {
+        if (baseClass == null) {
+            throw new IllegalArgumentException("baseClass is null");
+        }
+        if (handler == null) {
+            throw new IllegalArgumentException("handler is null");
+        }
+        String permission = dexMakerHook != null || needsHooks(baseClass)
+                ? PluginPermissions.HOOKS : PluginPermissions.UI;
+        String owner = authorize(null, permission, "createProxyClass");
+        if (owner == null) {
+            throw new SecurityException(lastError);
+        }
+        try {
+            checkSuperclass(baseClass, baseClass.getName());
+            List<Class<?>> ifaces = new ArrayList<>();
+            if (interfaces != null) {
+                for (Class<?> iface : interfaces) {
+                    if (iface == null) {
+                        continue;
+                    }
+                    if (!iface.isInterface()) {
+                        throw new IllegalArgumentException("expected interface, got " + iface.getName());
+                    }
+                    ifaces.add(iface);
+                }
             }
-            ClassRecord rec = doGenerate(pluginId, classKey, spec, superclass, interfaces,
-                    fieldSpecs, methodSpecs, resolveLoader);
-            CLASSES.put(classKey, rec);
-            if (pluginId != null) {
-                PLUGIN_CLASSES.computeIfAbsent(pluginId, k -> ConcurrentHashMap.newKeySet()).add(classKey);
-            }
-            return classKey;
+            GenerationRequest req = new GenerationRequest();
+            req.pluginId = owner;
+            req.classKey = owner + ":legacy-" + UNIQUE_KEYS.incrementAndGet();
+            req.name = customName;
+            req.superclass = baseClass;
+            req.interfaces = ifaces;
+            req.fields = legacyFieldSpecs(fieldSpecs);
+            req.methods = legacyMethodSpecs(methodSpecs);
+            req.constructors = legacyConstructors(baseClass, constructorsToOverride);
+            req.legacyMethods = methodsToOverride;
+            req.overrideAll = overrideAllByDefault && methodsToOverride == null
+                    && (methodSpecs == null || methodSpecs.isEmpty());
+            req.handler = handler;
+            req.hooks = dexMakerHook != null
+                    ? Collections.singletonList(dexMakerHook) : Collections.emptyList();
+            return register(req, currentLoader()).clazz;
+        } catch (Exception e) {
+            android.util.Log.e(TAG, "createProxyClass failed for plugin " + owner, e);
+            FileLog.e(TAG + ": createProxyClass failed for plugin " + owner, e);
+            lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
+            throw e;
         }
     }
 
-    private static ClassRecord doGenerate(String pluginId, String classKey, JSONObject spec,
-                                          Class<?> superclass, List<Class<?>> interfaces,
-                                          List<FieldSpecLite> fieldSpecs, List<MethodSpecLite> methodSpecs,
-                                          ClassLoader resolveLoader) throws Exception {
+    private static ClassRecord register(GenerationRequest req, ClassLoader resolveLoader) throws Exception {
+        synchronized (GENERATE_LOCK) {
+            ClassRecord existing = CLASSES.get(req.classKey);
+            if (existing != null) {
+                return existing;
+            }
+            ClassRecord rec = doGenerate(req, resolveLoader);
+            CLASSES.put(req.classKey, rec);
+            if (req.pluginId != null) {
+                PLUGIN_CLASSES.computeIfAbsent(req.pluginId, k -> ConcurrentHashMap.newKeySet()).add(req.classKey);
+            }
+            return rec;
+        }
+    }
+
+    private static ClassRecord doGenerate(GenerationRequest req, ClassLoader resolveLoader) throws Exception {
+        Class<?> superclass = req.superclass;
+        List<Class<?>> interfaces = req.interfaces;
+        String classKey = req.classKey;
         // --- разрешение методов спеки в конкретные сигнатуры ---
         Map<String, Method> overridable = getAllOverridableMethods(superclass, interfaces);
         LinkedHashMap<String, PendingMethod> pending = new LinkedHashMap<>();
-        for (MethodSpecLite ms : methodSpecs) {
+        for (MethodSpecLite ms : req.methods) {
             if (ms.name == null || ms.name.isEmpty()) {
                 continue;
             }
-            if (ms.name.startsWith(SUPER_PREFIX)) {
+            if (ms.name.startsWith(SUPER_PREFIX) || ms.name.startsWith(LEGACY_SUPER_PREFIX)) {
                 throw new IllegalArgumentException("method name reserved: " + ms.name);
             }
-            if (ms.sig != null && !ms.sig.isEmpty()) {
-                Class<?>[] params = parseParameterTypes(ms.sig, resolveLoader);
-                Method superMethod = overridable.get(resolutionKey(ms.name, params));
+            Class<?>[] params = ms.params;
+            if (params == null && ms.sig != null && !ms.sig.isEmpty()) {
+                params = parseParameterTypes(ms.sig, resolveLoader);
+            }
+            if (params == null && ms.forceNew) {
+                params = new Class<?>[0];
+            }
+            if (params != null) {
+                Method superMethod = ms.forceNew ? null : overridable.get(resolutionKey(ms.name, params));
                 if (superMethod != null) {
                     addOverride(pending, ms, superMethod);
                 } else {
-                    Class<?> ret = ms.returnName != null
-                            ? resolveTypeName(ms.returnName, resolveLoader)
-                            : parseReturnType(ms.sig, resolveLoader);
-                    if (ms.wantSuper) {
+                    if (ms.strict && ms.wantSuper) {
+                        throw new NoSuchMethodException("unable to resolve overridable method " + ms.name);
+                    }
+                    Class<?> ret = ms.returnType;
+                    if (ret == null) {
+                        ret = ms.returnName != null
+                                ? resolveTypeName(ms.returnName, resolveLoader)
+                                : ms.sig != null && !ms.sig.isEmpty()
+                                ? parseReturnType(ms.sig, resolveLoader) : void.class;
+                    }
+                    if (ms.wantSuper && !ms.forceNew) {
                         FileLog.e(TAG + ": '" + ms.name + "' marked as override but no super method "
                                 + ms.sig + " found; generating as a new method");
                     }
@@ -542,6 +982,23 @@ public final class ClassProxyFactory {
                 }
             }
         }
+        if (req.legacyMethods != null) {
+            for (Method m : req.legacyMethods) {
+                if (m == null) {
+                    continue;
+                }
+                Method target = overridable.get(resolutionKey(m.getName(), m.getParameterTypes()));
+                addOverride(pending, legacySpec(target != null ? target : m), target != null ? target : m);
+            }
+        }
+        if (req.overrideAll) {
+            for (Method m : overridable.values()) {
+                if (m.getDeclaringClass() == Object.class) {
+                    continue;
+                }
+                addOverride(pending, legacySpec(m), m);
+            }
+        }
         // Непокрытые abstract-методы — иначе класс не загрузится. Тело — обычная
         // диспетчеризация; Python-обработчика нет → default-значение.
         for (Method m : overridable.values()) {
@@ -550,7 +1007,9 @@ public final class ClassProxyFactory {
                 pm.name = m.getName();
                 pm.params = m.getParameterTypes();
                 pm.returnType = m.getReturnType();
-                pm.pyKey = expandedKey(m);
+                pm.pyKey = req.handler != null ? refSignature(m.getName(), m.getParameterTypes()) : expandedKey(m);
+                pm.handlerName = refSignature(m.getName(), m.getParameterTypes());
+                pm.modifiers = Modifier.PUBLIC;
                 pm.superMethod = m;
                 pm.trampoline = false;
                 pending.put(expandedKey(m), pm);
@@ -562,7 +1021,7 @@ public final class ClassProxyFactory {
         if (simple.isEmpty()) {
             simple = "Anonymous";
         }
-        String segment = sanitize(optString(spec, "name", null));
+        String segment = sanitize(req.name);
         String className = GENERATED_PACKAGE + "Proxy_" + simple
                 + (segment != null ? "_" + segment : "")
                 + "_" + Math.abs(superclass.getName().hashCode())
@@ -580,36 +1039,44 @@ public final class ClassProxyFactory {
 
         @SuppressWarnings("rawtypes")
         FieldId peerField = proxyType.getField(OBJECT_ID, PEER_FIELD_NAME);
-        dexMaker.declare(peerField, Modifier.PUBLIC | Modifier.VOLATILE, null);
+        if (!hasPublicField(superclass, PEER_FIELD_NAME)) {
+            dexMaker.declare(peerField, Modifier.PUBLIC | Modifier.VOLATILE, null);
+        }
 
-        for (FieldSpecLite f : fieldSpecs) {
+        for (FieldSpecLite f : req.fields) {
             if (PEER_FIELD_NAME.equals(f.name)) {
                 throw new IllegalArgumentException("field name reserved: " + f.name);
             }
             TypeId<?> fieldType = TypeId.get(f.type);
             @SuppressWarnings("rawtypes")
             FieldId fid = proxyType.getField(fieldType, f.name);
-            dexMaker.declare(fid, Modifier.PUBLIC | (f.isStatic ? Modifier.STATIC : 0), null);
-            if (f.getter != null) {
-                generateFieldAccessor(dexMaker, proxyType, f.name, f.type, f.isStatic, f.getter, true);
-            }
-            if (f.setter != null) {
-                generateFieldAccessor(dexMaker, proxyType, f.name, f.type, f.isStatic, f.setter, false);
+            dexMaker.declare(fid, f.modifiers, null);
+            for (AccessorLite accessor : f.accessors) {
+                generateFieldAccessor(dexMaker, proxyType, f.name, f.type, f.isStatic, accessor.name,
+                        accessor.getter, accessor.modifiers);
             }
         }
 
-        List<Class<?>[]> ctorParams = constructorParams(spec, superclass, resolveLoader);
-        for (Class<?>[] params : ctorParams) {
-            generateConstructor(dexMaker, proxyType, superType, params, classKey,
-                    "init|" + paramsDescriptor(params) + "V");
+        Map<String, String> constructorNames = new HashMap<>();
+        for (Class<?>[] params : req.constructors) {
+            String ctorKey = "init|" + paramsDescriptor(params) + "V";
+            constructorNames.put(ctorKey, refSignature(CONSTRUCTOR_NAME, params));
+            generateConstructor(dexMaker, proxyType, superType, params, classKey, ctorKey);
         }
 
         for (Map.Entry<String, PendingMethod> entry : pending.entrySet()) {
             PendingMethod pm = entry.getValue();
-            generateDispatchMethod(dexMaker, proxyType, pm.name, pm.returnType, pm.params,
+            generateDispatchMethod(dexMaker, proxyType, pm.name, pm.returnType, pm.params, pm.modifiers,
                     peerField, classKey, entry.getKey());
             if (pm.trampoline) {
                 generateSuperTrampoline(dexMaker, proxyType, pm.superMethod);
+            }
+        }
+
+        if (!req.hooks.isEmpty()) {
+            List<TypeId<?>> interfaceIds = Collections.unmodifiableList(new ArrayList<>(Arrays.asList(ifaceIds)));
+            for (DexMakerHook hook : req.hooks) {
+                hook.apply(dexMaker, proxyType, superType, interfaceIds);
             }
         }
 
@@ -626,13 +1093,21 @@ public final class ClassProxyFactory {
         }
 
         ClassRecord rec = new ClassRecord(cls);
+        rec.owner = req.pluginId;
+        rec.handler = req.handler;
+        rec.constructorNames.putAll(constructorNames);
+        rec.peerField = publicField(cls, PEER_FIELD_NAME);
+        rec.refPeerField = publicField(cls, REF_PEER_FIELD_NAME);
         for (Map.Entry<String, PendingMethod> entry : pending.entrySet()) {
             PendingMethod pm = entry.getValue();
             MethodRecord mr = new MethodRecord();
             mr.pyKey = pm.pyKey != null ? pm.pyKey : entry.getKey();
+            mr.handlerName = pm.handlerName;
             mr.paramTypes = pm.params;
             mr.returnType = pm.returnType;
             mr.mvel = pm.mvel;
+            mr.argNames = pm.argNames != null ? pm.argNames.toArray(new String[0]) : null;
+            mr.isStatic = Modifier.isStatic(pm.modifiers);
             if (pm.trampoline) {
                 try {
                     mr.trampoline = cls.getMethod(SUPER_PREFIX + pm.name, pm.params);
@@ -649,13 +1124,17 @@ public final class ClassProxyFactory {
             list.add(mr);
         }
 
-        for (FieldSpecLite f : fieldSpecs) {
+        for (FieldSpecLite f : req.fields) {
             if (!f.hasInitial) {
                 continue;
             }
-            Field field = cls.getField(f.name);
+            Field field = declaredField(cls, f.name);
             if (f.isStatic) {
-                field.set(null, coerce(f.initial, f.type));
+                try {
+                    field.set(null, coerce(f.initial, f.type));
+                } catch (Throwable t) {
+                    FileLog.e(TAG + ": static initial failed for " + f.name, t);
+                }
             } else {
                 rec.instanceInitials.add(new FieldInitial(field, f.initial));
             }
@@ -669,8 +1148,11 @@ public final class ClassProxyFactory {
         pm.name = superMethod.getName();
         pm.params = superMethod.getParameterTypes();
         pm.returnType = superMethod.getReturnType();
-        pm.pyKey = ms.key;
+        pm.handlerName = refSignature(pm.name, pm.params);
+        pm.pyKey = ms.key != null ? ms.key : pm.handlerName;
         pm.mvel = ms.mvel;
+        pm.argNames = ms.argNames;
+        pm.modifiers = Modifier.PUBLIC | (ms.modifiers > 0 ? ms.modifiers & OVERRIDE_MODIFIERS : 0);
         pm.superMethod = superMethod;
         pm.trampoline = !Modifier.isAbstract(superMethod.getModifiers())
                 && !superMethod.getDeclaringClass().isInterface();
@@ -688,8 +1170,11 @@ public final class ClassProxyFactory {
         pm.name = ms.name;
         pm.params = params;
         pm.returnType = ret;
-        pm.pyKey = ms.key;
+        pm.handlerName = refSignature(ms.name, params);
+        pm.pyKey = ms.key != null ? ms.key : pm.handlerName;
         pm.mvel = ms.mvel;
+        pm.argNames = ms.argNames;
+        pm.modifiers = newMethodModifiers(ms.modifiers);
         pm.superMethod = null;
         pm.trampoline = false;
         String key = expandedKey(ms.name, params, ret);
@@ -700,6 +1185,169 @@ public final class ClassProxyFactory {
         pending.put(key, pm);
     }
 
+    private static int newMethodModifiers(int requested) {
+        if (requested <= 0) {
+            return Modifier.PUBLIC;
+        }
+        int mods = requested & METHOD_MODIFIERS;
+        if ((mods & VISIBILITY_MODIFIERS) == 0) {
+            mods |= Modifier.PUBLIC;
+        }
+        return mods;
+    }
+
+    private static int fieldModifiers(int requested, boolean isStatic) {
+        int mods = requested > 0 ? requested & FIELD_MODIFIERS : Modifier.PUBLIC;
+        if ((mods & VISIBILITY_MODIFIERS) == 0) {
+            mods |= Modifier.PUBLIC;
+        }
+        if (isStatic) {
+            mods |= Modifier.STATIC;
+        }
+        return mods;
+    }
+
+    private static MethodSpecLite legacySpec(Method method) {
+        MethodSpecLite lite = new MethodSpecLite();
+        lite.name = method.getName();
+        lite.key = refSignature(method.getName(), method.getParameterTypes());
+        lite.wantSuper = true;
+        return lite;
+    }
+
+    private static List<MethodSpecLite> legacyMethodSpecs(List<ProxyMethodSpec> specs) {
+        List<MethodSpecLite> out = new ArrayList<>();
+        if (specs == null) {
+            return out;
+        }
+        for (ProxyMethodSpec spec : specs) {
+            if (spec == null || spec.name() == null) {
+                continue;
+            }
+            MethodSpecLite lite = new MethodSpecLite();
+            lite.name = spec.name();
+            lite.params = spec.parameterTypes();
+            lite.returnType = spec.returnType();
+            lite.modifiers = spec.modifiers() != 0 ? spec.modifiers() : -1;
+            lite.wantSuper = spec.overrideExisting();
+            lite.forceNew = !spec.overrideExisting();
+            lite.strict = true;
+            lite.mvel = spec.isMvel() ? spec.mvelCode() : null;
+            lite.argNames = spec.argumentNames();
+            out.add(lite);
+        }
+        return out;
+    }
+
+    private static List<FieldSpecLite> legacyFieldSpecs(List<FieldSpec> specs) {
+        List<FieldSpecLite> out = new ArrayList<>();
+        if (specs == null) {
+            return out;
+        }
+        for (FieldSpec spec : specs) {
+            if (spec == null || spec.name() == null || spec.type() == null) {
+                continue;
+            }
+            if (PEER_FIELD_NAME.equals(spec.name())) {
+                continue;
+            }
+            FieldSpecLite lite = new FieldSpecLite();
+            lite.name = spec.name();
+            lite.type = spec.type();
+            if (lite.type == void.class) {
+                throw new IllegalArgumentException("field " + lite.name + " cannot be void");
+            }
+            lite.isStatic = Modifier.isStatic(spec.modifiers());
+            lite.modifiers = fieldModifiers(spec.modifiers(), lite.isStatic);
+            if (spec.methods() != null) {
+                for (FieldMethodSpec method : spec.methods()) {
+                    if (method == null || method.name() == null) {
+                        continue;
+                    }
+                    lite.accessors.add(new AccessorLite(method.name(),
+                            newMethodModifiers(method.modifiers()), method.getter()));
+                }
+            }
+            out.add(lite);
+        }
+        return out;
+    }
+
+    private static List<Class<?>[]> legacyConstructors(Class<?> baseClass, List<Constructor<?>> constructors) {
+        List<Class<?>[]> out = new ArrayList<>();
+        if (constructors != null) {
+            for (Constructor<?> ctor : constructors) {
+                if (ctor != null && !Modifier.isPrivate(ctor.getModifiers())) {
+                    out.add(ctor.getParameterTypes());
+                }
+            }
+            return out;
+        }
+        for (Constructor<?> ctor : baseClass.getDeclaredConstructors()) {
+            if (!Modifier.isPrivate(ctor.getModifiers())) {
+                out.add(ctor.getParameterTypes());
+            }
+        }
+        return out;
+    }
+
+    private static List<DexMakerHook> compactHooks(List<DexMakerHook> hooks) {
+        if (hooks == null || hooks.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<DexMakerHook> out = new ArrayList<>();
+        for (DexMakerHook hook : hooks) {
+            if (hook != null) {
+                out.add(hook);
+            }
+        }
+        return out;
+    }
+
+    private static void checkSuperclass(Class<?> superclass, String superName) {
+        if (superclass.isPrimitive() || superclass.isArray() || superclass.isInterface()) {
+            throw new IllegalArgumentException("superclass must be a class, got " + superName);
+        }
+        if (Modifier.isFinal(superclass.getModifiers())) {
+            throw new IllegalArgumentException("cannot subclass final class " + superName);
+        }
+    }
+
+    private static String authorize(String pluginId, String permission, String what) {
+        String caller = callerPlugin();
+        String owner = pluginId != null ? pluginId : caller;
+        if (owner == null) {
+            lastError = "no current plugin: called outside plugin context";
+            return null;
+        }
+        if (caller != null && !caller.equals(owner)
+                && !PluginPermissions.has(caller, PluginPermissions.HOOKS)) {
+            lastError = "plugin " + caller + " cannot generate classes for " + owner;
+            FileLog.w(TAG + ": refused " + what + " on " + owner + " from plugin " + caller);
+            return null;
+        }
+        if (!PluginPermissions.check(owner, permission, what)) {
+            lastError = "permission '" + permission + "' not granted to " + owner;
+            return null;
+        }
+        return owner;
+    }
+
+    private static String callerPlugin() {
+        String pluginId = null;
+        try {
+            pluginId = PluginSinkGate.callingPlugin();
+        } catch (Throwable ignore) {
+        }
+        if (pluginId == null) {
+            try {
+                pluginId = PythonPluginsEngine.getInstance().pluginFromPythonStack();
+            } catch (Throwable ignore) {
+            }
+        }
+        return pluginId;
+    }
+
     // ---------- кодогенерация dexmaker ----------
 
     // ВНИМАНИЕ: com.android.dx API строго generic-типизирован (move/compare требуют
@@ -708,13 +1356,15 @@ public final class ClassProxyFactory {
     // кодогенерация ниже работает на raw Local/MethodId/FieldId (как и референс).
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void generateDispatchMethod(DexMaker dexMaker, TypeId<?> proxyType, String name,
-                                               Class<?> returnType, Class<?>[] paramTypes,
+                                               Class<?> returnType, Class<?>[] paramTypes, int modifiers,
                                                FieldId peerField, String classKey, String methodKey) {
+        boolean isStatic = Modifier.isStatic(modifiers);
         TypeId<?>[] paramTypeIds = toTypeIds(paramTypes);
         TypeId<?> retTypeId = TypeId.get(returnType);
-        Code code = dexMaker.declare(proxyType.getMethod(retTypeId, name, paramTypeIds), Modifier.PUBLIC);
-        Local thisLocal = code.getThis(proxyType);
+        Code code = dexMaker.declare(proxyType.getMethod(retTypeId, name, paramTypeIds), modifiers);
+        Local thisLocal = isStatic ? null : code.getThis(proxyType);
         Local peerLocal = code.newLocal(OBJECT_ID);
+        Local receiverLocal = isStatic ? code.newLocal(OBJECT_ID) : null;
         Local classKeyLocal = code.newLocal(TypeId.STRING);
         Local methodKeyLocal = code.newLocal(TypeId.STRING);
         Local argsLocal = code.newLocal(OBJECT_ARRAY_ID);
@@ -730,7 +1380,12 @@ public final class ClassProxyFactory {
         Local returnLocal = returnType == void.class || returnType == Void.class
                 ? null : code.newLocal(retTypeId);
 
-        code.iget(peerField, peerLocal, thisLocal);
+        if (isStatic) {
+            code.loadConstant(peerLocal, null);
+            code.loadConstant(receiverLocal, null);
+        } else {
+            code.iget(peerField, peerLocal, thisLocal);
+        }
         code.loadConstant(classKeyLocal, classKey);
         code.loadConstant(methodKeyLocal, methodKey);
         code.loadConstant(sizeLocal, paramTypes.length);
@@ -742,7 +1397,7 @@ public final class ClassProxyFactory {
             code.aput(argsLocal, indexLocal, boxedLocals[i]);
         }
         code.invokeStatic(DISPATCH_ID, resultLocal, classKeyLocal, methodKeyLocal, peerLocal,
-                thisLocal, argsLocal);
+                isStatic ? receiverLocal : thisLocal, argsLocal);
         emitReturn(code, returnType, resultLocal, returnLocal);
     }
 
@@ -821,32 +1476,37 @@ public final class ClassProxyFactory {
         code.mark(keepOriginal);
         MethodId superCtor = superType.getConstructor(paramTypeIds);
         code.invokeDirect(superCtor, null, thisLocal, typedParams);
+        code.invokeStatic(POSTCONSTRUCT_ID, null, classKeyLocal, ctorKeyLocal, thisLocal, argsLocal);
         code.returnVoid();
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void generateFieldAccessor(DexMaker dexMaker, TypeId<?> proxyType, String fieldName,
                                               Class<?> fieldType, boolean isStatic, String accessorName,
-                                              boolean getter) {
+                                              boolean getter, int modifiers) {
         TypeId<?> fieldTypeId = TypeId.get(fieldType);
         FieldId fieldId = proxyType.getField(fieldTypeId, fieldName);
+        int accessorModifiers = isStatic ? modifiers : modifiers & ~Modifier.STATIC;
+        boolean staticAccessor = Modifier.isStatic(accessorModifiers);
         if (getter) {
-            Code code = dexMaker.declare(proxyType.getMethod(fieldTypeId, accessorName), Modifier.PUBLIC);
+            Code code = dexMaker.declare(proxyType.getMethod(fieldTypeId, accessorName), accessorModifiers);
             Local value = code.newLocal(fieldTypeId);
+            Local thisLocal = staticAccessor ? null : code.getThis(proxyType);
             if (isStatic) {
                 code.sget(fieldId, value);
             } else {
-                code.iget(fieldId, value, code.getThis(proxyType));
+                code.iget(fieldId, value, thisLocal);
             }
             code.returnValue(value);
         } else {
             Code code = dexMaker.declare(proxyType.getMethod(TypeId.VOID, accessorName, fieldTypeId),
-                    Modifier.PUBLIC);
+                    accessorModifiers);
             Local param = code.getParameter(0, fieldTypeId);
+            Local thisLocal = staticAccessor ? null : code.getThis(proxyType);
             if (isStatic) {
                 code.sput(fieldId, param);
             } else {
-                code.iput(fieldId, code.getThis(proxyType), param);
+                code.iput(fieldId, thisLocal, param);
             }
             code.returnVoid();
         }
@@ -899,13 +1559,36 @@ public final class ClassProxyFactory {
             if (lite.type == void.class) {
                 throw new IllegalArgumentException("field " + lite.name + " cannot be void");
             }
-            lite.isStatic = f.optBoolean("static", false);
+            int modifiers = optModifiers(f);
+            lite.isStatic = f.optBoolean("static", false) || (modifiers > 0 && Modifier.isStatic(modifiers));
+            lite.modifiers = fieldModifiers(modifiers, lite.isStatic);
             lite.hasInitial = f.has("initial") && !f.isNull("initial");
             if (lite.hasInitial) {
                 lite.initial = f.opt("initial");
             }
-            lite.getter = optString(f, "getter", null);
-            lite.setter = optString(f, "setter", null);
+            String getter = optString(f, "getter", null);
+            if (getter != null) {
+                lite.accessors.add(new AccessorLite(getter, Modifier.PUBLIC, true));
+            }
+            String setter = optString(f, "setter", null);
+            if (setter != null) {
+                lite.accessors.add(new AccessorLite(setter, Modifier.PUBLIC, false));
+            }
+            JSONArray accessors = f.optJSONArray("methods");
+            if (accessors != null) {
+                for (int j = 0; j < accessors.length(); j++) {
+                    JSONObject accessor = accessors.optJSONObject(j);
+                    String accessorName = accessor != null ? optString(accessor, "name", null) : null;
+                    if (accessorName == null) {
+                        continue;
+                    }
+                    boolean isGetter = accessor.has("getter")
+                            ? accessor.optBoolean("getter", true)
+                            : !"set".equals(optString(accessor, "kind", "get"));
+                    lite.accessors.add(new AccessorLite(accessorName,
+                            newMethodModifiers(optModifiers(accessor)), isGetter));
+                }
+            }
             out.add(lite);
         }
         return out;
@@ -929,9 +1612,24 @@ public final class ClassProxyFactory {
             lite.returnName = optString(m, "return", null);
             lite.wantSuper = m.optBoolean("super", true);
             lite.mvel = optString(m, "mvel", null);
+            lite.modifiers = optModifiers(m);
+            JSONArray argNames = m.optJSONArray("arg_names");
+            if (argNames != null) {
+                lite.argNames = new ArrayList<>();
+                for (int j = 0; j < argNames.length(); j++) {
+                    lite.argNames.add(app.exteraless.plugins.JsonUtils.optStringOrNull(argNames, j));
+                }
+            }
             out.add(lite);
         }
         return out;
+    }
+
+    private static int optModifiers(JSONObject o) {
+        if (o == null || !o.has("modifiers") || o.isNull("modifiers")) {
+            return -1;
+        }
+        return o.optInt("modifiers", -1);
     }
 
     private static List<Class<?>[]> constructorParams(JSONObject spec, Class<?> superclass,
@@ -1001,6 +1699,9 @@ public final class ClassProxyFactory {
                 continue;
             }
             if (!Modifier.isPublic(mod) && !Modifier.isProtected(mod)) {
+                continue;
+            }
+            if (m.getName().startsWith(SUPER_PREFIX) || m.getName().startsWith(LEGACY_SUPER_PREFIX)) {
                 continue;
             }
             out.putIfAbsent(resolutionKey(m.getName(), m.getParameterTypes()), m);
@@ -1079,24 +1780,180 @@ public final class ClassProxyFactory {
         }
     }
 
-    private static Object executeMvel(MethodRecord mr, Object peer, Object proxy, Object[] args) {
+    private static Object safeResult(Object value, Class<?> returnType) {
+        if (value instanceof PyObject) {
+            return convertResult((PyObject) value, returnType);
+        }
+        Object coerced = coerce(value, returnType);
+        if (coerced != null && !returnType.isPrimitive() && !returnType.isInstance(coerced)) {
+            FileLog.e(TAG + ": result " + coerced.getClass().getName() + " is not a " + returnType.getName());
+            return null;
+        }
+        return coerced;
+    }
+
+    private static Object superOrDefault(MethodRecord mr, Object proxy, Object[] args) {
+        if (mr.trampoline != null && proxy != null) {
+            try {
+                return mr.trampoline.invoke(proxy, args);
+            } catch (Throwable t) {
+                FileLog.e(TAG + ": super fallback failed for " + mr.pyKey, t);
+            }
+        }
+        return defaultValue(mr.returnType);
+    }
+
+    private static Object invokeHandler(Utilities.Callback3Return<Object, String, Object[], Object> handler,
+                                        MethodRecord mr, Object proxy, Object[] args) {
+        try {
+            return safeResult(handler.run(proxy, mr.handlerName, args), mr.returnType);
+        } catch (Throwable t) {
+            FileLog.e(TAG + ": handler dispatch failed for " + mr.handlerName, t);
+            return defaultValue(mr.returnType);
+        }
+    }
+
+    private static Object invokeStaticPython(String classKey, MethodRecord mr, Object[] args) {
+        try {
+            if (!Python.isStarted()) {
+                return defaultValue(mr.returnType);
+            }
+            PyObject module = Python.getInstance().getModule(CLASSES_MODULE);
+            if (module == null) {
+                return defaultValue(mr.returnType);
+            }
+            Object[] callArgs = new Object[2 + args.length];
+            callArgs[0] = classKey;
+            callArgs[1] = mr.pyKey;
+            System.arraycopy(args, 0, callArgs, 2, args.length);
+            return convertResult(module.callAttr(STATIC_ATTR, callArgs), mr.returnType);
+        } catch (Throwable t) {
+            FileLog.e(TAG + ": static dispatch failed for " + mr.pyKey, t);
+            return defaultValue(mr.returnType);
+        }
+    }
+
+    private static Object ensurePeer(ClassRecord rec, String classKey, Object proxy) {
+        Field field = rec.peerField;
+        if (field == null) {
+            return null;
+        }
+        try {
+            Object current = field.get(proxy);
+            if (current != null || !Python.isStarted()) {
+                return current;
+            }
+            PyObject module = Python.getInstance().getModule(CLASSES_MODULE);
+            if (module == null) {
+                return null;
+            }
+            PyObject created = module.callAttr(PEER_ATTR, classKey, proxy);
+            if (created == null) {
+                return null;
+            }
+            synchronized (PEER_LOCK) {
+                Object again = field.get(proxy);
+                if (again != null) {
+                    return again;
+                }
+                field.set(proxy, created);
+                return created;
+            }
+        } catch (Throwable t) {
+            FileLog.e(TAG + ": peer creation failed for " + classKey, t);
+            return null;
+        }
+    }
+
+    private static String constructorName(ClassRecord rec, String ctorKey) {
+        String name = rec.constructorNames.get(ctorKey);
+        return name != null ? name : CONSTRUCTOR_NAME;
+    }
+
+    private static Object[] toObjectArray(Object result) {
+        if (result == null) {
+            return null;
+        }
+        if (result instanceof Object[]) {
+            return (Object[]) result;
+        }
+        if (result instanceof List) {
+            return ((List<?>) result).toArray();
+        }
+        if (result instanceof PyObject) {
+            PyObject py = (PyObject) result;
+            try {
+                Object[] arr = py.toJava(Object[].class);
+                if (arr != null) {
+                    return arr;
+                }
+            } catch (Throwable ignore) {
+            }
+            try {
+                List<PyObject> items = py.asList();
+                if (items != null) {
+                    Object[] out = new Object[items.size()];
+                    for (int i = 0; i < items.size(); i++) {
+                        out[i] = items.get(i) != null ? items.get(i).toJava(Object.class) : null;
+                    }
+                    return out;
+                }
+            } catch (Throwable ignore) {
+            }
+            return null;
+        }
+        return new Object[]{result};
+    }
+
+    private static Object[] checkReplacement(Object[] replaced, Object[] original, String classKey) {
+        if (replaced == null) {
+            return null;
+        }
+        if (replaced.length != original.length) {
+            FileLog.e(TAG + ": pre-init for " + classKey + " returned " + replaced.length
+                    + " args, expected " + original.length);
+            return null;
+        }
+        return replaced;
+    }
+
+    private static Object executeMvel(ClassRecord rec, MethodRecord mr, Object peer, Object proxy, Object[] args) {
+        Object python = peer;
+        if ((python == null || python == RETIRED_PEER) && rec.refPeerField != null && proxy != null) {
+            try {
+                python = rec.refPeerField.get(proxy);
+            } catch (Throwable ignore) {
+            }
+        }
+        if (python == RETIRED_PEER) {
+            python = null;
+        }
+        String previous = PluginRuntime.enter(rec.owner);
         try {
             Map<String, Object> vars = new HashMap<>();
             vars.put("java", proxy);
             vars.put("proxy", proxy);
-            vars.put("python", peer);
-            vars.put("py", peer);
-            vars.put("self", peer);
+            vars.put("python", python);
+            vars.put("py", python);
+            vars.put("self", python);
             vars.put("args", args);
             vars.put("argc", args.length);
             for (int i = 0; i < args.length; i++) {
                 vars.put("arg" + i, args[i]);
+                if (mr.argNames != null && i < mr.argNames.length) {
+                    String argName = mr.argNames[i];
+                    if (argName != null && !argName.isEmpty()) {
+                        vars.put(argName, args[i]);
+                    }
+                }
             }
             Serializable compiled = MVEL_CACHE.computeIfAbsent(mr.mvel, MVEL::compileExpression);
-            return coerce(MVEL.executeExpression(compiled, proxy, vars), mr.returnType);
+            return safeResult(MVEL.executeExpression(compiled, proxy, vars), mr.returnType);
         } catch (Throwable t) {
             FileLog.e(TAG + ": MVEL failed for " + mr.pyKey, t);
             return defaultValue(mr.returnType);
+        } finally {
+            PluginRuntime.exit(previous);
         }
     }
 
@@ -1165,6 +2022,16 @@ public final class ClassProxyFactory {
 
     private static String resolutionKey(String name, Class<?>[] params) {
         return name + "|" + paramsDescriptor(params);
+    }
+
+    private static String refSignature(String name, Class<?>[] params) {
+        StringBuilder sb = new StringBuilder(name);
+        if (params != null) {
+            for (Class<?> param : params) {
+                sb.append(':').append(param.getName());
+            }
+        }
+        return sb.toString();
     }
 
     private static String expandedKey(Method m) {
@@ -1301,6 +2168,31 @@ public final class ClassProxyFactory {
             return ApplicationLoader.applicationContext.getClassLoader();
         }
         return ClassProxyFactory.class.getClassLoader();
+    }
+
+    private static ClassLoader currentLoader() {
+        ClassLoader shared = sharedGeneratedClassLoader;
+        return shared != null ? shared : appClassLoader();
+    }
+
+    private static boolean hasPublicField(Class<?> cls, String name) {
+        return publicField(cls, name) != null;
+    }
+
+    private static Field publicField(Class<?> cls, String name) {
+        try {
+            return cls.getField(name);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Field declaredField(Class<?> cls, String name) throws NoSuchFieldException {
+        Field field = cls.getDeclaredField(name);
+        if (!Modifier.isPublic(field.getModifiers())) {
+            field.setAccessible(true);
+        }
+        return field;
     }
 
     private static String optString(JSONObject o, String key, String fallback) {
