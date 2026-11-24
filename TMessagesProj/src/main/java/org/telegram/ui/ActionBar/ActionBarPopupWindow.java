@@ -1142,7 +1142,18 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
 
         public GapView(Context context, Theme.ResourcesProvider resourcesProvider, int colorKey) {
-            this(context, Theme.getColor(colorKey, resourcesProvider), Theme.getColor(Theme.key_windowBackgroundGrayShadow, resourcesProvider));
+            this(context, resolveGapColor(resourcesProvider, colorKey), Theme.getColor(Theme.key_windowBackgroundGrayShadow, resourcesProvider));
+        }
+
+        private static int resolveGapColor(Theme.ResourcesProvider resourcesProvider, int colorKey) {
+            final int color = Theme.getColor(colorKey, resourcesProvider);
+            if (colorKey == Theme.key_actionBarDefaultSubmenuSeparator) {
+                final int bg = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);
+                if (color == bg || Color.alpha(color) == 0) {
+                    return Theme.blendOver(bg, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
+                }
+            }
+            return color;
         }
 
         public void setColor(int color) {

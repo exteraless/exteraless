@@ -3337,7 +3337,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             doneItem.setVisibility(View.GONE);
             proxyDrawable = new ProxyDrawable(context);
             proxyMenuSubItem = new ActionBarMenuSubItem(context, false, true, resourceProvider);
-            proxyMenuSubItem.setItemHeight(56);
+            proxyMenuSubItem.setItemHeight(48);
             proxyMenuSubItem.setTextAndIcon(getString(R.string.MenuProxyTitle), 0, proxyDrawable);
             proxyMenuSubItem.setContentDescription(getString(R.string.ProxySettings));
 
@@ -10625,6 +10625,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
         boolean proxyEnabled = preferences.getBoolean("proxy_enabled", false);
         final boolean connected = currentConnectionState == ConnectionsManager.ConnectionStateConnected || currentConnectionState == ConnectionsManager.ConnectionStateUpdating;
+        proxyMenuSubItem.setItemHeight(proxyEnabled ? 56 : 48);
         if (proxyEnabled) {
             proxyMenuSubItem.setSubtext(getString(proxyEnabled ? (connected ? R.string.MenuProxyConnected : R.string.MenuProxyConnecting) : R.string.MenuProxyDisabled));
         } else {
@@ -13940,7 +13941,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT));
                         });
                     });
-            io.addGap();
+            addMenuSectionGap(io);
             // Пользователь настроил свой порядок пунктов (dialogs-03) — берём его вместо
             // захардкоженного списка. Пока OEAppearanceMainMenuLayout пуст, меню в точности
             // такое же, как было. BOTS и SETTINGS пропускаем: они уже есть ниже по коду.
@@ -13979,8 +13980,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     presentFragment(new ContactsActivity(args));
                 });
             }
-            io.addGapIf(hideBottomNavigationBar);
             if (hideBottomNavigationBar) {
+                addMenuSectionGap(io);
                 io.add(R.drawable.menu_recent, getString(R.string.RecentChats), () -> {
                     io.dismiss();
                     BackButtonMenuRecent.show(currentAccount, this, optionsItem);
@@ -14018,7 +14019,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
                 });
             }
-            io.addGapIf(hideBottomNavigationBar);
+            if (hideBottomNavigationBar) {
+                addMenuSectionGap(io);
+            }
             if (ApplicationLoader.applicationLoaderInstance != null) {
                 ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
             }
@@ -14067,17 +14070,52 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final boolean proxyVisible = !SharedConfig.proxyList.isEmpty();
 
             if (proxyVisible) {
-                io.addGap();
+                addMenuSectionGap(io);
+                proxyMenuSubItem.setItemHeight(proxyEnabled ? 56 : 48);
                 io.add(proxyMenuSubItem);
                 proxyDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon), PorterDuff.Mode.SRC_IN));
             }
         }
 
         // exteraless plugins: пункты плагинов (MAIN_MENU) в конце меню «⋮».
+        trimTrailingMenuGap(io);
         app.exteraless.plugins.menus.MenuInjector.appendMainMenuItems(io, currentAccount, this);
+        trimTrailingMenuGap(io);
 
         io.show();
         io.setTranslationY(-dp(64));
+    }
+
+    private static ActionBarPopupWindow.ActionBarPopupWindowLayout getMenuPopupLayout(ItemOptions io) {
+        final ViewGroup layout = io.getLayout();
+        return layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout ? (ActionBarPopupWindow.ActionBarPopupWindowLayout) layout : null;
+    }
+
+    private static View getLastMenuItem(ItemOptions io) {
+        final ActionBarPopupWindow.ActionBarPopupWindowLayout layout = getMenuPopupLayout(io);
+        if (layout == null) {
+            return null;
+        }
+        final int count = layout.getItemsCount();
+        return count > 0 ? layout.getItemAt(count - 1) : null;
+    }
+
+    private static void addMenuSectionGap(ItemOptions io) {
+        final View last = getLastMenuItem(io);
+        if (last == null || last instanceof ActionBarPopupWindow.GapView) {
+            return;
+        }
+        io.addGap();
+    }
+
+    private static void trimTrailingMenuGap(ItemOptions io) {
+        View last;
+        while ((last = getLastMenuItem(io)) instanceof ActionBarPopupWindow.GapView) {
+            if (!(last.getParent() instanceof ViewGroup)) {
+                return;
+            }
+            ((ViewGroup) last.getParent()).removeView(last);
+        }
     }
 
     @Override
