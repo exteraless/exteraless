@@ -394,7 +394,8 @@ def test_background_tasks_keep_the_java_runnable_path(sdk, monkeypatch):
         postRunnable=lambda *args: queued.append(args)))
     with sdk.client.hook_scope(3):
         result = sdk.client.run_on_queue(lambda: calls.append(sdk.client.get_hook_account()), delay=10)
-    assert result is queue and queued[0][0] is queue and queued[0][2] == 10
+    lifecycle = sys.modules['extera_utils.lifecycle']
+    assert isinstance(result, lifecycle.ManagedCallback) and hasattr(result, "cancel") and queued[0][0] is queue and queued[0][2] == 10
     queued[0][1]()
     assert calls == [3]
 

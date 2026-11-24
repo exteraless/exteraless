@@ -10,6 +10,7 @@
 хранилище целиком — иначе выкинутый из кэша ключ остался бы в SharedPreferences.
 """
 
+import copy as _copy
 import json as _json
 import threading as _threading
 
@@ -127,6 +128,31 @@ def set_setting(plugin_id, key, value, reload_settings=False):
 def get_settings(plugin_id):
     with _lock:
         return dict(_cached(plugin_id))
+
+
+def get_all_settings(plugin_id):
+    """Deep copy of every stored setting of *plugin_id* as a dict."""
+    with _lock:
+        return _copy.deepcopy(_cached(plugin_id))
+
+
+def set_all_settings(plugin_id, settings):
+    """Replace every stored setting of *plugin_id* with *settings*."""
+    values = _copy.deepcopy(dict(settings or {}))
+    payload = _json.dumps(encode_values(values), ensure_ascii=False)
+    with _lock:
+        if _bridge is not None:
+            try:
+                _bridge.replaceSettings(plugin_id, payload)
+            except Exception:
+                return
+        _settings_cache[plugin_id] = values
+        _synced[plugin_id] = _snapshot(values)
+
+
+def clear_settings(plugin_id):
+    """Remove every stored setting of *plugin_id*."""
+    set_all_settings(plugin_id, {})
 
 
 def remove_setting(plugin_id, key):

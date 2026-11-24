@@ -21,6 +21,7 @@ import json
 import os
 import re
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import Iterator, Optional, Union
 
@@ -52,6 +53,37 @@ def normalize_name(name: str) -> str:
 def logical_name(filename: str) -> str:
     """Logical lookup name of a file: normalized stem before the first dot."""
     return normalize_name(filename.split(".")[0])
+
+
+def load_data_file(path, plzip: Optional[zipfile.ZipFile] = None) -> dict:
+    """Parse a .json/.yaml/.yml file into a dict ({} for other extensions).
+
+    *path* may be a pathlib.Path, a str path (read from *plzip* when given),
+    a zipfile.ZipInfo (read from *plzip*) or raw bytes (no extension, so {}).
+    """
+    if isinstance(path, (bytes, bytearray)):
+        content = bytes(path).decode("utf-8")
+        suffix = ""
+    elif isinstance(path, zipfile.ZipInfo):
+        if plzip is None:
+            raise ValueError("plzip is required to read a ZipInfo entry")
+        content = plzip.read(path.filename).decode("utf-8")
+        suffix = path.filename.split("/")[-1].rsplit(".", 1)[-1] if "." in path.filename else ""
+    elif isinstance(path, Path) or (isinstance(path, str) and plzip is None):
+        target = Path(path)
+        content = target.read_text(encoding="utf-8")
+        suffix = target.suffix[1:]
+    else:
+        name = str(path)
+        content = plzip.read(name).decode("utf-8")
+        suffix = name.split("/")[-1].rsplit(".", 1)[-1] if "." in name else ""
+
+    suffix = suffix.lower()
+    if suffix == "json":
+        return lazy_wrap(json.loads(content))
+    if suffix in ("yaml", "yml"):
+        return lazy_wrap(yaml.safe_load(content))
+    return {}
 
 
 def _java_class(name: str):
@@ -198,16 +230,34 @@ class Asset:
         svg_helper = _java_class("org.telegram.messenger.SvgHelper")
         return svg_helper.getBitmap(self.content_string(), int(width), int(height), bool(white))
 
-    def to_svg_thumb(self, color_key: str, alpha: float = 1.0):
-        """Themed SVG drawable tinted with a Theme color key."""
+    def to_svg_thumb(self, color_key, alpha: float = 1.0):
+        """Themed SVG drawable: SvgDrawable.setupGradient(color_key, alpha, False).
+
+        *color_key* is a Theme color key (int); a Theme field name is resolved
+        to its key. Falls back to a color filter when setupGradient is absent.
+        """
         svg_helper = _java_class("org.telegram.messenger.SvgHelper")
+        drawable = svg_helper.getDrawable(self.content_string())
+        if drawable is None:
+            return None
         theme = _java_class("org.telegram.ui.ActionBar.Theme")
+        key = color_key
+        if isinstance(key, str):
+            resolved = getattr(theme, key, None)
+            if resolved is None and not key.startswith("key_"):
+                resolved = getattr(theme, "key_" + key, None)
+            if resolved is not None:
+                key = resolved
+        try:
+            drawable.setupGradient(int(key), float(alpha), False)
+            return drawable
+        except Exception:
+            pass
         porter_duff = _java_class("android.graphics.PorterDuff")
         color_filter = _java_class("android.graphics.PorterDuffColorFilter")
-        drawable = svg_helper.getDrawable(self.content_string())
-        color = theme.getColor(color_key)
+        color = theme.getColor(int(key)) if not isinstance(key, str) else theme.getColor(key)
         drawable.setColorFilter(color_filter(color, porter_duff.Mode.SRC_IN))
-        drawable.setAlpha(max(0, min(255, int(round(alpha * 255)))))
+        drawable.setAlpha(max(0, min(255, int(round(float(alpha) * 255)))))
         return drawable
 
     def to_lottie_drawable(self, width: int = 32, height: int = 32):

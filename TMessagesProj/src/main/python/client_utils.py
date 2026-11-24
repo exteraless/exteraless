@@ -24,14 +24,24 @@ if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
 # DispatchQueue name constants (see the plugin docs).
-STAGE_QUEUE = "STAGE_QUEUE"
-GLOBAL_QUEUE = "GLOBAL_QUEUE"
-CACHE_CLEAR_QUEUE = "CACHE_CLEAR_QUEUE"
-SEARCH_QUEUE = "SEARCH_QUEUE"
-PHONE_BOOK_QUEUE = "PHONE_BOOK_QUEUE"
-THEME_QUEUE = "THEME_QUEUE"
-EXTERNAL_NETWORK_QUEUE = "EXTERNAL_NETWORK_QUEUE"
-PLUGINS_QUEUE = "PLUGINS_QUEUE"
+STAGE_QUEUE = "stageQueue"
+GLOBAL_QUEUE = "globalQueue"
+CACHE_CLEAR_QUEUE = "cacheClearQueue"
+SEARCH_QUEUE = "searchQueue"
+PHONE_BOOK_QUEUE = "phoneBookQueue"
+THEME_QUEUE = "themeQueue"
+EXTERNAL_NETWORK_QUEUE = "externalNetworkQueue"
+PLUGINS_QUEUE = "pluginsQueue"
+
+_UTILITIES_QUEUES = (
+    STAGE_QUEUE,
+    GLOBAL_QUEUE,
+    CACHE_CLEAR_QUEUE,
+    SEARCH_QUEUE,
+    PHONE_BOOK_QUEUE,
+    THEME_QUEUE,
+    EXTERNAL_NETWORK_QUEUE,
+)
 
 _queues = {}
 
@@ -133,6 +143,9 @@ def hook_scope(account):
             _hook_state.account = previous
 
 
+account_scope = hook_scope
+
+
 _warned_helpers = set()
 
 
@@ -163,13 +176,46 @@ def _resolve_scoped_account(account) -> int:
 
 # Dispatch queues
 
-def get_queue_by_name(name: str):
-    """Return (creating lazily) a named org.telegram.messenger.DispatchQueue."""
-    queue = _queues.get(name)
+def _queue_field_name(queue_name) -> str:
+    key = str(queue_name or "").strip()
+    if not key:
+        return PLUGINS_QUEUE
+    if "_" in key or key.isupper():
+        parts = [part for part in key.lower().split("_") if part]
+        if not parts:
+            return PLUGINS_QUEUE
+        key = parts[0] + "".join(part.capitalize() for part in parts[1:])
+    return key
+
+
+def _private_queue(field: str):
+    queue = _queues.get(field)
     if queue is None:
-        queue = _jclass("org.telegram.messenger.DispatchQueue")(str(name))
-        _queues[name] = queue
+        queue = _jclass("org.telegram.messenger.DispatchQueue")(str(field))
+        _queues[field] = queue
     return queue
+
+
+def get_queue_by_name(queue_name: str = PLUGINS_QUEUE, *, name: str = None):
+    """Return the DispatchQueue for *queue_name*.
+
+    Telegram's own queues (``stageQueue``, ``globalQueue``, ...) are the
+    static fields of ``org.telegram.messenger.Utilities``; both the camelCase
+    field names and the legacy ``STAGE_QUEUE`` spelling resolve to them.
+    ``pluginsQueue`` and unknown names get a private queue of their own.
+    """
+    if name is not None:
+        queue_name = name
+    field = _queue_field_name(queue_name)
+    if field in _UTILITIES_QUEUES:
+        queue = None
+        try:
+            queue = getattr(_jclass("org.telegram.messenger.Utilities"), field)
+        except Exception as exc:
+            _log(f"get_queue_by_name: Utilities.{field} unavailable ({exc})")
+        if queue is not None and hasattr(queue, "postRunnable"):
+            return queue
+    return _private_queue(field)
 
 
 def show_error_bulletin(message, fragment=None):
@@ -185,14 +231,40 @@ def show_info_bulletin(message, fragment=None):
     BulletinHelper.show_info(message, fragment)
 
 
-def run_on_queue(fn, queue: str = PLUGINS_QUEUE, delay: int = 0, delay_ms: int = None):
+def _bind_task(fn, owner=None):
+    try:
+        lifecycle = _internal("lifecycle")
+        return lifecycle.bind_task(fn, once=True, scope=lifecycle.capture_scope(owner or fn))
+    except Exception:
+        return fn
+
+
+def _bind_request(fn):
+    try:
+        return _internal("lifecycle").bind_request(fn)
+    except Exception:
+        return fn
+
+
+def _is_queue2(queue) -> bool:
+    try:
+        return isinstance(queue, _jclass("org.telegram.messenger.DispatchQueue2"))
+    except Exception:
+        return False
+
+
+def run_on_queue(fn, queue_name: str = PLUGINS_QUEUE, delay: int = 0, *,
+                 queue: str = None, delay_ms: int = None):
     """Post *fn* to a named DispatchQueue, optionally after *delay* ms.
 
     The current hook account (if any) is captured now and restored around
-    the execution of *fn* (PLUGINS-API.md §4.1).
+    the execution of *fn* (PLUGINS-API.md §4.1). Returns a cancellable
+    ``ManagedCallback``: ``.cancel()`` drops the task if it has not run yet.
     """
     from android_utils import R
 
+    if queue is not None:
+        queue_name = queue
     if delay_ms is not None:
         delay = delay_ms
     account = get_hook_account()
@@ -212,48 +284,43 @@ def run_on_queue(fn, queue: str = PLUGINS_QUEUE, delay: int = 0, delay_ms: int =
                 with hook_scope(account):
                     fn()
 
-    dispatch_queue = get_queue_by_name(queue)
+    callback = _bind_task(_run, fn)
+    dispatch_queue = get_queue_by_name(queue_name)
     services = _plugin_services()
-    if services is not None:
+    if services is not None and not _is_queue2(dispatch_queue):
         try:
-            services.postRunnable(dispatch_queue, _run, int(delay or 0))
-            return dispatch_queue
+            services.postRunnable(dispatch_queue, callback, int(delay or 0))
+            return callback
         except Exception as exc:
             _log(f"run_on_queue: java runnable unavailable ({exc}), falling back to proxy")
-    runnable = R(_run)
-    if delay and int(delay) > 0:
-        dispatch_queue.postRunnable(runnable, int(delay))
-    else:
-        dispatch_queue.postRunnable(runnable)
-    return dispatch_queue
+    runnable = R(callback)
+    try:
+        if delay and int(delay) > 0:
+            dispatch_queue.postRunnable(runnable, int(delay))
+        else:
+            dispatch_queue.postRunnable(runnable)
+    except BaseException:
+        cancel = getattr(callback, "cancel", None)
+        if callable(cancel):
+            cancel()
+        raise
+    set_cancel = getattr(callback, "set_cancel", None)
+    if callable(set_cancel):
+        set_cancel(lambda: dispatch_queue.cancelRunnable(runnable))
+    return callback
 
 
 # TL requests
 
-_request_delegate_class = None
+def _request_delegate_base():
+    try:
+        from java import dynamic_proxy
+        return dynamic_proxy(_jclass("org.telegram.tgnet.RequestDelegate"))
+    except Exception:
+        return object
 
 
-def _request_delegate_type():
-    global _request_delegate_class
-    cls = _request_delegate_class
-    if cls is not None:
-        return cls
-    from java import dynamic_proxy
-    from android_utils import safe_call
-
-    RequestDelegate = _jclass("org.telegram.tgnet.RequestDelegate")
-
-    class _RequestDelegate(dynamic_proxy(RequestDelegate)):
-        def run(self, response, error):
-            # Колбэк уходит в Java: ошибка плагина не должна ронять приложение.
-            with hook_scope(self._exteraless_account):
-                safe_call(self._exteraless_fn, response, error)
-
-    _request_delegate_class = _RequestDelegate
-    return _RequestDelegate
-
-
-def RequestCallback(fn, account=None):
+class RequestCallback(_request_delegate_base()):
     """Wrap ``fn(response, error)`` as a Java ``RequestDelegate``.
 
     Plugins use this in two ways, both supported:
@@ -267,16 +334,29 @@ def RequestCallback(fn, account=None):
     account when not given), so account-scoped helpers called from within it
     target the account the request was sent on.
     """
-    resolved = _resolve_account(account, "RequestCallback")
-    proxy = _request_delegate_type()()
-    proxy._exteraless_fn = fn
-    proxy._exteraless_account = resolved
-    # Marks an already-wrapped callback so send_request does not double-wrap.
-    try:
-        proxy.__dict__["_exteraless_request_delegate"] = True
-    except Exception:
-        pass
-    return proxy
+
+    _exteraless_request_delegate = True
+
+    def __init__(self, fn, account=None):
+        super().__init__()
+        self._fn = _bind_request(fn)
+        self._account = _resolve_account(account, "RequestCallback")
+
+    @property
+    def _exteraless_fn(self):
+        return self._fn
+
+    @property
+    def _exteraless_account(self):
+        return self._account
+
+    def run(self, response, error):
+        from android_utils import safe_call
+        with hook_scope(self._account):
+            safe_call(self._fn, response, error)
+
+    def __call__(self, response, error):
+        return self.run(response, error)
 
 
 def _is_request_delegate(fn) -> bool:
@@ -485,21 +565,65 @@ def _new_text_params(peer_id, text, parse_mode=None):
     return params
 
 
-def send_text(peer_id, text, replyToMsg=None, parse_mode=None, account=None):
-    """Send a text message to *peer_id*.
+def _pick(primary, legacy, name: str, helper_name: str):
+    if primary is None:
+        primary = legacy
+    if primary is None:
+        raise TypeError(f"{helper_name}() missing required argument: {name!r}")
+    return primary
+
+
+def _is_message_object(value) -> bool:
+    return hasattr(value, "getId") or hasattr(value, "messageOwner")
+
+
+def _reply_message(value, key: str, helper_name: str):
+    if value is None or _is_message_object(value):
+        return value
+    _log(f"{helper_name}: {key} must be a MessageObject; "
+         "integer ids are not resolvable in this build — ignored")
+    return None
+
+
+def _set_param(send_params, key: str, value, helper_name: str):
+    if key in ("replyToMsg", "replyToTopMsg"):
+        value = _reply_message(value, key, helper_name)
+    if value is None:
+        return
+    if isinstance(value, (list, tuple)):
+        value = _to_array_list(value)
+    elif isinstance(value, dict):
+        value = _to_hash_map(value)
+    try:
+        if key == "notify":
+            send_params.getClass().getField("notify").setBoolean(send_params, bool(value))
+        else:
+            setattr(send_params, key, value)
+    except Exception as exc:
+        _log(f"{helper_name}: cannot set params key {key!r}: {exc}")
+
+
+def send_text(peer=None, text=None, replyToMsg=None, parse_mode=None, account=None,
+              *, peer_id=None, **kwargs):
+    """Send a text message to *peer*.
 
     replyToMsg must be a MessageObject; raw integer message ids cannot be
     resolved without a dialog context in this build and are ignored with a
-    warning. parse_mode is 'HTML' or 'Markdown'.
+    warning. parse_mode is 'HTML' or 'Markdown'. Extra keyword arguments are
+    SendMessageParams fields (``replyToTopMsg``, ``notify``, ``scheduleDate``,
+    ``entities``, ...), set on the params like ``send_message`` does.
     """
     _require("messages.send", "send_text")
-    params = _new_text_params(peer_id, text, parse_mode)
+    peer = _pick(peer, peer_id, "peer", "send_text")
+    if text is None:
+        raise TypeError("send_text() missing required argument: 'text'")
+    params = _new_text_params(peer, text, parse_mode)
     if replyToMsg is not None:
-        if hasattr(replyToMsg, "getId") or hasattr(replyToMsg, "messageOwner"):
-            params.replyToMsg = replyToMsg
-        else:
-            _log("send_text: replyToMsg must be a MessageObject; "
-                 "integer ids are not resolvable in this build — ignored")
+        kwargs["replyToMsg"] = replyToMsg
+    for key, value in kwargs.items():
+        if key == "entities" and parse_mode:
+            continue
+        _set_param(params, key, value, "send_text")
     _send_on_ui_thread(lambda: get_send_messages_helper(
         _resolve_account(account, "send_text")).sendMessage(params))
 
@@ -572,33 +696,119 @@ def _send_on_ui_thread(fn):
         _on_ui_thread(fn)
 
 
-def send_photo(peer_id, path, caption=None, high_quality=False, parse_mode=None,
-               replyToMsg=None, account=None):
-    """Send a photo file to *peer_id* (high_quality=True sends it as a document).
+_MEDIA_OPTION_DEFAULTS = {
+    "replyToMsg": None,
+    "replyToTopMsg": None,
+    "replyToStoryItem": None,
+    "replyQuote": None,
+    "entities": None,
+    "notify": True,
+    "scheduleDate": 0,
+    "scheduleRepeatPeriod": 0,
+    "ttl": 0,
+    "hasMediaSpoilers": False,
+    "videoEditedInfo": None,
+    "forceDocument": None,
+    "quick_reply_shortcut": None,
+    "quick_reply_shortcut_id": 0,
+    "effect_id": 0,
+    "payStars": 0,
+    "stars": 0,
+    "invert_media": False,
+}
+
+_MEDIA_OPTION_ALIASES = {
+    "storyItem": "replyToStoryItem",
+    "quote": "replyQuote",
+    "quickReplyShortcut": "quick_reply_shortcut",
+    "quickReplyShortcutId": "quick_reply_shortcut_id",
+    "effectId": "effect_id",
+    "invertMedia": "invert_media",
+}
+
+_COMMON_MEDIA_OPTIONS = frozenset((
+    "replyToMsg", "replyToTopMsg", "replyToStoryItem", "replyQuote", "notify",
+    "scheduleDate", "quick_reply_shortcut", "quick_reply_shortcut_id",
+))
+
+_PHOTO_OPTIONS = _COMMON_MEDIA_OPTIONS | frozenset((
+    "entities", "ttl", "videoEditedInfo", "forceDocument", "effect_id", "payStars",
+))
+
+_VIDEO_OPTIONS = _COMMON_MEDIA_OPTIONS | frozenset((
+    "entities", "ttl", "videoEditedInfo", "forceDocument", "scheduleRepeatPeriod",
+    "hasMediaSpoilers", "effect_id", "stars", "payStars",
+))
+
+_DOCUMENT_OPTIONS = _COMMON_MEDIA_OPTIONS | frozenset((
+    "entities", "invert_media",
+))
+
+
+def _media_options(kwargs, supported, helper_name: str) -> dict:
+    options = dict(_MEDIA_OPTION_DEFAULTS)
+    for key, value in kwargs.items():
+        key = _MEDIA_OPTION_ALIASES.get(key, key)
+        if key not in supported:
+            _log(f"{helper_name}: parameter {key!r} is not supported for this media type — ignored")
+            continue
+        if value is not None:
+            options[key] = value
+    options["replyToMsg"] = _reply_message(options["replyToMsg"], "replyToMsg", helper_name)
+    options["replyToTopMsg"] = _reply_message(options["replyToTopMsg"], "replyToTopMsg", helper_name)
+    return options
+
+
+def _media_caption(caption, parse_mode, options):
+    caption_str, entities = _parse_caption(caption if caption else None, parse_mode)
+    if entities is None and options.get("entities"):
+        raw = options["entities"]
+        entities = _to_array_list(raw) if isinstance(raw, (list, tuple)) else raw
+    return caption_str, entities
+
+
+def send_photo(peer=None, file_path=None, caption="", high_quality=False, parse_mode=None,
+               replyToMsg=None, account=None, *, peer_id=None, path=None, **kwargs):
+    """Send a photo file to *peer* (high_quality=True sends it as a document).
 
     Uses SendMessagesHelper.prepareSendingPhoto (24-arg overload:
     accountInstance, imageFilePath, thumbFilePath, imageUri, dialogId,
     replyToMsg, replyToTopMsg, storyItem, quote, entities, stickers,
     inputContent, ttl, editingMessageObject, videoEditedInfo, notify,
     scheduleDate, mode, forceDocument, caption, quickReplyShortcut,
-    quickReplyShortcutId, effectId, payStars).
+    quickReplyShortcutId, effectId, payStars). Extra keyword arguments use
+    the SendMessageParams names (``replyToTopMsg``, ``notify``,
+    ``scheduleDate``, ``ttl``, ...).
     """
     _require("messages.send", "send_photo")
+    peer = _pick(peer, peer_id, "peer", "send_photo")
+    file_path = _pick(file_path, path, "file_path", "send_photo")
+    if "sendingHighQuality" in kwargs:
+        high_quality = bool(kwargs.pop("sendingHighQuality"))
+    if replyToMsg is not None:
+        kwargs["replyToMsg"] = replyToMsg
     resolved = _resolve_account(account, "send_photo")
-    caption_str, entities = _parse_caption(caption, parse_mode)
+    options = _media_options(kwargs, _PHOTO_OPTIONS, "send_photo")
+    caption_str, entities = _media_caption(caption, parse_mode, options)
+    force_document = bool(high_quality) if options["forceDocument"] is None \
+        else bool(options["forceDocument"])
 
     def _send():
         _jclass("org.telegram.messenger.SendMessagesHelper").prepareSendingPhoto(
-            get_account_instance(resolved), str(path), None, None, int(peer_id),
-            replyToMsg, None, None, None, entities, None, None, 0, None, None,
-            True, 0, 0, bool(high_quality), caption_str, None, 0, 0, 0)
+            get_account_instance(resolved), str(file_path), None, None, int(peer),
+            options["replyToMsg"], options["replyToTopMsg"], options["replyToStoryItem"],
+            options["replyQuote"], entities, None, None, int(options["ttl"]), None,
+            options["videoEditedInfo"], bool(options["notify"]), int(options["scheduleDate"]),
+            0, force_document, caption_str, options["quick_reply_shortcut"],
+            int(options["quick_reply_shortcut_id"]), int(options["effect_id"]),
+            int(options["payStars"]))
 
     _on_ui_thread(_send)
 
 
-def send_video(peer_id, path, caption=None, parse_mode=None,
-               replyToMsg=None, account=None):
-    """Send a video file to *peer_id*.
+def send_video(peer=None, file_path=None, caption="", parse_mode=None,
+               replyToMsg=None, account=None, *, peer_id=None, path=None, **kwargs):
+    """Send a video file to *peer*.
 
     Uses SendMessagesHelper.prepareSendingVideo (23-arg overload:
     accountInstance, videoPath, info, coverPath, coverPhoto, dialogId,
@@ -608,55 +818,76 @@ def send_video(peer_id, path, caption=None, parse_mode=None,
     quickReplyShortcutId, effectId, stars).
     """
     _require("messages.send", "send_video")
+    peer = _pick(peer, peer_id, "peer", "send_video")
+    file_path = _pick(file_path, path, "file_path", "send_video")
+    if replyToMsg is not None:
+        kwargs["replyToMsg"] = replyToMsg
     resolved = _resolve_account(account, "send_video")
-    caption_str, entities = _parse_caption(caption, parse_mode)
+    options = _media_options(kwargs, _VIDEO_OPTIONS, "send_video")
+    caption_str, entities = _media_caption(caption, parse_mode, options)
+    stars = int(options["stars"] or options["payStars"] or 0)
 
     def _send():
         _jclass("org.telegram.messenger.SendMessagesHelper").prepareSendingVideo(
-            get_account_instance(resolved), str(path), None, None, None, int(peer_id),
-            replyToMsg, None, None, None, entities, 0, None, True, 0, 0, False,
-            False, caption_str, None, 0, 0, 0)
+            get_account_instance(resolved), str(file_path), options["videoEditedInfo"],
+            None, None, int(peer), options["replyToMsg"], options["replyToTopMsg"],
+            options["replyToStoryItem"], options["replyQuote"], entities, int(options["ttl"]),
+            None, bool(options["notify"]), int(options["scheduleDate"]),
+            int(options["scheduleRepeatPeriod"]), bool(options["forceDocument"] or False),
+            bool(options["hasMediaSpoilers"]), caption_str, options["quick_reply_shortcut"],
+            int(options["quick_reply_shortcut_id"]), int(options["effect_id"]), stars)
 
     _on_ui_thread(_send)
 
 
 def _send_document_like(peer_id, path, caption, parse_mode, replyToMsg, resolved,
-                        mime, helper_name, replyToTopMsg=None):
-    # Одна проверка на send_document/send_audio: обе идут сюда.
+                        mime, helper_name, replyToTopMsg=None, **kwargs):
+    """prepareSendingDocument(accountInstance, path, originalPath, uri,
+    caption, mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote,
+    editingMessageObject, notify, scheduleDate, inputContent,
+    quickReplyShortcut, quickReplyShortcutId, invertMedia).
+
+    Caption entities cannot ride along in this overload (the plural
+    prepareSendingDocuments variants carrying them are ambiguous from
+    Python), so parsed captions fall back to plain text here.
+    """
     _require("messages.send", helper_name)
-    caption_str, entities = _parse_caption(caption, parse_mode)
+    if replyToMsg is not None:
+        kwargs["replyToMsg"] = replyToMsg
+    if replyToTopMsg is not None:
+        kwargs["replyToTopMsg"] = replyToTopMsg
+    options = _media_options(kwargs, _DOCUMENT_OPTIONS, helper_name)
+    caption_str, entities = _media_caption(caption, parse_mode, options)
 
     def _send():
-        # prepareSendingDocument(accountInstance, path, originalPath, uri,
-        #   caption, mime, dialogId, replyToMsg, replyToTopMsg, storyItem,
-        #   quote, editingMessageObject, notify, scheduleDate, inputContent,
-        #   quickReplyShortcut, quickReplyShortcutId, invertMedia)
-        #
-        # caption entities cannot ride along in this overload (the plural
-        # prepareSendingDocuments variants carrying them are ambiguous from
-        # Python), so parsed captions fall back to plain text here.
         _jclass("org.telegram.messenger.SendMessagesHelper").prepareSendingDocument(
             get_account_instance(resolved), str(path), str(path), None,
-            caption_str, mime, int(peer_id), replyToMsg, replyToTopMsg, None, None, None,
-            True, 0, None, None, 0, False)
+            caption_str, mime, int(peer_id), options["replyToMsg"], options["replyToTopMsg"],
+            options["replyToStoryItem"], options["replyQuote"], None,
+            bool(options["notify"]), int(options["scheduleDate"]), None,
+            options["quick_reply_shortcut"], int(options["quick_reply_shortcut_id"]),
+            bool(options["invert_media"]))
 
     if entities is not None:
-        _log(f"{helper_name}: parse_mode entities are not supported for "
+        _log(f"{helper_name}: caption entities are not supported for "
              "documents in this build — sending plain caption")
     _on_ui_thread(_send)
 
 
-def send_document(peer_id, path, caption=None, parse_mode=None,
-                  replyToMsg=None, account=None, replyToTopMsg=None):
-    """Send an arbitrary file as a document to *peer_id*."""
-    _send_document_like(peer_id, path, caption, parse_mode, replyToMsg,
+def send_document(peer=None, file_path=None, caption="", parse_mode=None,
+                  replyToMsg=None, account=None, replyToTopMsg=None,
+                  *, peer_id=None, path=None, **kwargs):
+    """Send an arbitrary file as a document to *peer*."""
+    peer = _pick(peer, peer_id, "peer", "send_document")
+    file_path = _pick(file_path, path, "file_path", "send_document")
+    _send_document_like(peer, file_path, caption, parse_mode, replyToMsg,
                         _resolve_account(account, "send_document"), None,
-                        "send_document", replyToTopMsg)
+                        "send_document", replyToTopMsg, **kwargs)
 
 
-def send_audio(peer_id, path, caption=None, parse_mode=None,
-               replyToMsg=None, account=None):
-    """Send an audio file to *peer_id*.
+def send_audio(peer=None, file_path=None, caption="", parse_mode=None,
+               replyToMsg=None, account=None, *, peer_id=None, path=None, **kwargs):
+    """Send an audio file to *peer*.
 
     There is no path-based audio sender in this tree
     (prepareSendingAudioDocuments takes existing MessageObjects), so audio
@@ -666,12 +897,14 @@ def send_audio(peer_id, path, caption=None, parse_mode=None,
     """
     import mimetypes
 
-    mime, _ = mimetypes.guess_type(str(path))
+    peer = _pick(peer, peer_id, "peer", "send_audio")
+    file_path = _pick(file_path, path, "file_path", "send_audio")
+    mime, _ = mimetypes.guess_type(str(file_path))
     if mime is None or not mime.startswith("audio/"):
         mime = "audio/mpeg"
-    _send_document_like(peer_id, path, caption, parse_mode, replyToMsg,
+    _send_document_like(peer, file_path, caption, parse_mode, replyToMsg,
                         _resolve_account(account, "send_audio"), mime,
-                        "send_audio")
+                        "send_audio", **kwargs)
 
 
 def _media_services():
@@ -743,19 +976,30 @@ class _LocalFileSystem:
         return path
 
 
+_EDIT_TEXT_OPTIONS = ("searchLinks", "scheduleDate", "scheduleRepeatPeriod", "entities")
+
+
 def edit_message(message_obj, text=None, file_path=None, with_spoiler=False,
-                 parse_mode=None, account=None):
+                 parse_mode=None, account=None, *, path=None, **kwargs):
     """Edit a message's text in place; returns the ConnectionsManager request id.
 
     Text edit uses the real SendMessagesHelper.editMessage(MessageObject,
     String, boolean searchLinks, BaseFragment, ArrayList<MessageEntity>,
     int scheduleDate, int scheduleRepeatPeriod). The fragment argument is
-    the currently visible BaseFragment (get_last_fragment()).
+    the currently visible BaseFragment (get_last_fragment()). Of the extra
+    keyword arguments a text edit honours ``searchLinks``, ``scheduleDate``,
+    ``scheduleRepeatPeriod`` and ``entities``; media edits take none.
 
     """
     _require("messages.send", "edit_message")
     resolved = _resolve_account(account, "edit_message")
+    if file_path is None:
+        file_path = path
+    extra = {key: value for key, value in kwargs.items() if value is not None}
     if file_path is not None:
+        if extra:
+            _log(f"edit_message: parameters {sorted(extra)} are not supported "
+                 "for media edits in this build — ignored")
         from file_utils import _require_files
         _require_files(file_path, "edit message media")
         path = os.fspath(file_path)
@@ -769,8 +1013,15 @@ def edit_message(message_obj, text=None, file_path=None, with_spoiler=False,
         raise ValueError("edit_message requires text= or file_path=")
     if with_spoiler:
         _log("edit_message: with_spoiler only applies to media edits — ignored")
+    unknown = sorted(key for key in extra if key not in _EDIT_TEXT_OPTIONS)
+    if unknown:
+        _log(f"edit_message: parameters {unknown} are not supported for text edits — ignored")
 
     entities = None
+    raw_user_entities = extra.get("entities")
+    if raw_user_entities:
+        entities = _to_array_list(raw_user_entities) \
+            if isinstance(raw_user_entities, (list, tuple)) else raw_user_entities
     message = str(text)
     if parse_mode:
         from extera_utils.text_formatting import parse_text
@@ -787,7 +1038,8 @@ def edit_message(message_obj, text=None, file_path=None, with_spoiler=False,
             "edit_message: no visible BaseFragment — the real editMessage API "
             "requires one and returns 0 without it")
     return int(get_send_messages_helper(resolved).editMessage(
-        message_obj, message, True, fragment, entities, 0, 0))
+        message_obj, message, bool(extra.get("searchLinks", True)), fragment, entities,
+        int(extra.get("scheduleDate", 0)), int(extra.get("scheduleRepeatPeriod", 0))))
 
 
 # AccountClient (PLUGINS-API.md §4.1)
@@ -806,7 +1058,7 @@ class AccountClient:
         self._account = None if account is None else int(account)
 
     def __call__(self, account=None) -> "AccountClient":
-        return AccountClient(account)
+        return get_client(account)
 
     @property
     def account(self) -> int:
@@ -871,42 +1123,52 @@ class AccountClient:
     def send_request(self, request, fn) -> int:
         return send_request(request, fn, account=self.account)
 
-    def run_on_queue(self, fn, queue: str = PLUGINS_QUEUE, delay: int = 0,
-                     delay_ms: int = None):
-        return run_on_queue(fn, queue=queue, delay=delay, delay_ms=delay_ms)
+    def run_on_queue(self, fn, queue_name: str = PLUGINS_QUEUE, delay: int = 0, *,
+                     queue: str = None, delay_ms: int = None):
+        return run_on_queue(fn, queue_name, delay, queue=queue, delay_ms=delay_ms)
 
     # -- sending --
 
-    def send_text(self, peer_id, text, replyToMsg=None, parse_mode=None):
-        return send_text(peer_id, text, replyToMsg=replyToMsg,
-                         parse_mode=parse_mode, account=self.account)
+    def send_text(self, peer=None, text=None, replyToMsg=None, parse_mode=None,
+                  *, peer_id=None, **kwargs):
+        kwargs.pop("account", None)
+        return send_text(peer, text, replyToMsg, parse_mode, account=self.account,
+                         peer_id=peer_id, **kwargs)
 
     def send_message(self, params: dict, parse_mode=None):
         return send_message(params, parse_mode=parse_mode, account=self.account)
 
-    def send_photo(self, peer_id, path, caption=None, high_quality=False,
-                   parse_mode=None, replyToMsg=None):
-        return send_photo(peer_id, path, caption=caption, high_quality=high_quality,
-                          parse_mode=parse_mode, replyToMsg=replyToMsg,
-                          account=self.account)
+    def send_photo(self, peer=None, file_path=None, caption="", high_quality=False,
+                   parse_mode=None, replyToMsg=None, *, peer_id=None, path=None, **kwargs):
+        kwargs.pop("account", None)
+        return send_photo(peer, file_path, caption, high_quality, parse_mode, replyToMsg,
+                          account=self.account, peer_id=peer_id, path=path, **kwargs)
 
-    def send_video(self, peer_id, path, caption=None, parse_mode=None, replyToMsg=None):
-        return send_video(peer_id, path, caption=caption, parse_mode=parse_mode,
-                          replyToMsg=replyToMsg, account=self.account)
+    def send_video(self, peer=None, file_path=None, caption="", parse_mode=None,
+                   replyToMsg=None, *, peer_id=None, path=None, **kwargs):
+        kwargs.pop("account", None)
+        return send_video(peer, file_path, caption, parse_mode, replyToMsg,
+                          account=self.account, peer_id=peer_id, path=path, **kwargs)
 
-    def send_document(self, peer_id, path, caption=None, parse_mode=None, replyToMsg=None):
-        return send_document(peer_id, path, caption=caption, parse_mode=parse_mode,
-                             replyToMsg=replyToMsg, account=self.account)
+    def send_document(self, peer=None, file_path=None, caption="", parse_mode=None,
+                      replyToMsg=None, replyToTopMsg=None, *, peer_id=None, path=None,
+                      **kwargs):
+        kwargs.pop("account", None)
+        return send_document(peer, file_path, caption, parse_mode, replyToMsg,
+                             account=self.account, replyToTopMsg=replyToTopMsg,
+                             peer_id=peer_id, path=path, **kwargs)
 
-    def send_audio(self, peer_id, path, caption=None, parse_mode=None, replyToMsg=None):
-        return send_audio(peer_id, path, caption=caption, parse_mode=parse_mode,
-                          replyToMsg=replyToMsg, account=self.account)
+    def send_audio(self, peer=None, file_path=None, caption="", parse_mode=None,
+                   replyToMsg=None, *, peer_id=None, path=None, **kwargs):
+        kwargs.pop("account", None)
+        return send_audio(peer, file_path, caption, parse_mode, replyToMsg,
+                          account=self.account, peer_id=peer_id, path=path, **kwargs)
 
     def edit_message(self, message_obj, text=None, file_path=None,
-                     with_spoiler=False, parse_mode=None):
-        return edit_message(message_obj, text=text, file_path=file_path,
-                            with_spoiler=with_spoiler, parse_mode=parse_mode,
-                            account=self.account)
+                     with_spoiler=False, parse_mode=None, *, path=None, **kwargs):
+        kwargs.pop("account", None)
+        return edit_message(message_obj, text, file_path, with_spoiler, parse_mode,
+                            account=self.account, path=path, **kwargs)
 
 
 # Re-exports: some plugins reach for these through client_utils rather than
@@ -931,8 +1193,12 @@ get_current_fragment = get_last_fragment
 
 
 def get_client(account=None) -> AccountClient:
-    """AccountClient for *account* (None: follow hook scope, then UI selection)."""
-    return AccountClient(account)
+    """AccountClient pinned to *account*.
+
+    Without *account* the client is pinned at call time to the current hook
+    account, or to the UI-selected one outside hook callbacks.
+    """
+    return AccountClient(_resolve_scoped_account(account))
 
 
 # NotificationCenter
@@ -959,7 +1225,7 @@ class NotificationCenterDelegate(_notification_delegate_base()):
     (PLUGINS-API.md §4.1).
     """
 
-    def didReceivedNotification(self, notification_id, account, args):
+    def didReceivedNotification(self, id, account, args):
         """Override in a subclass. `args` is a Java Object[] array."""
 
     @property

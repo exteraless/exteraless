@@ -12,8 +12,9 @@ file-open flow (PLUGINS-API.md §file-utils).
 import json
 import os
 import threading
-from dataclasses import dataclass
-from typing import Callable, List, Optional
+from dataclasses import dataclass, field, fields
+from enum import Enum
+from typing import Any, Callable, Dict, List, Optional, Union
 
 
 _internal_modules = {}
@@ -105,17 +106,23 @@ def _real(path) -> str:
     return os.path.normcase(os.path.realpath(str(path)))
 
 
+def _encloses(root: str, path: str) -> bool:
+    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
+
+
 def _own_roots(plugin_id: str):
     """Каталоги, которые плагин считает своими (см. get_plugin_dir)."""
     roots = _own_roots_cache.get(plugin_id)
     if roots is not None:
         return roots
     roots = []
+    private = None
     if plugin_id and os.path.basename(plugin_id) == plugin_id and plugin_id not in (".", ".."):
         try:
-            roots.append(_real(str(_context().getDir(plugin_id, 0).getAbsolutePath())))
+            private = _real(str(_context().getDir(plugin_id, 0).getAbsolutePath()))
+            roots.append(private)
         except Exception:
-            pass
+            private = None
     try:
         plugins_dir = get_plugins_dir()
     except Exception:
@@ -135,6 +142,9 @@ def _own_roots(plugin_id: str):
         tmpdir = os.path.join(app_cache, "chaquopy", "tmp")
     if tmpdir:
         roots.append(_real(tmpdir))
+    if private:
+        base = os.path.dirname(private)
+        roots = [root for root in roots if root == private or not _encloses(root, base)]
     if media_cache:
         _own_roots_cache[plugin_id] = roots
     return roots
@@ -262,11 +272,19 @@ def get_documents_dir() -> Optional[str]:
     return _media_dir("MEDIA_DIR_DOCUMENT", "documents")
 
 
-def ensure_dir_exists(path: str) -> str:
-    """Create *path* (and parents) if missing; returns *path*."""
-    _require_files(path, "create a directory")
-    os.makedirs(path, exist_ok=True)
-    return path
+def _path_arg(primary, alias, what: str) -> str:
+    value = primary if primary is not None else alias
+    if value is None:
+        raise TypeError(f"{what}() missing required argument: path")
+    return value
+
+
+def ensure_dir_exists(dir_path: Optional[str] = None, *, path: Optional[str] = None) -> str:
+    """Create *dir_path* (and parents) if missing; returns *dir_path*."""
+    dir_path = _path_arg(dir_path, path, "ensure_dir_exists")
+    _require_files(dir_path, "create a directory")
+    os.makedirs(dir_path, exist_ok=True)
+    return dir_path
 
 
 def list_dir(path: str, recursive: bool = False, include_files: bool = True,
@@ -313,57 +331,64 @@ def list_dir(path: str, recursive: bool = False, include_files: bool = True,
     return sorted(result)
 
 
-def write_file(path: str, content) -> bool:
-    """Write str (UTF-8) or bytes to *path*. Does NOT create parent directories."""
-    _require_files(path, "write a file")
+def write_file(file_path: Optional[str] = None, content=None, *,
+               path: Optional[str] = None) -> bool:
+    """Write str (UTF-8) or bytes to *file_path*. Does NOT create parent directories."""
+    file_path = _path_arg(file_path, path, "write_file")
+    _require_files(file_path, "write a file")
     try:
         if isinstance(content, (bytes, bytearray)):
-            with open(path, "wb") as handle:
+            with open(file_path, "wb") as handle:
                 handle.write(bytes(content))
         else:
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(str(content))
+            with open(file_path, "w", encoding="utf-8") as handle:
+                handle.write("" if content is None else str(content))
         return True
     except Exception:
         return False
 
 
-def read_file(path: str) -> Optional[str]:
-    """Read *path* as UTF-8 text; None on any error."""
-    _require_files(path, "read a file")
+def read_file(file_path: Optional[str] = None, *, path: Optional[str] = None) -> Optional[str]:
+    """Read *file_path* as UTF-8 text; None on any error."""
+    file_path = _path_arg(file_path, path, "read_file")
+    _require_files(file_path, "read a file")
     try:
-        with open(path, "r", encoding="utf-8") as handle:
+        with open(file_path, "r", encoding="utf-8") as handle:
             return handle.read()
     except Exception:
         return None
 
 
-def delete_file(path: str) -> bool:
+def delete_file(file_path: Optional[str] = None, *, path: Optional[str] = None) -> bool:
     """Delete a single file (not a directory); True on success."""
-    _require_files(path, "delete a file")
+    file_path = _path_arg(file_path, path, "delete_file")
+    _require_files(file_path, "delete a file")
     try:
-        os.remove(path)
+        os.remove(file_path)
         return True
     except Exception:
         return False
 
 
-def write_file_bytes(path: str, content: bytes) -> bool:
-    """Write bytes to *path*. Does NOT create parent directories."""
-    _require_files(path, "write a file")
+def write_file_bytes(file_path: Optional[str] = None, content: bytes = b"", *,
+                     path: Optional[str] = None) -> bool:
+    """Write bytes to *file_path*. Does NOT create parent directories."""
+    file_path = _path_arg(file_path, path, "write_file_bytes")
+    _require_files(file_path, "write a file")
     try:
-        with open(path, "wb") as handle:
+        with open(file_path, "wb") as handle:
             handle.write(bytes(content))
         return True
     except Exception:
         return False
 
 
-def read_file_bytes(path: str) -> Optional[bytes]:
-    """Read *path* as bytes; None on any error."""
-    _require_files(path, "read a file")
+def read_file_bytes(file_path: Optional[str] = None, *, path: Optional[str] = None) -> Optional[bytes]:
+    """Read *file_path* as bytes; None on any error."""
+    file_path = _path_arg(file_path, path, "read_file_bytes")
+    _require_files(file_path, "read a file")
     try:
-        with open(path, "rb") as handle:
+        with open(file_path, "rb") as handle:
             return handle.read()
     except Exception:
         return None
@@ -400,98 +425,227 @@ def _context_to_dict(context) -> dict:
         return {}
 
 
+class staticproperty:
+    def __init__(self, fget):
+        self.fget = fget.__get__(None, object) if isinstance(fget, staticmethod) else fget
+
+    def __get__(self, obj, owner):
+        return self.fget()
+
+
 class _FileOpenCallback:
     """PyObject handed to Java; called with the OnClickArgs context Map."""
 
-    def __init__(self, fn: Callable):
-        self._fn = fn
+    def __init__(self, file_info: "FilesController.FileInfo"):
+        self._file_info = file_info
 
-    def __call__(self, args):
-        return self._fn(_context_to_dict(args))
+    def __call__(self, args) -> bool:
+        context = _context_to_dict(args)
+        place = FilesController.Place._lookup(context.get("place"))
+        if not self._file_info._accepts(place):
+            return False
+        file_name = context.get("file_name")
+        if file_name is None:
+            file_name = ""
+        self._file_info.on_click(FilesController.OnClickArgs(
+            place=place,
+            file=context.get("file"),
+            file_name=str(file_name),
+            message=context.get("message"),
+            activity=context.get("activity"),
+            parent_fragment=context.get("parent_fragment"),
+            _extra=context,
+        ))
+        return True
 
 
-class _FilesControllerMeta(type):
-    @property
-    def SUPPORT_ICONS(cls) -> bool:
-        return cls.icons_supported()
-
-
-class FilesController(metaclass=_FilesControllerMeta):
+class FilesController:
     """Interception of file opening by extension (see PLUGINS-API.md).
 
         secret = FilesController.register(FilesController.FileInfo(
-            ext="zip", on_click=on_zip_click,
+            "zip", on_zip_click,
             whitelist_places=[FilesController.Place.ChatActivity],
-            get_icon=make_drawable,      # only if FilesController.SUPPORT_ICONS
+            get_icon=make_drawable,
         ))
         FilesController.unregister("zip", secret)
 
-    The plain form ``register("zip", on_click=..., whitelist_places=[...])``
-    is accepted as well. The callback receives an args dict with the
-    OnClickArgs keys (place, file, file_name, message, activity,
-    parent_fragment) and replaces the default open flow.
+    The legacy form ``register("zip", on_click=..., whitelist_places=[...])``
+    is accepted as well. The callback receives a FilesController.OnClickArgs
+    (attribute access ``args.file`` and dict-style ``args["file"]`` both work)
+    and replaces the default open flow.
     """
 
-    class ExtensionAlreadyRegistered(Exception):
-        pass
+    @staticproperty
+    @staticmethod
+    def DIRECT_FILE_ICONS() -> bool:
+        return False
 
-    class ExtensionNotRegistered(Exception):
-        pass
+    @staticproperty
+    @staticmethod
+    def SUPPORT_ICONS() -> bool:
+        return FilesController.icons_supported()
 
-    class SecretInvalid(Exception):
-        pass
+    class Place(Enum):
+        UNKNOWN = 1
+        ChatActivity = 2
+        FilteredSearchView = 3
+        SharedMediaLayout = 4
+        SearchDownloadsContainer = 5
+        ChannelAdminLogActivity = 6
 
-    class Place:
-        """Where the file is being opened; values are Java enum names."""
-        UNKNOWN = "UNKNOWN"
-        ChatActivity = "ChatActivity"
-        FilteredSearchView = "FilteredSearchView"
-        SharedMediaLayout = "SharedMediaLayout"
-        SearchDownloadsContainer = "SearchDownloadsContainer"
-        ChannelAdminLogActivity = "ChannelAdminLogActivity"
+        @classmethod
+        def _lookup(cls, value) -> "FilesController.Place":
+            if isinstance(value, cls):
+                return value
+            if value is None:
+                return cls.UNKNOWN
+            if isinstance(value, bool):
+                return cls.UNKNOWN
+            if isinstance(value, int):
+                try:
+                    return cls(value)
+                except ValueError:
+                    return cls.UNKNOWN
+            name = getattr(value, "name", None)
+            text = str(name() if callable(name) else name) if name is not None else str(value)
+            text = text.strip()
+            if text.startswith("Place."):
+                text = text[len("Place."):]
+            if text.isdigit():
+                return cls._lookup(int(text))
+            member = cls.__members__.get(text)
+            if member is not None:
+                return member
+            lowered = text.lower()
+            for member_name, member in cls.__members__.items():
+                if member_name.lower() == lowered:
+                    return member
+            return cls.UNKNOWN
 
     @dataclass
     class FileInfo:
         ext: str
-        on_click: Optional[Callable] = None
-        whitelist_places: Optional[List[str]] = None
-        blacklist_places: Optional[List[str]] = None
-        get_icon: Optional[Callable] = None
+        on_click: Callable[["FilesController.OnClickArgs"], None] = field(compare=False, repr=False)
+        whitelist_places: List["FilesController.Place"] = field(default_factory=list, kw_only=True)
+        blacklist_places: List["FilesController.Place"] = field(default_factory=list, kw_only=True)
+        get_icon: Optional[Callable[[], Any]] = field(default=None, compare=False, repr=False, kw_only=True)
+        _icid: int = field(default=-1, init=False, repr=False, compare=False)
+
+        def __post_init__(self):
+            if self.whitelist_places and self.blacklist_places:
+                raise ValueError("Cannot use whitelist_places with blacklist_places together")
+
+            if self.get_icon and not FilesController.SUPPORT_ICONS:
+                raise ValueError("Custom file icons are not supported by this app version")
+
+            self.whitelist_places = [FilesController.Place._lookup(place)
+                                     for place in (self.whitelist_places or ())]
+            self.blacklist_places = [FilesController.Place._lookup(place)
+                                     for place in (self.blacklist_places or ())]
+
+        def _accepts(self, place: "FilesController.Place") -> bool:
+            if self.whitelist_places:
+                return place in self.whitelist_places
+            if self.blacklist_places:
+                return place not in self.blacklist_places
+            return True
+
+    @dataclass
+    class OnClickArgs:
+        place: "FilesController.Place"
+        file: Any = field(compare=False, repr=False)
+        file_name: str
+        message: Any = field(compare=False, repr=False)
+        activity: Any = field(compare=False, repr=False)
+        parent_fragment: Optional[Any] = field(default=None, compare=False, repr=False)
+        _extra: Dict[str, Any] = field(default_factory=dict, compare=False, repr=False)
+
+        def _field_names(self):
+            return [item.name for item in fields(self) if not item.name.startswith("_")]
+
+        def __getitem__(self, key):
+            if key in self._field_names():
+                return getattr(self, key)
+            if key in self._extra:
+                return self._extra[key]
+            raise KeyError(key)
+
+        def get(self, key, default=None):
+            try:
+                return self[key]
+            except KeyError:
+                return default
+
+        def __contains__(self, key) -> bool:
+            return key in self._field_names() or key in self._extra
+
+        def keys(self):
+            names = self._field_names()
+            return names + [key for key in self._extra if key not in names]
+
+    class ExtensionAlreadyRegistered(Exception):
+        def __init__(self, ext: str):
+            super().__init__(f"The file extension '{ext}' is already in use.")
+
+    class ExtensionNotRegistered(Exception):
+        def __init__(self, ext: str):
+            super().__init__(f"The file extension '{ext}' is not registered.")
+
+    class SecretInvalid(Exception):
+        def __init__(self, ext: str, secret: str):
+            super().__init__(f"Provided secret '{secret}' for extension '{ext}' is invalid.")
+
+    InvalidSecret = SecretInvalid
 
     _lock = threading.RLock()
-    # (plugin_id, ext) -> {"secret", "on_click", "get_icon"}
     _registrations = {}
 
-    # ---- registration ----
+    @classmethod
+    def _coerce_file_info(cls, file_info, on_click, whitelist_places, blacklist_places,
+                          get_icon, whitelist, blacklist, ext) -> "FilesController.FileInfo":
+        if isinstance(file_info, FilesController.FileInfo):
+            if on_click is None and whitelist_places is None and blacklist_places is None \
+                    and get_icon is None and whitelist is None and blacklist is None:
+                return file_info
+            on_click = file_info.on_click if on_click is None else on_click
+            whitelist_places = file_info.whitelist_places if whitelist_places is None else whitelist_places
+            blacklist_places = file_info.blacklist_places if blacklist_places is None else blacklist_places
+            get_icon = file_info.get_icon if get_icon is None else get_icon
+            ext = file_info.ext
+        elif file_info is not None:
+            ext = file_info
+        whitelist_places = whitelist if whitelist is not None else whitelist_places
+        blacklist_places = blacklist if blacklist is not None else blacklist_places
+        if not ext:
+            raise ValueError("register() requires a file extension")
+        if not callable(on_click):
+            raise ValueError("register() requires an on_click callback")
+        if get_icon is not None and not FilesController.SUPPORT_ICONS:
+            get_icon = None
+        return FilesController.FileInfo(
+            str(ext), on_click,
+            whitelist_places=list(whitelist_places or ()),
+            blacklist_places=list(blacklist_places or ()),
+            get_icon=get_icon,
+        )
 
-    @staticmethod
-    def register(info=None, on_click: Optional[Callable] = None,
+    @classmethod
+    def register(cls, file_info: Union["FilesController.FileInfo", str, None] = None,
+                 on_click: Optional[Callable] = None,
                  whitelist_places: Optional[List] = None,
                  blacklist_places: Optional[List] = None,
                  get_icon: Optional[Callable] = None,
                  whitelist: Optional[List] = None, blacklist: Optional[List] = None,
-                 icon: bool = False) -> str:
-        """Register a handler for *ext*; returns the handler secret (keep it)."""
-        if isinstance(info, FilesController.FileInfo):
-            ext = info.ext
-            on_click = info.on_click if on_click is None else on_click
-            whitelist_places = info.whitelist_places \
-                if whitelist_places is None else whitelist_places
-            blacklist_places = info.blacklist_places \
-                if blacklist_places is None else blacklist_places
-            get_icon = info.get_icon if get_icon is None else get_icon
-        else:
-            ext = info
-        whitelist_places = whitelist if whitelist is not None else whitelist_places
-        blacklist_places = blacklist if blacklist is not None else blacklist_places
-
-        if not ext:
+                 icon: bool = False, *, info=None, ext: Optional[str] = None) -> str:
+        """Register a handler for ``file_info.ext``; returns the handler secret (keep it)."""
+        if file_info is None:
+            file_info = info
+        file_info = cls._coerce_file_info(file_info, on_click, whitelist_places, blacklist_places,
+                                          get_icon, whitelist, blacklist, ext)
+        normalized = str(file_info.ext).lstrip(".").lower()
+        if not normalized:
             raise ValueError("register() requires a file extension")
-        ext = str(ext).lstrip(".").lower()
-        if not callable(on_click):
-            raise ValueError("register() requires an on_click callback")
-        if whitelist_places and blacklist_places:
-            raise ValueError("whitelist_places and blacklist_places are mutually exclusive")
+        file_info.ext = normalized
 
         plugin_id = _current_plugin_id()
         if not plugin_id:
@@ -499,68 +653,52 @@ class FilesController(metaclass=_FilesControllerMeta):
                 "FilesController.register must be called from a plugin context "
                 "(on_plugin_load / a hook callback)")
 
-        # Перехват открытия файлов закрывается разрешением "files"
-        # (PLUGINS-SECURITY.md, таблица точек проверки). Java-сторона
-        # registerFileHandler проверяет то же самое и возвращает null;
-        # проверяем здесь, чтобы плагин получил внятный текст, а не
-        # "registerFileHandler failed".
         require_permission = _internal("plugin_loader").require_permission
         require_permission(_PERM_FILES, "intercept file opening",
-                           detail=ext, plugin_id=plugin_id)
+                           detail=normalized, plugin_id=plugin_id)
 
-        key = (plugin_id, ext)
-        with FilesController._lock:
-            if key in FilesController._registrations:
-                raise FilesController.ExtensionAlreadyRegistered(
-                    f"extension {ext!r} is already registered by {plugin_id!r}")
+        with cls._lock:
+            if any(key[1] == normalized for key in cls._registrations):
+                raise FilesController.ExtensionAlreadyRegistered(normalized)
 
-        whitelist_json = json.dumps([str(p) for p in whitelist_places]) \
-            if whitelist_places else None
-        blacklist_json = json.dumps([str(p) for p in blacklist_places]) \
-            if blacklist_places else None
-        has_icon = bool(icon) or get_icon is not None
-        callback = _FileOpenCallback(on_click)
+        has_icon = bool(icon) or file_info.get_icon is not None
+        callback = _FileOpenCallback(file_info)
 
         services = _plugin_services()
         try:
-            # Preferred: 6-arg form delivering the callback PyObject to Java.
-            secret = services.registerFileHandler(plugin_id, ext, whitelist_json,
-                                                  blacklist_json, has_icon, callback)
+            secret = services.registerFileHandler(plugin_id, normalized, None,
+                                                  None, has_icon, callback)
         except Exception:
-            # Current Java signature (5-arg, no callback param): register and
-            # keep the callback Python-side for the dispatch path.
-            secret = services.registerFileHandler(plugin_id, ext, whitelist_json,
-                                                  blacklist_json, has_icon)
+            secret = services.registerFileHandler(plugin_id, normalized, None,
+                                                  None, has_icon)
         if secret is None:
-            raise RuntimeError("registerFileHandler failed on the Java side")
+            raise FilesController.ExtensionAlreadyRegistered(normalized)
         secret = str(secret)
-        with FilesController._lock:
-            FilesController._registrations[key] = {
-                "secret": secret, "on_click": on_click, "get_icon": get_icon,
+        with cls._lock:
+            cls._registrations[(plugin_id, normalized)] = {
+                "secret": secret, "file_info": file_info,
+                "on_click": file_info.on_click, "get_icon": file_info.get_icon,
             }
         return secret
 
-    @staticmethod
-    def unregister(ext: str, secret: str) -> None:
+    @classmethod
+    def unregister(cls, ext: str, secret: str) -> None:
         """Remove the handler for *ext*; the secret from register() is required."""
         ext = str(ext).lstrip(".").lower()
         plugin_id = _current_plugin_id()
-        with FilesController._lock:
+        with cls._lock:
             key = (plugin_id, ext)
-            entry = FilesController._registrations.get(key)
+            entry = cls._registrations.get(key)
             if entry is None and plugin_id is None:
-                # No plugin context: fall back to a unique ext match.
-                matches = [k for k in FilesController._registrations if k[1] == ext]
+                matches = [k for k in cls._registrations if k[1] == ext]
                 if len(matches) == 1:
                     key = matches[0]
-                    entry = FilesController._registrations.get(key)
+                    entry = cls._registrations.get(key)
             if entry is None:
-                raise FilesController.ExtensionNotRegistered(
-                    f"extension {ext!r} is not registered")
+                raise FilesController.ExtensionNotRegistered(ext)
             if entry["secret"] != str(secret):
-                raise FilesController.SecretInvalid(
-                    f"invalid secret for extension {ext!r}")
-            del FilesController._registrations[key]
+                raise FilesController.SecretInvalid(ext, secret)
+            del cls._registrations[key]
         try:
             _plugin_services().unregisterFileHandler(key[0], ext, str(secret))
         except Exception:
@@ -574,8 +712,17 @@ class FilesController(metaclass=_FilesControllerMeta):
         except Exception:
             return False
 
+    @classmethod
+    def _stop(cls, plugin_id: Optional[str] = None) -> None:
+        if plugin_id:
+            _unregister_all_for_plugin(plugin_id)
+            return
+        with cls._lock:
+            plugin_ids = {key[0] for key in cls._registrations}
+        for owner in plugin_ids:
+            _unregister_all_for_plugin(owner)
 
-# Called from BasePlugin._exteraless_cleanup_resources() on plugin unload.
+
 def _unregister_all_for_plugin(plugin_id: str):
     if not plugin_id:
         return

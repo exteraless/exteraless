@@ -27,6 +27,7 @@ from typing import Any, Dict, Optional, Union
 import yaml
 
 from .archive import ElyxArchiveError
+from .utils import LazyDict
 
 SUPPORTED_EXTENSIONS = (".yaml", ".yml", ".json", ".py")
 DEFAULT_LOCALE = "en"
@@ -135,7 +136,7 @@ def load_strings_from_zip(zf: zipfile.ZipFile, prefix: str) -> Optional[Dict[str
 
 # Strings
 
-class Strings:
+class Strings(LazyDict):
     """Locale-aware read-only string catalog.
 
     strings["title"] / strings.title / strings.get("title") / strings("title")
@@ -144,10 +145,17 @@ class Strings:
     """
 
     def __init__(self, all_strings: Dict[str, Dict[str, Any]]):
-        self._all_strings: Dict[str, Dict[str, Any]] = {
+        super().__init__()
+        catalog: Dict[str, Dict[str, Any]] = {
             str(locale): dict(values) for locale, values in (all_strings or {}).items()
             if isinstance(values, dict)
         }
+        object.__setattr__(self, "_all_strings", catalog)
+        dict.__setitem__(self, "all_strings", catalog)
+
+    @property
+    def all_strings(self) -> Dict[str, Dict[str, Any]]:
+        return self._all_strings
 
     def __len__(self) -> int:
         return sum(len(values) for values in self._all_strings.values())
@@ -155,9 +163,30 @@ class Strings:
     def __contains__(self, key) -> bool:
         return any(key in values for values in self._all_strings.values())
 
+    def __iter__(self):
+        seen = []
+        for values in self._all_strings.values():
+            for key in values:
+                if key not in seen:
+                    seen.append(key)
+        return iter(seen)
+
+    def __bool__(self) -> bool:
+        return True
+
+    def __reduce__(self):
+        return (type(self), (self._all_strings,))
+
+    def __repr__(self) -> str:
+        return f"Strings(locales={self.locales!r})"
+
     @property
     def locales(self):
         return tuple(sorted(self._all_strings))
+
+    @staticmethod
+    def get_current_language() -> str:
+        return get_current_locale()
 
     def _lookup(self, key: str, locale: Optional[str], default: Any = _MISSING) -> Any:
         candidates = (locale or get_current_locale(), DEFAULT_LOCALE)
@@ -165,19 +194,33 @@ class Strings:
             values = self._all_strings.get(candidate)
             if values is not None and key in values:
                 return values[key]
-        if default is not _MISSING:
+        if default is not _MISSING and default is not None:
             return default
-        return key  # final fallback: the key itself
+        return key
 
     def get(self, key: str, default: Any = _MISSING) -> Any:
         return self._lookup(key, None, default)
 
-    def get_with_locale(self, key: str, locale: Optional[str] = None,
-                        default: Any = _MISSING) -> Any:
+    def get_with_locale(self, key: str, default: Any = _MISSING,
+                        locale: Optional[str] = None) -> Any:
         return self._lookup(key, locale, default)
 
     def __getitem__(self, key: str) -> Any:
+        if key == "all_strings":
+            return self._all_strings
         return self._lookup(key, None)
+
+    def __setitem__(self, key, value) -> None:
+        raise RuntimeError("Strings are read-only")
+
+    def __delitem__(self, key) -> None:
+        raise RuntimeError("Strings are read-only")
+
+    def __setattr__(self, name, value) -> None:
+        raise RuntimeError("Strings are read-only")
+
+    def __delattr__(self, name) -> None:
+        raise RuntimeError("Strings are read-only")
 
     def __getattr__(self, name: str) -> Any:
         if name.startswith("_"):
@@ -191,18 +234,26 @@ class Strings:
             return value.format(*args, **kwargs)
         return value
 
-    def pluralize(self, count: int, key: str, locale: Optional[str] = None) -> str:
-        """Three-form (Slavic) pluralization: "<count> <selected form>"."""
-        forms = self._lookup(key, locale)
-        if isinstance(forms, str):
-            forms = [forms, forms, forms]
-        if not isinstance(forms, (list, tuple)) or not forms:
-            forms = [key, key, key]
-        n = abs(int(count))
+    @staticmethod
+    def pluralization_string(number: int, words) -> str:
+        """Three-form (Slavic) pluralization: "<number> <selected form>"."""
+        if isinstance(words, str):
+            words = [words, words, words]
+        words = list(words) if isinstance(words, (list, tuple)) else []
+        if not words:
+            return str(number)
+        n = abs(int(number))
         if n % 10 == 1 and n % 100 != 11:
             form = 0
-        elif 2 <= n % 10 <= 4 and not 10 <= n % 100 <= 19:
+        elif 2 <= n % 10 <= 4 and (n % 100 < 10 or n % 100 >= 20):
             form = 1
         else:
             form = 2
-        return f"{count} {forms[min(form, len(forms) - 1)]}"
+        return f"{number} {words[min(form, len(words) - 1)]}"
+
+    def pluralize(self, count: int, key: str, locale: Optional[str] = None) -> str:
+        """Three-form (Slavic) pluralization: "<count> <selected form>"."""
+        forms = self._lookup(key, locale)
+        if not isinstance(forms, (list, tuple, str)) or not forms:
+            forms = [key, key, key]
+        return self.pluralization_string(count, forms)

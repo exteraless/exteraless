@@ -41,9 +41,20 @@ _PROXIES = frozenset((
 ))
 
 
+_SUBMODULES = frozenset(("assets", "localization", "settings", "utils"))
+
+
 def __getattr__(name):
+    if name in _SUBMODULES:
+        import importlib
+
+        return importlib.import_module(f"{__name__}.{name}")
     if name not in _PROXIES:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     value = getattr(_install_facade(), name)
     globals()[name] = value
     return value
+
+
+def _public_api():
+    return {name: getattr(__import__(__name__), name) for name in __all__}
