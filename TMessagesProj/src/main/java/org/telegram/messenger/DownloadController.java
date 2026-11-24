@@ -1716,6 +1716,38 @@ public class DownloadController extends BaseController implements NotificationCe
         });
     }
 
+    public void clearDownloadingFiles() {
+        if (downloadingFiles.isEmpty()) {
+            return;
+        }
+        ArrayList<MessageObject> toClear = new ArrayList<>(downloadingFiles);
+        ArrayList<TLRPC.Document> docsToClean = new ArrayList<>(toClear.size());
+        downloadingFiles.clear();
+        for (int i = 0; i < toClear.size(); i++) {
+            MessageObject msg = toClear.get(i);
+            if (msg == null) {
+                continue;
+            }
+            msg.putInDownloadsStore = false;
+            TLRPC.Document doc = msg.getDocument();
+            if (doc != null) {
+                getFileLoader().cancelLoadFile(doc);
+                docsToClean.add(doc);
+            }
+        }
+        getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
+        getMessagesStorage().getStorageQueue().postRunnable(() -> {
+            try {
+                getMessagesStorage().getDatabase().executeFast("DELETE FROM downloading_documents WHERE state = 0").stepThis().dispose();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        });
+        if (!docsToClean.isEmpty()) {
+            getFileLoader().deleteIncompleteDocumentTempFiles(docsToClean);
+        }
+    }
+
     public void deleteRecentFiles(ArrayList<MessageObject> messageObjects) {
         for (int i = 0; i < messageObjects.size(); i++) {
             boolean found = false;

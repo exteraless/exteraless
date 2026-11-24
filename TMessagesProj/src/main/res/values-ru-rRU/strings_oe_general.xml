@@ -192,4 +192,7 @@
     <string name="OELiteFollowSystemSaverInfo">Энергосбережение включается вместе с системным режимом экономии заряда.</string>
     <string name="OEUnknownSettingsOption">В настройках exteraless нет такой опции.</string>
     <string name="OEQrNotFoundInImage">QR-код на изображении не найден</string>
+    <string name="OEClearIncompleteDownloads">Очистить недокачанные файлы</string>
+    <string name="OEClearIncompleteDownloadsTitle">Очистить недокачанные файлы?</string>
+    <string name="OEClearIncompleteDownloadsMessage">Активные и приостановленные загрузки будут отменены, а недокачанные файлы удалены.</string>
 </resources>

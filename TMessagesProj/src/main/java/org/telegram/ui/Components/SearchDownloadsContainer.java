@@ -3,14 +3,18 @@ package org.telegram.ui.Components;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.graphics.Canvas;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DefaultItemAnimator;
@@ -34,6 +38,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -525,6 +530,8 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
             View view;
             if (viewType == 0) {
                 view = new GraySectionCell(parent.getContext());
+            } else if (viewType == 3) {
+                view = new DownloadingHeaderCell(parent.getContext());
             } else if (viewType == 1){
                 Cell sharedDocumentCell = new Cell(parent.getContext());
                 view = sharedDocumentCell;
@@ -545,7 +552,7 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             int type = holder.getItemViewType();
-            if (type == 0) {
+            if (type == 0 || type == 3) {
                 GraySectionCell graySectionCell = (GraySectionCell) holder.itemView;
                 if (position == downloadingFilesHeader) {
                     String header = LocaleController.getString(R.string.Downloading);
@@ -558,9 +565,9 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                                 for (int i = 0; i < currentLoadingFiles.size(); i++) {
                                     MessageObject messageObject = currentLoadingFiles.get(i);
                                     if (hasCurrentDownload) {
-                                        AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().cancelLoadFile(messageObject.getDocument());
+                                        AccountInstance.getInstance(currentAccount).getFileLoader().cancelLoadFile(messageObject.getDocument());
                                     } else {
-                                        AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().loadFile(messageObject.getDocument(), messageObject, FileLoader.PRIORITY_LOW, 0);
+                                        AccountInstance.getInstance(currentAccount).getFileLoader().loadFile(messageObject.getDocument(), messageObject, FileLoader.PRIORITY_LOW, 0);
                                         DownloadController.getInstance(currentAccount).updateFilesLoadingPriority();
                                     }
                                 }
@@ -568,7 +575,13 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                             }
                         });
                     }
+                    if (graySectionCell instanceof DownloadingHeaderCell) {
+                        ((DownloadingHeaderCell) graySectionCell).setClearClickListener(v -> showClearIncompleteDialog(parentActivity != null ? parentActivity : getContext(), currentAccount));
+                    }
                 } else if (position == recentFilesHeader) {
+                    if (graySectionCell instanceof DownloadingHeaderCell) {
+                        ((DownloadingHeaderCell) graySectionCell).setClearClickListener(null);
+                    }
                     graySectionCell.setText(LocaleController.getString(R.string.RecentlyDownloaded), LocaleController.getString(R.string.Settings),
                             view -> DownloadsInfoBottomSheet.show(parentActivity, parentFragment)
                     );
@@ -599,7 +612,10 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
 
         @Override
         public int getItemViewType(int position) {
-            if (position == downloadingFilesHeader || position == recentFilesHeader) {
+            if (position == downloadingFilesHeader) {
+                return 3;
+            }
+            if (position == recentFilesHeader) {
                 return 0;
             }
             MessageObject messageObject = getMessage(position);
@@ -661,6 +677,97 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
             update(true);
         } else if (id == NotificationCenter.premiumFloodWaitReceived) {
             checkItemsFloodWait();
+        }
+    }
+
+    public static void showClearIncompleteDialog(Context context, int currentAccount) {
+        if (context == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle(LocaleController.getString(R.string.OEClearIncompleteDownloadsTitle));
+        builder.setMessage(LocaleController.getString(R.string.OEClearIncompleteDownloadsMessage));
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        builder.setPositiveButton(LocaleController.getString(R.string.Clear), (dialogInterface, i) -> DownloadController.getInstance(currentAccount).clearDownloadingFiles());
+        AlertDialog alertDialog = builder.show();
+        View button = alertDialog.getButton(DialogInterface.BUTTON_POSITIVE);
+        if (button instanceof TextView) {
+            ThemeBind.textColor((TextView) button, Theme.key_text_RedBold);
+        }
+    }
+
+    private static class DownloadingHeaderCell extends GraySectionCell {
+
+        private final TextView clearTextView;
+
+        public DownloadingHeaderCell(Context context) {
+            super(context);
+            TextView titleView = getTextView();
+            titleView.setSingleLine(true);
+            titleView.setEllipsize(TextUtils.TruncateAt.END);
+
+            clearTextView = new TextView(context);
+            clearTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            ThemeBind.textColor(clearTextView, Theme.key_graySectionText);
+            clearTextView.setSingleLine(true);
+            clearTextView.setGravity((LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL);
+            clearTextView.setPadding(AndroidUtilities.dp(2), 0, AndroidUtilities.dp(2), 0);
+            clearTextView.setText(LocaleController.getString(R.string.Clear));
+            addView(clearTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, 16, 0, 16, 0));
+        }
+
+        public void setClearClickListener(OnClickListener l) {
+            clearTextView.setOnClickListener(l);
+            int visibility = l != null ? VISIBLE : GONE;
+            if (clearTextView.getVisibility() != visibility) {
+                clearTextView.setVisibility(visibility);
+            }
+        }
+
+        @Override
+        public void updateColors() {
+            super.updateColors();
+            if (clearTextView != null) {
+                clearTextView.setTextColor(Theme.getColor(Theme.key_graySectionText));
+            }
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            final boolean rtl = LocaleController.isRTL;
+            final int edge = AndroidUtilities.dp(16);
+            final int gap = AndroidUtilities.dp(12);
+            int clearWidth = 0;
+            if (clearTextView.getVisibility() != GONE) {
+                clearTextView.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                clearWidth = clearTextView.getMeasuredWidth();
+            }
+            int clearSpace = clearWidth > 0 ? clearWidth + gap : 0;
+            View rightView = null;
+            for (int i = 0, N = getChildCount(); i < N; i++) {
+                View child = getChildAt(i);
+                if (child instanceof AnimatedTextView) {
+                    rightView = child;
+                    break;
+                }
+            }
+            if (rightView != null && rightView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rightView.getLayoutParams();
+                lp.leftMargin = rtl ? edge + clearSpace : edge;
+                lp.rightMargin = rtl ? edge : edge + clearSpace;
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+
+            int rightWidth = rightView != null && rightView.getVisibility() != GONE ? rightView.getMeasuredWidth() : 0;
+            int trailing = edge + clearSpace + (rightWidth > 0 ? rightWidth + gap : 0);
+            TextView titleView = getTextView();
+            if (titleView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) titleView.getLayoutParams();
+                lp.leftMargin = rtl ? trailing : edge;
+                lp.rightMargin = rtl ? edge : trailing;
+                int titleWidth = Math.max(0, getMeasuredWidth() - lp.leftMargin - lp.rightMargin);
+                titleView.measure(MeasureSpec.makeMeasureSpec(titleWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
+            }
         }
     }
 

@@ -590,6 +590,37 @@ public class FileLoader extends BaseController {
         }
     }
 
+    public void deleteIncompleteDocumentTempFiles(ArrayList<TLRPC.Document> documents) {
+        if (documents == null || documents.isEmpty()) {
+            return;
+        }
+        final ArrayList<TLRPC.Document> docs = new ArrayList<>(documents);
+        fileLoaderQueue.postRunnable(() -> Utilities.stageQueue.postRunnable(() -> {
+            File tempDir = getDirectory(MEDIA_DIR_CACHE);
+            if (tempDir == null) {
+                return;
+            }
+            final String[] suffixes = {".temp", ".temp.enc", ".temp.gz", "_64.pt", "_64.preload", "_64.iv", "_64.iv.enc"};
+            for (int i = 0, N = docs.size(); i < N; i++) {
+                TLRPC.Document doc = docs.get(i);
+                if (doc == null || doc.dc_id == 0 || doc.id == 0) {
+                    continue;
+                }
+                String base = doc.dc_id + "_" + doc.id;
+                for (String suffix : suffixes) {
+                    try {
+                        File file = new File(tempDir, base + suffix);
+                        if (file.exists()) {
+                            file.delete();
+                        }
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
+            }
+        }));
+    }
+
     private void cancelLoadFile(final TLRPC.Document document, final SecureDocument secureDocument, final WebFile webDocument, final TLRPC.FileLocation location, final String locationExt, String name, boolean deleteFile) {
         if (location == null && document == null && webDocument == null && secureDocument == null && TextUtils.isEmpty(name)) {
             return;

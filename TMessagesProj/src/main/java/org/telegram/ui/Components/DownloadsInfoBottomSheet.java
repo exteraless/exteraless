@@ -101,6 +101,23 @@ public class DownloadsInfoBottomSheet extends BottomSheet {
         }
         linearLayout.addView(clearBtn, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, 0, 14, 0, 14, 6));
 
+        TextView clearIncompleteBtn = null;
+        if (!DownloadController.getInstance(currentAccount).downloadingFiles.isEmpty()) {
+            clearIncompleteBtn = new TextView(context);
+            clearIncompleteBtn.setGravity(Gravity.CENTER);
+            clearIncompleteBtn.setEllipsize(TextUtils.TruncateAt.END);
+            clearIncompleteBtn.setSingleLine(true);
+            clearIncompleteBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            clearIncompleteBtn.setTypeface(AndroidUtilities.bold());
+            clearIncompleteBtn.setText(LocaleController.getString(R.string.OEClearIncompleteDownloads));
+            ThemeBind.textColor(clearIncompleteBtn, Theme.key_text_RedBold);
+            ThemeBind.selectorBackground(clearIncompleteBtn, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(8), Color.TRANSPARENT, ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_text_RedBold), 60)), null, ThemeBind.alpha(Theme.key_text_RedBold, 60));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                clearIncompleteBtn.setLetterSpacing(0.025f);
+            }
+            linearLayout.addView(clearIncompleteBtn, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, 0, 14, 0, 14, 6));
+        }
+
         NestedScrollView scrollView = new NestedScrollView(context);
         scrollView.addView(frameLayout);
         setCustomView(scrollView);
@@ -113,5 +130,11 @@ public class DownloadsInfoBottomSheet extends BottomSheet {
             dismiss();
             DownloadController.getInstance(currentAccount).clearRecentDownloadedFiles();
         });
+        if (clearIncompleteBtn != null) {
+            clearIncompleteBtn.setOnClickListener(view -> {
+                dismiss();
+                SearchDownloadsContainer.showClearIncompleteDialog(context, currentAccount);
+            });
+        }
     }
 }

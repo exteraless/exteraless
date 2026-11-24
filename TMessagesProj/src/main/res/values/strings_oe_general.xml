@@ -195,4 +195,7 @@
     <string name="OELiteFollowSystemSaverInfo">Power saving turns on together with the system battery saver.</string>
     <string name="OEUnknownSettingsOption">There is no such option in exteraless settings.</string>
     <string name="OEQrNotFoundInImage">No QR code found in this image</string>
+    <string name="OEClearIncompleteDownloads">Clear Incomplete Downloads</string>
+    <string name="OEClearIncompleteDownloadsTitle">Clear incomplete downloads?</string>
+    <string name="OEClearIncompleteDownloadsMessage">Active and paused downloads will be cancelled and their incomplete files will be deleted.</string>
 </resources>
