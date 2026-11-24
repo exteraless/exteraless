@@ -2858,6 +2858,10 @@ def load_plugin(path: str, plugin_id: str) -> str:
                 setattr(instance, key, meta.get(key))
             except Exception:
                 continue
+        try:
+            instance.min_version = _min_version_of(meta)
+        except Exception:
+            pass
         plugins[plugin_id] = PluginRecord(module=module, instance=instance, path=path,
                                           module_name=module_name)
         clock.lap("instantiate")
@@ -3084,7 +3088,22 @@ def _strategy_of(result) -> str:
     return strategy if strategy in _VALID_STRATEGIES else HookStrategy.DEFAULT
 
 
-def _dispatch_hook(plugin_id: str, account: int, fn, *args, result_field=None):
+def _min_version_of(meta) -> str:
+    min_version = meta.get("min_version")
+    if min_version:
+        return str(min_version)
+    app_version = meta.get("app_version")
+    if isinstance(app_version, str):
+        app_version = app_version.strip()
+        if app_version.startswith(">=") and "," not in app_version and "<" not in app_version[2:]:
+            return app_version[2:].strip()
+    return ""
+
+
+_PostRequestDispatchResult = namedtuple("_PostRequestDispatchResult", ("strategy", "value", "error"))
+
+
+def _dispatch_hook(plugin_id: str, account: int, fn, *args, result_field=None, error_field=None):
     """Вызвать хук в scope аккаунта и вернуть стратегию.
 
     PermissionError гасится здесь: движок трактует исключение из хука как
@@ -3107,6 +3126,11 @@ def _dispatch_hook(plugin_id: str, account: int, fn, *args, result_field=None):
             value = getattr(result, result_field, None)
             if value is None:
                 value = getattr(result, "result", None)
+        if error_field is not None:
+            error = None
+            if strategy in (HookStrategy.MODIFY, HookStrategy.MODIFY_FINAL):
+                error = getattr(result, error_field, None)
+            return _PostRequestDispatchResult(strategy, value, error)
         return _HookDispatchResult(strategy, value)
     except PermissionError as e:
         _log_permission_error(plugin_id, e)
@@ -3147,7 +3171,8 @@ def call_post_request_hook(plugin_id: str, account: int, request_name: str,
     if not _overrides(type(instance), "post_request_hook"):
         return None
     return _dispatch_hook(plugin_id, account,
-                          instance.post_request_hook, request_name, account, response, error, result_field="response")
+                          instance.post_request_hook, request_name, account, response, error,
+                          result_field="response", error_field="error")
 
 
 def call_update_hook(plugin_id: str, account: int, update_name: str, update) -> Any:
@@ -3277,6 +3302,32 @@ def _register_long_click(item, record: PluginRecord, ident: str) -> Optional[str
 def _attach_callbacks(data: dict, item, record: PluginRecord, ident: str) -> None:
     _put(data, "callback_id", _register_callbacks(item, record, ident))
     _put(data, "long_callback_id", _register_long_click(item, record, ident))
+
+
+def _factory_callback(factory, name: str, plugin, setting):
+    def callback(view=None):
+        handler = getattr(factory, name, None)
+        if handler is None:
+            return None
+        args = getattr(setting, "factory_args", None)
+        return ui_settings._call_with_prefix(
+            handler, (plugin, factory.make_item(plugin, setting, args), view))
+    return callback
+
+
+def _attach_factory_callbacks(data: dict, item, record: PluginRecord, ident: str) -> None:
+    factory = getattr(item, "factory", None)
+    if not isinstance(factory, ui_settings.SimpleSettingFactory):
+        return
+    plugin = record.instance
+    if getattr(item, "on_click", None) is None and factory.on_click is not None:
+        callback_id = _ident_hash("cb_", ident)
+        record.click_callbacks[callback_id] = _factory_callback(factory, "on_click", plugin, item)
+        data["callback_id"] = callback_id
+    if getattr(item, "on_long_click", None) is None and factory.on_long_click is not None:
+        callback_id = _ident_hash("lc_", ident)
+        record.click_callbacks[callback_id] = _factory_callback(factory, "on_long_click", plugin, item)
+        data["long_callback_id"] = callback_id
 
 
 def _java_setting_kind(item) -> Optional[str]:
@@ -3497,6 +3548,7 @@ def _serialize_setting_data(item, record: PluginRecord, ident: str) -> Optional[
         record.custom_views[view_id] = item
         data = {"type": "custom", "view_id": view_id}
         _attach_callbacks(data, item, record, ident)
+        _attach_factory_callbacks(data, item, record, ident)
         if item.create_sub_fragment is not None:
             try:
                 sub_items = item.create_sub_fragment()
@@ -3651,7 +3703,7 @@ def dispatch_setting_click(plugin_id: str, callback_id: str, view=None) -> None:
     return None
 
 
-def _build_custom_view(item, context):
+def _build_custom_view(item, context, plugin=None):
     """Готовая Android-вьюха элемента Custom или None.
 
     Три источника, в порядке того, как это пишут плагины: явная вьюха
@@ -3675,6 +3727,9 @@ def _build_custom_view(item, context):
                                   getattr(item, "create_sub_fragment", None),
                                   getattr(item, "on_long_click", None),
                                   getattr(item, "link_alias", None))
+    if isinstance(factory, ui_settings.SimpleSettingFactory):
+        return factory.build_view(context, False, plugin=plugin, setting=item,
+                                  args=getattr(item, "factory_args", None))
     build = getattr(factory, "build_view", None)
     if callable(build):
         return build(context, False)
@@ -3709,7 +3764,7 @@ def get_custom_setting_view(plugin_id: str, view_id: str, context=None):
         return None
     try:
         with plugin_context(plugin_id):
-            return _build_custom_view(item, context)
+            return _build_custom_view(item, context, record.instance)
     except PermissionError as e:
         _log_permission_error(plugin_id, e)
     except Exception as e:

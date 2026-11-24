@@ -82,7 +82,13 @@ public final class PythonBridge {
     /** @return item_id пункта меню. onClick зовётся с Map-контекстом меню. */
     public static String addMenuItem(String pluginId, String jsonMenuItem,
                                      com.chaquo.python.PyObject onClick) {
-        return controller().registerMenuItem(pluginId, jsonMenuItem, onClick);
+        return addMenuItem(pluginId, jsonMenuItem, onClick, null);
+    }
+
+    public static String addMenuItem(String pluginId, String jsonMenuItem,
+                                     com.chaquo.python.PyObject onClick,
+                                     com.chaquo.python.PyObject onLongClick) {
+        return controller().registerMenuItem(pluginId, jsonMenuItem, onClick, onLongClick);
     }
 
     public static void removeMenuItem(String pluginId, String itemId) {

@@ -21,19 +21,32 @@ public class HookResult {
 
     public final Strategy strategy;
     public final Object value;
+    public final Object error;
 
     public HookResult(Strategy strategy) {
-        this(strategy, null);
+        this(strategy, null, null);
     }
 
     public HookResult(Strategy strategy, Object value) {
+        this(strategy, value, null);
+    }
+
+    public HookResult(Strategy strategy, Object value, Object error) {
         this.strategy = strategy;
         this.value = value;
+        this.error = error;
+    }
+
+    public boolean isModify() {
+        return strategy == Strategy.MODIFY || strategy == Strategy.MODIFY_FINAL;
     }
 
     public <T> T replacement(Class<T> type) {
-        return (strategy == Strategy.MODIFY || strategy == Strategy.MODIFY_FINAL) && type.isInstance(value)
-                ? type.cast(value) : null;
+        return isModify() && type.isInstance(value) ? type.cast(value) : null;
+    }
+
+    public <T> T errorReplacement(Class<T> type) {
+        return isModify() && type.isInstance(error) ? type.cast(error) : null;
     }
 
     public boolean isCancel() {

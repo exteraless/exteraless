@@ -10,6 +10,7 @@ import org.json.JSONObject;
 import org.telegram.messenger.FileLog;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -17,7 +18,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 import app.exteraless.plugins.PluginsController;
 import app.exteraless.plugins.PluginsWatchdog;
@@ -30,20 +33,6 @@ import app.exteraless.plugins.PluginsWatchdog;
  * Точки вызова из ядра: {@link #dispatchBefore(java.util.Map)} /
  * {@link #dispatchAfter(java.util.Map)} — из обёртки {@code LaunchActivity.handleIntent}
  * (from_intent=true) и обёртки {@code Browser.openUrl} (from_intent=false).
- * Матчинг по фильтрам выполняется здесь (Java-side), в Python уходят только подошедшие.
- *
- * filtersJson (все поля опциональны):
- * {"schemes":["tg","https"], "hosts":["t.me"], "path_template":"/{username}",
- *  "query_args":["start"], "categories":[...], "flags":[int,...], "priority":int}
- *  - schemes/hosts — членство (ignore-case);
- *  - path_template — сегменты через '/', "{var}" захватывает сегмент в контекст по имени
- *    (и в подмапу "path_vars"); форма "host/path" дополнительно матчит host по '.'-сегментам;
- *  - query_args — имена query-параметров, которые обязаны присутствовать;
- *  - categories — все перечисленные должны быть в категориях интента;
- *  - flags — каждый int должен быть выставлен в intent.getFlags() ((ctx & f) == f);
- *  - priority в JSON, если задан, переопределяет аргумент priority.
- * Сортировка хендлеров — по priority desc. before-хендлер, вернувший truthy, обрывает
- * остальные хендлеры и оригинальную обработку. after-хендлеры — fire-and-forget.
  */
 public final class IntentsDispatcher {
 
@@ -53,31 +42,30 @@ public final class IntentsDispatcher {
         final boolean before;
         final int priority;
         final PyObject callback;
-        final List<String> schemes;
-        final List<String> hosts;
-        final String pathTemplate;
-        final List<String> queryArgs;
-        final List<String> categories;
-        final List<Integer> flags;
+        final List<String> schemes = new ArrayList<>();
+        final List<String> hosts = new ArrayList<>();
+        String pathTemplate;
+        Pattern pathRegex;
+        final List<String> queryArgs = new ArrayList<>();
+        final List<String> categories = new ArrayList<>();
+        final List<Integer> whitelistFlags = new ArrayList<>();
+        final List<Integer> blacklistFlags = new ArrayList<>();
+        String action;
+        String type;
 
-        Handler(String id, String pluginId, boolean before, int priority, PyObject callback,
-                List<String> schemes, List<String> hosts, String pathTemplate,
-                List<String> queryArgs, List<String> categories, List<Integer> flags) {
+        Handler(String id, String pluginId, boolean before, int priority, PyObject callback) {
             this.id = id;
             this.pluginId = pluginId;
             this.before = before;
             this.priority = priority;
             this.callback = callback;
-            this.schemes = schemes;
-            this.hosts = hosts;
-            this.pathTemplate = pathTemplate;
-            this.queryArgs = queryArgs;
-            this.categories = categories;
-            this.flags = flags;
         }
     }
 
-    /** Регистрация редкая, диспетч частый — COW-список, отсортирован по priority desc. */
+    public static final String EXTRA_ALREADY_DISPATCHED = "app.exteraless.plugins.intents.ALREADY_DISPATCHED";
+    private static final String CONTEXT_ALREADY_DISPATCHED = "__exteraless_already_dispatched";
+    private static final ThreadLocal<int[]> uriDispatchDepth = new ThreadLocal<>();
+
     private static final List<Handler> handlers = new CopyOnWriteArrayList<>();
 
     private IntentsDispatcher() {
@@ -85,36 +73,16 @@ public final class IntentsDispatcher {
 
     // ---------- регистрация (зовётся из PluginServices/Python) ----------
 
-    /** @return handler id (UUID) или null при некорректных аргументах. */
     public static String registerHandler(String pluginId, boolean before, String filtersJson,
                                          int priority, PyObject callback) {
         if (pluginId == null || callback == null) {
             return null;
         }
-        List<String> schemes = new ArrayList<>();
-        List<String> hosts = new ArrayList<>();
-        List<String> queryArgs = new ArrayList<>();
-        List<String> categories = new ArrayList<>();
-        List<Integer> flags = new ArrayList<>();
-        String pathTemplate = null;
         int effectivePriority = priority;
+        JSONObject obj = null;
         if (filtersJson != null && !filtersJson.isEmpty()) {
             try {
-                JSONObject obj = new JSONObject(filtersJson);
-                putStrings(obj.optJSONArray("schemes"), schemes, true);
-                putStrings(obj.optJSONArray("hosts"), hosts, true);
-                String template = app.exteraless.plugins.JsonUtils.optStringOrNull(obj, "path_template");
-                if (template != null && !template.isEmpty()) {
-                    pathTemplate = template;
-                }
-                putStrings(obj.optJSONArray("query_args"), queryArgs, false);
-                putStrings(obj.optJSONArray("categories"), categories, false);
-                JSONArray flagsArray = obj.optJSONArray("flags");
-                if (flagsArray != null) {
-                    for (int i = 0; i < flagsArray.length(); i++) {
-                        flags.add(flagsArray.optInt(i));
-                    }
-                }
+                obj = new JSONObject(filtersJson);
                 if (obj.has("priority")) {
                     effectivePriority = obj.optInt("priority", priority);
                 }
@@ -124,13 +92,46 @@ public final class IntentsDispatcher {
             }
         }
         Handler handler = new Handler(UUID.randomUUID().toString(), pluginId, before,
-                effectivePriority, callback, schemes, hosts, pathTemplate, queryArgs, categories, flags);
-        // Вставка с сохранением порядка priority desc (без List.sort — его нет у COW на старых API).
-        int index = 0;
-        while (index < handlers.size() && handlers.get(index).priority >= effectivePriority) {
-            index++;
+                effectivePriority, callback);
+        if (obj != null) {
+            try {
+                putString(obj, "scheme", handler.schemes, true);
+                putStrings(obj.optJSONArray("schemes"), handler.schemes, true);
+                putString(obj, "host", handler.hosts, true);
+                putStrings(obj.optJSONArray("hosts"), handler.hosts, true);
+                String template = nonEmpty(app.exteraless.plugins.JsonUtils.optStringOrNull(obj, "path_template"));
+                if (template == null) {
+                    template = nonEmpty(app.exteraless.plugins.JsonUtils.optStringOrNull(obj, "path"));
+                }
+                handler.pathTemplate = template;
+                String regex = nonEmpty(app.exteraless.plugins.JsonUtils.optStringOrNull(obj, "path_regex"));
+                if (regex != null) {
+                    try {
+                        handler.pathRegex = Pattern.compile(regex);
+                    } catch (PatternSyntaxException e) {
+                        FileLog.e("IntentsDispatcher: bad path_regex from " + pluginId, e);
+                    }
+                }
+                putStrings(obj.optJSONArray("required_path_args_names"), handler.queryArgs, false);
+                putStrings(obj.optJSONArray("query_args"), handler.queryArgs, false);
+                putStrings(obj.optJSONArray("categories"), handler.categories, false);
+                putFlags(obj.optJSONArray("whitelist_flags"), handler.whitelistFlags);
+                putFlags(obj.optJSONArray("flags"), handler.whitelistFlags);
+                putFlags(obj.optJSONArray("blacklist_flags"), handler.blacklistFlags);
+                handler.action = nonEmpty(app.exteraless.plugins.JsonUtils.optStringOrNull(obj, "action"));
+                handler.type = nonEmpty(app.exteraless.plugins.JsonUtils.optStringOrNull(obj, "type"));
+            } catch (Throwable t) {
+                FileLog.e("IntentsDispatcher: bad filters json from " + pluginId, t);
+                return null;
+            }
         }
-        handlers.add(index, handler);
+        synchronized (handlers) {
+            int index = 0;
+            while (index < handlers.size() && handlers.get(index).priority <= effectivePriority) {
+                index++;
+            }
+            handlers.add(index, handler);
+        }
         return handler.id;
     }
 
@@ -179,15 +180,22 @@ public final class IntentsDispatcher {
         if (handlers.isEmpty() || !PluginsController.getInstance().isEngineEnabled()) {
             return false;
         }
+        if (isAlreadyDispatched(context)) {
+            return false;
+        }
         for (Handler handler : handlers) {
-            if (!handler.before || !matches(handler, context) || org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
+            if (!handler.before) {
+                continue;
+            }
+            Map<String, Object> handlerContext = matchContext(handler, context);
+            if (handlerContext == null || org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
                 continue;
             }
             PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
             watchdog.notePluginEnter(handler.pluginId);
             try {
-                PyObject result = handler.callback.callAttr("__call__", context);
-                if (result != null && result.toBoolean()) {
+                PyObject result = handler.callback.callAttr("__call__", handlerContext);
+                if (isStrictTrue(result)) {
                     return true;
                 }
             } catch (Throwable t) {
@@ -204,14 +212,21 @@ public final class IntentsDispatcher {
         if (handlers.isEmpty() || !PluginsController.getInstance().isEngineEnabled()) {
             return;
         }
+        if (isAlreadyDispatched(context)) {
+            return;
+        }
         for (Handler handler : handlers) {
-            if (handler.before || !matches(handler, context) || org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
+            if (handler.before) {
+                continue;
+            }
+            Map<String, Object> handlerContext = matchContext(handler, context);
+            if (handlerContext == null || org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
                 continue;
             }
             PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
             watchdog.notePluginEnter(handler.pluginId);
             try {
-                handler.callback.callAttr("__call__", context);
+                handler.callback.callAttr("__call__", handlerContext);
             } catch (Throwable t) {
                 FileLog.e("IntentsDispatcher: after-handler failed (" + handler.pluginId + ")", t);
                 watchdog.handlePluginError(handler.pluginId, t);
@@ -230,6 +245,13 @@ public final class IntentsDispatcher {
         context.put("account", account);
         if (intent == null) {
             return context;
+        }
+        try {
+            if (intent.getBooleanExtra(EXTRA_ALREADY_DISPATCHED, false)) {
+                context.put(CONTEXT_ALREADY_DISPATCHED, Boolean.TRUE);
+            }
+        } catch (Throwable t) {
+            FileLog.e("IntentsDispatcher: extras read failed", t);
         }
         context.put("intent", intent);
         context.put("action", intent.getAction());
@@ -263,6 +285,9 @@ public final class IntentsDispatcher {
         Map<String, Object> context = new HashMap<>();
         context.put("from_intent", fromIntent);
         context.put("account", account);
+        if (uri != null) {
+            context.put("intent", new Intent(Intent.ACTION_VIEW, uri));
+        }
         context.put("action", Intent.ACTION_VIEW);
         context.put("flags", 0);
         context.put("categories", new ArrayList<String>());
@@ -294,6 +319,7 @@ public final class IntentsDispatcher {
             // Неиерархический/битый URI — query просто пустой.
         }
         context.put("query", query);
+        context.put("query_args", query);
     }
 
     /** tg:resolve?domain=x -> tg://resolve?domain=x (как делает сам LaunchActivity). */
@@ -312,9 +338,53 @@ public final class IntentsDispatcher {
 
     // ---------- матчинг ----------
 
-    private static boolean matches(Handler handler, Map<String, Object> context) {
-        if (context == null) {
+    public static void beginUriDispatch() {
+        int[] depth = uriDispatchDepth.get();
+        if (depth == null) {
+            depth = new int[1];
+            uriDispatchDepth.set(depth);
+        }
+        depth[0]++;
+    }
+
+    public static void endUriDispatch() {
+        int[] depth = uriDispatchDepth.get();
+        if (depth == null) {
+            return;
+        }
+        if (--depth[0] <= 0) {
+            uriDispatchDepth.remove();
+        }
+    }
+
+    public static void markIfUriDispatching(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        int[] depth = uriDispatchDepth.get();
+        if (depth != null && depth[0] > 0) {
+            intent.putExtra(EXTRA_ALREADY_DISPATCHED, true);
+        }
+    }
+
+    private static boolean isAlreadyDispatched(Map<String, Object> context) {
+        return context != null && Boolean.TRUE.equals(context.get(CONTEXT_ALREADY_DISPATCHED));
+    }
+
+    private static boolean isStrictTrue(PyObject result) {
+        if (result == null) {
             return false;
+        }
+        try {
+            return Boolean.TRUE.equals(result.toJava(Boolean.class));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static Map<String, Object> matchContext(Handler handler, Map<String, Object> context) {
+        if (context == null) {
+            return null;
         }
         String scheme = asString(context.get("scheme"));
         String host = asString(context.get("host"));
@@ -322,75 +392,113 @@ public final class IntentsDispatcher {
 
         if (!handler.schemes.isEmpty()
                 && (scheme == null || !handler.schemes.contains(scheme.toLowerCase(Locale.ROOT)))) {
-            return false;
+            return null;
         }
         if (!handler.hosts.isEmpty()
                 && (host == null || !handler.hosts.contains(host.toLowerCase(Locale.ROOT)))) {
-            return false;
+            return null;
+        }
+        if (handler.action != null && !handler.action.equals(asString(context.get("action")))) {
+            return null;
+        }
+        if (handler.type != null && !matchesType(handler.type, asString(context.get("type")))) {
+            return null;
         }
 
-        String pathTemplate = handler.pathTemplate;
-        String hostTemplate = null;
-        if (pathTemplate != null) {
+        Map<String, String> extracted = new HashMap<>();
+        if (handler.pathRegex != null) {
+            if (path == null) {
+                return null;
+            }
+            Matcher matcher = handler.pathRegex.matcher(path);
+            if (!matcher.matches()) {
+                return null;
+            }
+            if (handler.pathTemplate != null) {
+                matchTemplate(handler.pathTemplate, path, "/", extracted);
+            }
+        } else if (handler.pathTemplate != null) {
+            String pathTemplate = handler.pathTemplate;
+            String hostTemplate = null;
             int slash = pathTemplate.indexOf('/');
             if (slash > 0) {
-                // Форма "host/path": префикс до первого '/' — шаблон хоста.
                 hostTemplate = pathTemplate.substring(0, slash);
                 pathTemplate = pathTemplate.substring(slash);
             }
-        }
-        Map<String, String> extracted = new HashMap<>();
-        if (hostTemplate != null && !matchTemplate(hostTemplate, host, "\\.", extracted)) {
-            return false;
-        }
-        if (pathTemplate != null && !matchTemplate(pathTemplate, path, "/", extracted)) {
-            return false;
+            if (hostTemplate != null && !matchTemplate(hostTemplate, host, "\\.", extracted)) {
+                return null;
+            }
+            if (!matchTemplate(pathTemplate, path, "/", extracted)) {
+                return null;
+            }
         }
 
         if (!handler.queryArgs.isEmpty()) {
             Object queryObj = context.get("query");
             if (!(queryObj instanceof Map)) {
-                return false;
+                return null;
             }
             Map<?, ?> query = (Map<?, ?>) queryObj;
             for (String name : handler.queryArgs) {
-                if (!query.containsKey(name)) {
-                    return false;
+                if (query.get(name) == null) {
+                    return null;
                 }
             }
         }
         if (!handler.categories.isEmpty()) {
             Object categoriesObj = context.get("categories");
-            if (!(categoriesObj instanceof List)) {
-                return false;
+            if (!(categoriesObj instanceof Collection)) {
+                return null;
             }
-            List<?> contextCategories = (List<?>) categoriesObj;
+            Collection<?> contextCategories = (Collection<?>) categoriesObj;
             for (String category : handler.categories) {
                 if (!contextCategories.contains(category)) {
-                    return false;
+                    return null;
                 }
             }
         }
-        if (!handler.flags.isEmpty()) {
+        if (!handler.whitelistFlags.isEmpty() || !handler.blacklistFlags.isEmpty()) {
             Object flagsObj = context.get("flags");
             int contextFlags = flagsObj instanceof Number ? ((Number) flagsObj).intValue() : 0;
-            for (int flag : handler.flags) {
-                if ((contextFlags & flag) != flag) {
-                    return false;
+            for (int flag : handler.whitelistFlags) {
+                if (flag != 0 && (contextFlags & flag) != flag) {
+                    return null;
+                }
+            }
+            for (int flag : handler.blacklistFlags) {
+                if (flag != 0 && (contextFlags & flag) != 0) {
+                    return null;
                 }
             }
         }
 
-        // Переменные из шаблона — в контекст по имени (и копией в "path_vars").
-        if (!extracted.isEmpty()) {
-            context.putAll(extracted);
-            Object pathVars = context.get("path_vars");
-            Map<String, Object> varsMap = pathVars instanceof Map
-                    ? (Map<String, Object>) pathVars : new HashMap<>();
-            varsMap.putAll(extracted);
-            context.put("path_vars", varsMap);
+        Map<String, Object> handlerContext = new HashMap<>(context);
+        Map<String, Object> pathVars = new HashMap<>(extracted);
+        handlerContext.putAll(extracted);
+        handlerContext.put("path_vars", pathVars);
+        handlerContext.put("path_args", new HashMap<>(pathVars));
+        Object query = context.get("query");
+        if (query instanceof Map) {
+            handlerContext.put("query_args", query);
         }
-        return true;
+        return handlerContext;
+    }
+
+    private static boolean matchesType(String filter, String actual) {
+        if (actual == null) {
+            return false;
+        }
+        if (filter.equals(actual)) {
+            return true;
+        }
+        if ("*/*".equals(filter) || "*".equals(filter)) {
+            return true;
+        }
+        if (filter.endsWith("/*")) {
+            String prefix = filter.substring(0, filter.length() - 1);
+            return actual.regionMatches(true, 0, prefix, 0, prefix.length());
+        }
+        return false;
     }
 
     /** Сегментный матч: "{var}" захватывает непустой сегмент, литералы — equalsIgnoreCase. */
@@ -444,10 +552,52 @@ public final class IntentsDispatcher {
             return;
         }
         for (int i = 0; i < array.length(); i++) {
-            String s = app.exteraless.plugins.JsonUtils.optStringOrNull(array, i);
-            if (s != null && !s.isEmpty()) {
-                out.add(lowerCase ? s.toLowerCase(Locale.ROOT) : s);
+            addString(app.exteraless.plugins.JsonUtils.optStringOrNull(array, i), out, lowerCase);
+        }
+    }
+
+    private static void putString(JSONObject obj, String key, List<String> out, boolean lowerCase) {
+        if (obj.optJSONArray(key) != null) {
+            putStrings(obj.optJSONArray(key), out, lowerCase);
+            return;
+        }
+        addString(app.exteraless.plugins.JsonUtils.optStringOrNull(obj, key), out, lowerCase);
+    }
+
+    private static void addString(String s, List<String> out, boolean lowerCase) {
+        String value = nonEmpty(s);
+        if (value == null) {
+            return;
+        }
+        if (lowerCase) {
+            value = value.toLowerCase(Locale.ROOT);
+        }
+        if (!out.contains(value)) {
+            out.add(value);
+        }
+    }
+
+    private static void putFlags(JSONArray array, List<Integer> out) {
+        if (array == null) {
+            return;
+        }
+        for (int i = 0; i < array.length(); i++) {
+            Object value = array.opt(i);
+            if (!(value instanceof Number)) {
+                continue;
+            }
+            int flag = ((Number) value).intValue();
+            if (!out.contains(flag)) {
+                out.add(flag);
             }
         }
+    }
+
+    private static String nonEmpty(String s) {
+        if (s == null) {
+            return null;
+        }
+        String trimmed = s.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

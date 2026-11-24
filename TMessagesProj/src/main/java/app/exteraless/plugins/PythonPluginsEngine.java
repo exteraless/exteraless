@@ -589,7 +589,10 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
             if (strategyObject != null) {
                 HookResult.Strategy strategy = HookResult.Strategy.fromString(strategyObject.toJava(String.class));
                 PyObject value = result.get("value");
-                return new HookResult(strategy, value == null ? null : value.toJava(Object.class));
+                PyObject error = result.get("error");
+                return new HookResult(strategy,
+                        value == null ? null : value.toJava(Object.class),
+                        error == null ? null : error.toJava(Object.class));
             }
             HookResult.Strategy strategy = HookResult.Strategy.fromString(result.toJava(String.class));
             return strategy == HookResult.Strategy.DEFAULT ? HookResult.DEFAULT : new HookResult(strategy);

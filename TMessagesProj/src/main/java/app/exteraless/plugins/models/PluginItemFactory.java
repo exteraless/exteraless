@@ -6,6 +6,7 @@ import android.widget.FrameLayout;
 
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.chaquo.python.Kwarg;
 import com.chaquo.python.PyObject;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -80,7 +81,10 @@ public class PluginItemFactory extends UItem.UItemFactory<FrameLayout> {
         }
         View child = null;
         try {
-            PyObject built = py.callAttr("build_view", container.getContext(), divider);
+            PyObject built = item.object2 instanceof PyObject
+                    ? py.callAttr("build_view", container.getContext(), divider,
+                            new Kwarg("args", item.object2))
+                    : py.callAttr("build_view", container.getContext(), divider);
             child = built == null ? null : built.toJava(View.class);
         } catch (Throwable t) {
             FileLog.e("PluginItemFactory: build_view failed", t);
