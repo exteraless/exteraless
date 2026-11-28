@@ -2263,11 +2263,33 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
         if (scheduleDate == 0 && payStars == 0 && monoForumPeerId == 0 && suggestionParams == null && shouldGhostSchedule(peer)) {
             return sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, getConnectionsManager().getCurrentTime() + 12, scheduleRepeatPeriod,
-                    replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams);
+                    replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams, true);
+        }
+        return sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod,
+                replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams, false);
+    }
+
+    private int sendMessage(
+        ArrayList<MessageObject> messages,
+        final long peer,
+        boolean forwardFromMyName,
+        boolean hideCaption,
+        boolean notify,
+        int scheduleDate,
+        int scheduleRepeatPeriod,
+        MessageObject replyToTopMsg,
+        int video_timestamp,
+        long payStars,
+        long monoForumPeerId,
+        MessageSuggestionParams suggestionParams,
+        boolean ghostScheduled
+    ) {
+        if (messages == null || messages.isEmpty()) {
+            return 0;
         }
         if (app.exteraless.privacy.BotAccountRouter.guardSend(currentAccount, peer,
                 () -> sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod,
-                        replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams))) return 0;
+                        replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams, ghostScheduled))) return 0;
         int sendResult = 0;
         long myId = getUserConfig().getClientUserId();
         boolean isChannel = false;
@@ -2292,7 +2314,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
             if (currentPayStars != payStars) {
                 AlertsCreator.ensurePaidMessageConfirmation(currentAccount, peer, Math.max(1, messages.size()), newPayStars -> {
-                    sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, newPayStars, monoForumPeerId, suggestionParams);
+                    sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, newPayStars, monoForumPeerId, suggestionParams, ghostScheduled);
                 });
                 return 0;
             }
@@ -2355,6 +2377,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         params.monoForumPeer = monoForumPeerId;
                         params.quick_reply_shortcut = msgObj.getQuickReplyName();
                         params.quick_reply_shortcut_id = msgObj.getQuickReplyId();
+                        params.ghostScheduled = ghostScheduled;
                         sendMessage(params);
                     }
                     continue;
@@ -2710,6 +2733,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
                 MessageObject newMsgObj = new MessageObject(currentAccount, newMsg, true, true);
                 newMsgObj.scheduled = scheduleDate != 0;
+                newMsgObj.ghostScheduled = ghostScheduled && scheduleDate != 0;
                 newMsgObj.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SENDING;
                 newMsgObj.wasJustSent = true;
                 objArr.add(newMsgObj);
@@ -4565,9 +4589,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             sendMessageParams.quick_reply_shortcut_id :
             sendMessageChatArguments.quickReplyShortcutId;
 
+        boolean ghostScheduled = sendMessageParams.ghostScheduled || originalParams.ghostScheduled;
         if (scheduleDate == 0 && shouldSendAsGhostScheduled(sendMessageParams, peer, quick_reply_shortcut, quick_reply_shortcut_id)) {
             scheduleDate = ConnectionsManager.getInstance(currentAccount).getCurrentTime() + 12;
+            ghostScheduled = true;
         }
+        ghostScheduled = ghostScheduled && scheduleDate != 0;
 
         long stars = sendMessageParams.stars;
         int pollIndex = sendMessageParams.pollIndex;
@@ -5443,6 +5470,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             newMsgObj.wasJustSent = true;
             newMsgObj.sentHighQuality = sendMessageParams.sendingHighQuality;
             newMsgObj.scheduled = scheduleDate != 0;
+            newMsgObj.ghostScheduled = ghostScheduled;
             if (!newMsgObj.isForwarded() && (newMsgObj.type == MessageObject.TYPE_VIDEO || videoEditedInfo != null || newMsgObj.type == MessageObject.TYPE_VOICE) && !TextUtils.isEmpty(newMsg.attachPath)) {
                 newMsgObj.attachPathExists = true;
             }
@@ -12569,6 +12597,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public static class SendMessageParams {
+        public boolean ghostScheduled;
         public String message;
         public String caption;
         public TLRPC.MessageMedia location;

@@ -14706,6 +14706,16 @@ public class ChatActivity extends BaseFragment implements
         return false;
     }
 
+    private static boolean isAllGhostScheduled(ArrayList<MessageObject> arr) {
+        for (int i = 0, n = arr.size(); i < n; i++) {
+            MessageObject messageObject = arr.get(i);
+            if (messageObject == null || !messageObject.ghostScheduled) {
+                return false;
+            }
+        }
+        return !arr.isEmpty();
+    }
+
     private void openScheduledMessages() {
         openScheduledMessages(0, false);
     }
@@ -24520,7 +24530,7 @@ public class ChatActivity extends BaseFragment implements
                 int mode = (Integer) args[3];
                 if (mode != chatMode && chatMode != MODE_SAVED && chatMode != MODE_SUGGESTIONS) {
                     if (chatMode != MODE_SCHEDULED && mode == MODE_SCHEDULED && !isPaused && LaunchActivity.getSafeLastFragment() == this && messagePreviewParams == null) {
-                        if (!arr.isEmpty() && arr.get(0).getId() < 0) {
+                        if (!arr.isEmpty() && arr.get(0).getId() < 0 && !isAllGhostScheduled(arr)) {
                             openScheduledMessages(arr.get(0).getId(), arr.get(0).messageOwner != null && arr.get(0).messageOwner.video_processing_pending);
                         }
                     }
