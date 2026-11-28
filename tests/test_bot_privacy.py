@@ -56,3 +56,22 @@ def test_local_conversation_evidence(dialog, message, expected):
         if message is not None:
             db.execute('INSERT INTO messages_v2 VALUES (123, ?)', (message,))
         assert (db.execute(query, (123, 123)).fetchone() is not None) == expected
+
+
+def test_bot_account_guard_ignores_non_user_dialogs(tmp_path):
+    import re
+    if not shutil.which('javac'):
+        pytest.skip('JDK required')
+    dialog = (ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/DialogObject.java').read_text()
+    methods = ''.join(
+        re.search(r'    public static [^\n]* ' + n + r'\([^)]*\) \{\n.*?\n    \}\n', dialog, re.S).group(0)
+        for n in ['makeFolderDialogId', 'isFolderDialogId', 'isEncryptedDialog', 'makeEncryptedDialogId', 'isUserDialog']
+    )
+    router = (ROOT / 'TMessagesProj/src/main/java/app/exteraless/privacy/BotAccountRouter.java').read_text()
+    body = router[router.index('public static boolean guardSend('):]
+    guard = re.search(r'\n(\s*if \(!enabled\(\)[^\n]*return false;)\n', body).group(1)
+    harness = (ROOT / 'tests/bot_privacy/BotAccountPeerTest.java').read_text()
+    path = tmp_path / 'BotAccountPeerTest.java'
+    path.write_text(harness.replace('DIALOG_OBJECT_METHODS', methods).replace('GUARD_SEND_CHECK', guard))
+    subprocess.run(['javac', '-d', str(tmp_path), str(path)], check=True)
+    subprocess.run(['java', '-cp', str(tmp_path), 'BotAccountPeerTest'], check=True)

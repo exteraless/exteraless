@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
@@ -276,7 +277,7 @@ public final class BotAccountRouter {
     }
 
     public static void resolve(Activity activity, TLRPC.User bot, int requested, boolean explicit, Utilities.Callback<Integer> callback) {
-        if (!enabled() || bot == null || !bot.bot) {
+        if (!enabled() || bot == null || !bot.bot || !DialogObject.isUserDialog(bot.id)) {
             callback.run(requested);
             return;
         }
@@ -295,7 +296,7 @@ public final class BotAccountRouter {
         if (!enabled() || !(params.fragment instanceof ChatActivity)) return false;
         BaseFragment fragment = params.fragment;
         android.os.Bundle args = fragment.getArguments();
-        if (args == null || args.getLong("user_id", 0) <= 0 || args.getLong("chat_id", 0) != 0 ||
+        if (args == null || !DialogObject.isUserDialog(args.getLong("user_id", 0)) || args.getLong("chat_id", 0) != 0 ||
                 args.getInt("enc_id", 0) != 0 || args.getInt("chatMode", 0) != 0 || args.containsKey("inline_query") || args.containsKey("attach_bot")) return false;
         int requested = fragment.getCurrentAccount();
         long botId = args.getLong("user_id");
@@ -363,7 +364,7 @@ public final class BotAccountRouter {
     /** Only private Mini Apps; inline, attachment, group and authentication flows keep their identity. */
     public static boolean interceptWebView(BaseFragment fragment, WebViewRequestProps props, java.util.function.BooleanSupplier alive, Utilities.Callback<BaseFragment> retry) {
         if (!enabled() || (props.flags & BotWebViewSheet.FLAG_FROM_INLINE_SWITCH) != 0 || props.type == BotWebViewSheet.TYPE_FAKE_WEB_VIEW || props.type == BotWebViewSheet.TYPE_WEB_VIEW_GUARD ||
-                (props.peerId != 0 && props.peerId != props.botId)) return false;
+                !DialogObject.isUserDialog(props.botId) || (props.peerId != 0 && props.peerId != props.botId)) return false;
         if (stamp(props.currentAccount, props.botId).equals(webviews.remove(props))) return false;
         if (consumeHandoff(props.currentAccount, props.botId)) {
             showAccount(fragment, props.currentAccount);
@@ -418,7 +419,7 @@ public final class BotAccountRouter {
 
     /** Revalidate stale open chats after enabling/changing the setting, before sending anything. */
     public static boolean guardSend(int account, long peer, Runnable retry) {
-        if (!enabled() || peer <= 0 || approvedSends.contains(stamp(account, peer))) return false;
+        if (!enabled() || !DialogObject.isUserDialog(peer) || approvedSends.contains(stamp(account, peer))) return false;
         if (consumeHandoff(account, peer)) {
             approvedSends.add(stamp(account, peer));
             return false;
