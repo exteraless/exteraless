@@ -6,6 +6,7 @@ import static org.telegram.messenger.LocaleController.getString;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -107,6 +108,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     private float baseTranslation;
     private Runnable offsetListener;
     private boolean dockTop;
+    private boolean bottomOnly;
     private float dockProgress;
     private float topTranslation;
     private boolean hasTopTranslation;
@@ -240,7 +242,50 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         }
     }
 
+    public void setBottomOnly(boolean value) {
+        if (bottomOnly == value) {
+            return;
+        }
+        bottomOnly = value;
+        if (dockAnimator != null) {
+            dockAnimator.cancel();
+            dockAnimator = null;
+        }
+        if (value) {
+            if (dragging) {
+                dragging = false;
+                dragOffset = 0f;
+                if (liftAnimator != null) {
+                    liftAnimator.cancel();
+                    liftAnimator = null;
+                }
+                setLift(0f);
+            }
+            dockTop = false;
+            dockProgress = 0f;
+        } else if (!preview) {
+            dockTop = PlayerStyle.miniTop();
+            dockProgress = dockTop ? 1f : 0f;
+        }
+        applyTransform();
+        notifyOffset();
+    }
+
+    public static PlayerMiniView findTransitionSource(Activity activity) {
+        for (int i = attachedViews.size() - 1; i >= 0; i--) {
+            PlayerMiniView view = attachedViews.get(i);
+            if (view.fragment != null && view.fragment.getParentActivity() == activity && view.canTransition()) {
+                return view;
+            }
+        }
+        return null;
+    }
+
     public void applyStyle(boolean animated) {
+        if (bottomOnly) {
+            dockTop = false;
+            dockProgress = 0f;
+        }
         boolean compact = PlayerStyle.miniCompact();
         int height = compact ? COMPACT_HEIGHT_DP : HEIGHT_DP;
         int coverSize = compact ? 36 : 44;
@@ -584,7 +629,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     }
 
     private boolean startDrag() {
-        if (dragging || !shown || showProgress < 1f || hostFactor < 0.99f || topVisibility < 0.99f || topZone < 0.99f || !hasTopTranslation) {
+        if (bottomOnly || dragging || !shown || showProgress < 1f || hostFactor < 0.99f || topVisibility < 0.99f || topZone < 0.99f || !hasTopTranslation) {
             return false;
         }
         if (dockAnimator != null) {
