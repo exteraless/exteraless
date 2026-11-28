@@ -26,10 +26,13 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
 import android.location.Location;
+import android.location.LocationListener;
 import android.location.LocationManager;
 import android.media.ExifInterface;
 import android.media.MediaMetadataRetriever;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Looper;
 import android.text.Html;
 import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
@@ -54,6 +57,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.ILocationServiceProvider;
 import org.telegram.messenger.IMapsProvider;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.LocationController;
@@ -63,6 +67,7 @@ import org.telegram.messenger.OSMDroidMapsProvider;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -154,6 +159,8 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
     private Location myLocation;
     private Location userLocation;
     private int markerTop;
+    private final UserLocationFetcher locationFetcher = new UserLocationFetcher(this::onUserLocation);
+    private boolean layoutShown;
 
     private boolean ignoreIdleCamera;
     private boolean userLocationMoved;
@@ -207,6 +214,190 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
 
     public interface LocationActivityDelegate {
         void didSelectLocation(TLRPC.MessageMedia location, int live, boolean notify, int scheduleDate, long payStars);
+    }
+
+    public static final class UserLocationFetcher implements ILocationServiceProvider.ILocationListener, LocationListener {
+        private static final long UPDATE_INTERVAL = 2000;
+        private static final long STALE_DELTA = 60000;
+        private static final float ACCURACY_SLACK = 200;
+
+        private final Utilities.Callback<Location> callback;
+        private ILocationServiceProvider.ILocationRequest request;
+        private boolean fusedRequested;
+        private boolean managerRequested;
+        private boolean running;
+        private Location bestLocation;
+
+        public UserLocationFetcher(Utilities.Callback<Location> callback) {
+            this.callback = callback;
+        }
+
+        public static boolean hasPermission(Context context) {
+            if (Build.VERSION.SDK_INT < 23) {
+                return true;
+            }
+            Context target = context != null ? context : ApplicationLoader.applicationContext;
+            return target != null && (target.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    target.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED);
+        }
+
+        public Location getLocation() {
+            if (bestLocation == null) {
+                return null;
+            }
+            Location location = new Location(bestLocation);
+            if (NekoConfig.fixDriftingForGoogleMaps()) {
+                NekoLocation.transform(location);
+            }
+            return location;
+        }
+
+        @SuppressLint("MissingPermission")
+        public void start(Context context) {
+            if (running || !hasPermission(context)) {
+                return;
+            }
+            running = true;
+            ILocationServiceProvider provider = ApplicationLoader.getLocationServiceProvider();
+            try {
+                if (provider.checkServices()) {
+                    if (request == null) {
+                        request = provider.onCreateLocationRequest();
+                        request.setPriority(ILocationServiceProvider.PRIORITY_HIGH_ACCURACY);
+                        request.setInterval(UPDATE_INTERVAL);
+                        request.setFastestInterval(UPDATE_INTERVAL / 2);
+                    }
+                    provider.requestLocationUpdates(request, this);
+                    fusedRequested = true;
+                    provider.getLastLocation(this::onLocationChanged);
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+                removeFusedUpdates(provider);
+            }
+            LocationManager manager;
+            try {
+                manager = (LocationManager) ApplicationLoader.applicationContext.getSystemService(Context.LOCATION_SERVICE);
+            } catch (Throwable e) {
+                FileLog.e(e);
+                return;
+            }
+            if (manager == null) {
+                return;
+            }
+            List<String> available;
+            try {
+                available = manager.getAllProviders();
+            } catch (Throwable e) {
+                FileLog.e(e);
+                return;
+            }
+            ArrayList<String> sources = new ArrayList<>();
+            if (Build.VERSION.SDK_INT >= 31 && !fusedRequested) {
+                sources.add(LocationManager.FUSED_PROVIDER);
+            }
+            sources.add(LocationManager.GPS_PROVIDER);
+            sources.add(LocationManager.NETWORK_PROVIDER);
+            sources.add(LocationManager.PASSIVE_PROVIDER);
+            for (String source : sources) {
+                if (available == null || !available.contains(source)) {
+                    continue;
+                }
+                try {
+                    onLocationChanged(manager.getLastKnownLocation(source));
+                } catch (Throwable ignore) {
+
+                }
+                try {
+                    manager.requestLocationUpdates(source, UPDATE_INTERVAL, 0, this, Looper.getMainLooper());
+                    managerRequested = true;
+                } catch (Throwable e) {
+                    FileLog.e(e, false);
+                }
+            }
+        }
+
+        public void stop() {
+            running = false;
+            removeFusedUpdates(ApplicationLoader.getLocationServiceProvider());
+            if (managerRequested) {
+                managerRequested = false;
+                try {
+                    LocationManager manager = (LocationManager) ApplicationLoader.applicationContext.getSystemService(Context.LOCATION_SERVICE);
+                    if (manager != null) {
+                        manager.removeUpdates(this);
+                    }
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            }
+        }
+
+        private void removeFusedUpdates(ILocationServiceProvider provider) {
+            if (!fusedRequested) {
+                return;
+            }
+            fusedRequested = false;
+            try {
+                provider.removeLocationUpdates(this);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
+
+        private boolean isBetter(Location candidate) {
+            if (bestLocation == null) {
+                return true;
+            }
+            long timeDelta = candidate.getTime() - bestLocation.getTime();
+            if (timeDelta > STALE_DELTA) {
+                return true;
+            }
+            if (timeDelta < -STALE_DELTA) {
+                return false;
+            }
+            float candidateAccuracy = candidate.hasAccuracy() ? candidate.getAccuracy() : Float.MAX_VALUE;
+            float bestAccuracy = bestLocation.hasAccuracy() ? bestLocation.getAccuracy() : Float.MAX_VALUE;
+            if (candidateAccuracy <= bestAccuracy) {
+                return true;
+            }
+            return timeDelta > 0 && candidateAccuracy - bestAccuracy <= ACCURACY_SLACK;
+        }
+
+        @Override
+        public void onLocationChanged(Location location) {
+            if (location == null || !running) {
+                return;
+            }
+            if (Looper.myLooper() != Looper.getMainLooper()) {
+                final Location copy = new Location(location);
+                AndroidUtilities.runOnUIThread(() -> onLocationChanged(copy));
+                return;
+            }
+            if (!isBetter(location)) {
+                return;
+            }
+            bestLocation = new Location(location);
+            Location result = getLocation();
+            if (result != null && callback != null) {
+                callback.run(result);
+            }
+        }
+
+        @Override
+        public void onStatusChanged(String provider, int status, Bundle extras) {
+
+        }
+
+        @Override
+        public void onProviderEnabled(String provider) {
+
+        }
+
+        @Override
+        public void onProviderDisabled(String provider) {
+
+        }
     }
 
     public ChatAttachAlertLocationLayout(ChatAttachAlert alert, Context context, Theme.ResourcesProvider resourcesProvider, boolean allowLiveLocation) {
@@ -811,10 +1002,13 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
             }
         }
         onResumeCalled = false;
+        locationFetcher.stop();
     }
 
     @Override
     public void onDestroy() {
+        layoutShown = false;
+        locationFetcher.stop();
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.locationPermissionGranted);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.locationPermissionDenied);
         doNotDrawMap = true;
@@ -859,6 +1053,8 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
 
     @Override
     public void onHide() {
+        layoutShown = false;
+        locationFetcher.stop();
         searchItem.setVisibility(GONE);
     }
 
@@ -1058,17 +1254,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
             adapter.setCustomLocation(userLocation);
             adapter.fetchLocationAddress();
         });
-        map.setOnMyLocationChangeListener(location -> {
-            if (parentAlert == null || parentAlert.baseFragment == null) {
-                return;
-            }
-            positionMarker(location);
-            if (adapter != null && (locationType == LOCATION_TYPE_STORY || locationType == LOCATION_TYPE_BIZ) && !userLocationMoved) {
-                adapter.setCustomLocation(userLocation);
-            }
-            getLocationController().setMapLocation(location, isFirstLocation);
-            isFirstLocation = false;
-        });
+        map.setOnMyLocationChangeListener(this::onUserLocation);
         map.setOnMarkerClickListener(marker -> true);
         positionMarker();
         AndroidUtilities.runOnUIThread(() -> {
@@ -1108,6 +1294,25 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
             }
         }
         updateClipView();
+    }
+
+    private void onUserLocation(Location location) {
+        if (location == null || parentAlert == null || parentAlert.baseFragment == null) {
+            return;
+        }
+        positionMarker(location);
+        if (adapter != null && (locationType == LOCATION_TYPE_STORY || locationType == LOCATION_TYPE_BIZ) && !userLocationMoved) {
+            adapter.setCustomLocation(userLocation);
+        }
+        getLocationController().setMapLocation(location, isFirstLocation);
+        isFirstLocation = false;
+    }
+
+    private void startLocationUpdates() {
+        if (!layoutShown || !onResumeCalled || !UserLocationFetcher.hasPermission(getParentActivity())) {
+            return;
+        }
+        locationFetcher.start(getParentActivity());
     }
 
     private void resetMapPosition(double lat, double _long) {
@@ -1445,9 +1650,14 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
 
     @SuppressLint("MissingPermission")
     private Location getLastLocation() {
-        if (Build.VERSION.SDK_INT >= 23 && getParentActivity().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED && getParentActivity().checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        Location fetched = locationFetcher.getLocation();
+        if (fetched != null) {
+            return fetched;
+        }
+        if (!UserLocationFetcher.hasPermission(getParentActivity())) {
             return null;
-        } else {
+        }
+        try {
             LocationManager lm = (LocationManager) ApplicationLoader.applicationContext.getSystemService(Context.LOCATION_SERVICE);
             List<String> providers = lm.getProviders(true);
             Location l = null;
@@ -1461,6 +1671,9 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
                 }
             }
             return l;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
         }
     }
 
@@ -1536,7 +1749,12 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
                 }
             }
         } else {
-            adapter.setGpsLocation(myLocation);
+            if (!userLocationMoved) {
+                userLocation = new Location(location);
+            }
+            if (adapter != null) {
+                adapter.setGpsLocation(myLocation);
+            }
         }
     }
 
@@ -1558,9 +1776,11 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
                     FileLog.e(e);
                 }
             }
+            startLocationUpdates();
         } else if (id == NotificationCenter.locationPermissionDenied) {
             locationDenied = true;
             askedForLocation = false;
+            locationFetcher.stop();
             if (adapter != null) {
                 adapter.setMyLocationDenied(locationDenied, askedForLocation);
             }
@@ -1581,6 +1801,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
             }
         }
         onResumeCalled = true;
+        startLocationUpdates();
     }
 
     @Override
@@ -1591,6 +1812,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
             mapViewClip.addView(loadingMapView, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
         searchItem.setVisibility(VISIBLE);
+        layoutShown = true;
 
         if (mapView != null && mapsInitialized) {
             try {
@@ -1607,6 +1829,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
                 FileLog.e(e);
             }
         }
+        startLocationUpdates();
         fixLayoutInternal(true);
         boolean keyboardVisible = parentAlert.delegate.needEnterComment();
         AndroidUtilities.runOnUIThread(() -> {

@@ -8,6 +8,7 @@ import android.graphics.Point;
 import android.graphics.drawable.BitmapDrawable;
 import android.location.Location;
 import android.location.LocationManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Html;
 import android.text.method.LinkMovementMethod;
@@ -217,6 +218,9 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         private Consumer<Location> onMyLocationChangeListener;
         private OnMarkerClickListener onMarkerClickListener;
         private OSMDroidUISettings uiSettings;
+        private Runnable onCameraIdleListener;
+        private Runnable cameraIdleDispatch;
+        private boolean cameraIdleListenerAdded;
         private OSMDroidMapImpl(MapView mapView) {
             this.mapView = mapView;
             attributionOverlay = new TextView(mapView.getContext());
@@ -318,26 +322,40 @@ public class OSMDroidMapsProvider implements IMapsProvider {
 
         @Override
         public void setMyLocationEnabled(boolean enabled) {
-            if (myLocationOverlay != null) {
-                if (enabled) this.myLocationOverlay.enableMyLocation();
-                else this.myLocationOverlay.disableMyLocation();
-            } else {
+            if (myLocationOverlay == null) {
+                if (!enabled) {
+                    return;
+                }
                 GpsMyLocationProvider imlp = new GpsMyLocationProvider(this.mapView.getContext());
-                imlp.setLocationUpdateMinDistance(10);
-                imlp.setLocationUpdateMinTime(10000);
+                imlp.setLocationUpdateMinDistance(0);
+                imlp.setLocationUpdateMinTime(2000);
                 imlp.addLocationSource(LocationManager.NETWORK_PROVIDER);
+                imlp.addLocationSource(LocationManager.PASSIVE_PROVIDER);
+                if (Build.VERSION.SDK_INT >= 31) {
+                    imlp.addLocationSource(LocationManager.FUSED_PROVIDER);
+                }
                 myLocationOverlay = new MyLocationNewOverlay(imlp, mapView) {
                     @Override
                     public void onLocationChanged(final Location location, IMyLocationProvider source) {
                         super.onLocationChanged(location, source);
-                        if (location != null && onMyLocationChangeListener != null) {
-                            onMyLocationChangeListener.accept(location);
+                        if (location != null) {
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (onMyLocationChangeListener != null) {
+                                    onMyLocationChangeListener.accept(location);
+                                }
+                            });
                         }
                     }
                 };
-                this.mapView.getOverlayManager().add(myLocationOverlay);
-                myLocationOverlay.enableMyLocation();
                 myLocationOverlay.setDrawAccuracyEnabled(true);
+                this.mapView.getOverlayManager().add(myLocationOverlay);
+            }
+            if (enabled) {
+                if (!myLocationOverlay.isMyLocationEnabled()) {
+                    myLocationOverlay.enableMyLocation();
+                }
+            } else {
+                myLocationOverlay.disableMyLocation();
             }
         }
 
@@ -350,7 +368,40 @@ public class OSMDroidMapsProvider implements IMapsProvider {
 
         @Override
         public void setOnCameraIdleListener(Runnable callback) {
+            onCameraIdleListener = callback;
+            if (cameraIdleDispatch != null) {
+                AndroidUtilities.cancelRunOnUIThread(cameraIdleDispatch);
+            }
+            if (callback == null || cameraIdleListenerAdded) {
+                return;
+            }
+            cameraIdleListenerAdded = true;
+            cameraIdleDispatch = () -> {
+                if (onCameraIdleListener != null && mapView.isAttachedToWindow()) {
+                    onCameraIdleListener.run();
+                }
+            };
+            this.mapView.addMapListener(new MapListener() {
+                @Override
+                public boolean onScroll(ScrollEvent event) {
+                    scheduleCameraIdle();
+                    return false;
+                }
 
+                @Override
+                public boolean onZoom(ZoomEvent event) {
+                    scheduleCameraIdle();
+                    return false;
+                }
+            });
+        }
+
+        private void scheduleCameraIdle() {
+            if (cameraIdleDispatch == null || onCameraIdleListener == null) {
+                return;
+            }
+            AndroidUtilities.cancelRunOnUIThread(cameraIdleDispatch);
+            AndroidUtilities.runOnUIThread(cameraIdleDispatch, 350);
         }
 
         @Override
@@ -376,7 +427,9 @@ public class OSMDroidMapsProvider implements IMapsProvider {
 
         @Override
         public void setOnMapLoadedCallback(Runnable callback) {
-            // ignore
+            if (callback != null) {
+                AndroidUtilities.runOnUIThread(callback);
+            }
         }
 
         @Override
@@ -404,9 +457,16 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         @Override
         public void setOnMyLocationChangeListener(Consumer<Location> callback) {
             this.onMyLocationChangeListener = callback;
-            this.myLocationOverlay.runOnFirstFix(() -> {
+            if (callback == null || this.myLocationOverlay == null) {
+                return;
+            }
+            final MyLocationNewOverlay overlay = this.myLocationOverlay;
+            overlay.runOnFirstFix(() -> {
                 AndroidUtilities.runOnUIThread(() -> {
-                    callback.accept(this.myLocationOverlay.getLastFix());
+                    Location fix = overlay.getLastFix();
+                    if (fix != null && onMyLocationChangeListener == callback) {
+                        callback.accept(fix);
+                    }
                 });
             });
         }

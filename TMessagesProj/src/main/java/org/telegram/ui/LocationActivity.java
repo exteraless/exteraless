@@ -252,6 +252,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     private Location myLocation;
     private Location userLocation;
     private int markerTop;
+    private final ChatAttachAlertLocationLayout.UserLocationFetcher locationFetcher = new ChatAttachAlertLocationLayout.UserLocationFetcher(this::onUserLocation);
 
     private TLRPC.TL_channelLocation chatLocation;
     private TLRPC.TL_channelLocation initialLocation;
@@ -341,6 +342,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        locationFetcher.stop();
         if (mapSnapshot != null) {
             mapSnapshot.release();
         }
@@ -2140,11 +2142,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 }
             }
         });
-        map.setOnMyLocationChangeListener(location -> {
-            positionMarker(location);
-            getLocationController().setMapLocation(location, isFirstLocation);
-            isFirstLocation = false;
-        });
+        map.setOnMyLocationChangeListener(this::onUserLocation);
         map.setOnMarkerClickListener(marker -> true);
         map.setOnCameraMoveListener(() -> {
             pokeMapSnapshot();
@@ -2162,6 +2160,22 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 createCircle(myInfo.proximityMeters);
             }
         }
+    }
+
+    private void onUserLocation(Location location) {
+        if (location == null || fragmentView == null) {
+            return;
+        }
+        positionMarker(location);
+        getLocationController().setMapLocation(location, isFirstLocation);
+        isFirstLocation = false;
+    }
+
+    private void startLocationUpdates() {
+        if (!onResumeCalled || fragmentView == null || disablePermissionCheck() || !ChatAttachAlertLocationLayout.UserLocationFetcher.hasPermission(getParentActivity())) {
+            return;
+        }
+        locationFetcher.start(getParentActivity());
     }
 
     private boolean checkGpsEnabled() {
@@ -2419,9 +2433,14 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
 
     @SuppressLint("MissingPermission")
     private Location getLastLocation() {
-        if (Build.VERSION.SDK_INT >= 23 && getParentActivity().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED && getParentActivity().checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        Location fetched = locationFetcher.getLocation();
+        if (fetched != null) {
+            return fetched;
+        }
+        if (!ChatAttachAlertLocationLayout.UserLocationFetcher.hasPermission(getParentActivity())) {
             return null;
-        } else {
+        }
+        try {
             LocationManager lm = (LocationManager) ApplicationLoader.applicationContext.getSystemService(Context.LOCATION_SERVICE);
             List<String> providers = lm.getProviders(true);
             Location l = null;
@@ -2435,6 +2454,9 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 }
             }
             return l;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
         }
     }
 
@@ -2471,7 +2493,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                     map.moveCamera(position);
                 }
             }
-        } else {
+        } else if (adapter != null) {
             adapter.setGpsLocation(myLocation);
         }
         if (proximitySheet != null) {
@@ -2725,8 +2747,10 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                     FileLog.e(e);
                 }
             }
+            startLocationUpdates();
         } else if (id == NotificationCenter.locationPermissionDenied) {
             locationDenied = true;
+            locationFetcher.stop();
             if (adapter != null) {
                 adapter.setMyLocationDenied(locationDenied, false);
             }
@@ -2833,6 +2857,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             undoView[0].hide(true, 0);
         }
         onResumeCalled = false;
+        locationFetcher.stop();
         updateMapSnapshotRunning();
     }
 
@@ -2933,6 +2958,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 FileLog.e(e);
             }
         }
+        startLocationUpdates();
         fixLayoutInternal(true);
         if (disablePermissionCheck()) {
             checkPermission = false;

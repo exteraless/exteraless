@@ -10,6 +10,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.GoogleApiClient;
 import com.google.android.gms.location.FusedLocationProviderClient;
@@ -23,7 +25,6 @@ import com.google.android.gms.location.SettingsClient;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ILocationServiceProvider;
-import org.telegram.messenger.PushListenerController;
 
 import java.util.HashMap;
 
@@ -31,13 +32,32 @@ import java.util.HashMap;
 public class GoogleLocationProvider implements ILocationServiceProvider {
     private FusedLocationProviderClient locationProviderClient;
     private SettingsClient settingsClient;
+    private Boolean hasServices;
     // the client removes updates by the callback instance, so keep the one registered for each listener
     private final HashMap<ILocationListener, LocationCallback> callbacks = new HashMap<>();
 
     @Override
-    public void init(Context context) {
-        locationProviderClient = LocationServices.getFusedLocationProviderClient(context);
-        settingsClient = LocationServices.getSettingsClient(context);
+    public synchronized void init(Context context) {
+        Context appContext = context != null ? context.getApplicationContext() : null;
+        if (appContext == null) {
+            appContext = ApplicationLoader.applicationContext;
+        }
+        if (appContext == null) {
+            return;
+        }
+        locationProviderClient = LocationServices.getFusedLocationProviderClient(appContext);
+        settingsClient = LocationServices.getSettingsClient(appContext);
+    }
+
+    private synchronized boolean ensureClient() {
+        if (locationProviderClient == null || settingsClient == null) {
+            try {
+                init(ApplicationLoader.applicationContext);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
+        return locationProviderClient != null && settingsClient != null;
     }
 
     @Override
@@ -47,16 +67,35 @@ public class GoogleLocationProvider implements ILocationServiceProvider {
 
     @Override
     public void getLastLocation(Consumer<Location> callback) {
-        locationProviderClient.getLastLocation().addOnCompleteListener(task -> {
-            if (task.getException() != null) {
-                return;
-            }
-            callback.accept(task.getResult());
-        });
+        if (!ensureClient()) {
+            callback.accept(null);
+            return;
+        }
+        try {
+            locationProviderClient.getLastLocation().addOnCompleteListener(task -> {
+                Location location = null;
+                if (task.isSuccessful()) {
+                    try {
+                        location = task.getResult();
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
+                } else if (task.getException() != null) {
+                    FileLog.e(task.getException());
+                }
+                callback.accept(location);
+            });
+        } catch (Throwable e) {
+            FileLog.e(e);
+            callback.accept(null);
+        }
     }
 
     @Override
     public synchronized void requestLocationUpdates(ILocationRequest request, ILocationListener locationListener) {
+        if (!ensureClient()) {
+            throw new IllegalStateException("Fused location client is unavailable");
+        }
         final LocationCallback oldCallback = callbacks.remove(locationListener);
         if (oldCallback != null) {
             locationProviderClient.removeLocationUpdates(oldCallback);
@@ -64,23 +103,34 @@ public class GoogleLocationProvider implements ILocationServiceProvider {
         final LocationCallback callback = new LocationCallback() {
             @Override
             public void onLocationResult(@NonNull LocationResult locationResult) {
-                locationListener.onLocationChanged(locationResult.getLastLocation());
+                Location location = locationResult.getLastLocation();
+                if (location != null) {
+                    locationListener.onLocationChanged(location);
+                }
             }
         };
-        callbacks.put(locationListener, callback);
         locationProviderClient.requestLocationUpdates(((GoogleLocationRequest) request).request, callback, Looper.getMainLooper());
+        callbacks.put(locationListener, callback);
     }
 
     @Override
     public synchronized void removeLocationUpdates(ILocationListener locationListener) {
         final LocationCallback callback = callbacks.remove(locationListener);
-        if (callback != null) {
-            locationProviderClient.removeLocationUpdates(callback);
+        if (callback != null && locationProviderClient != null) {
+            try {
+                locationProviderClient.removeLocationUpdates(callback);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
         }
     }
 
     @Override
     public void checkLocationSettings(ILocationRequest request, Consumer<Integer> callback) {
+        if (!ensureClient()) {
+            callback.accept(STATUS_SETTINGS_CHANGE_UNAVAILABLE);
+            return;
+        }
         LocationSettingsRequest.Builder builder = new LocationSettingsRequest.Builder().addLocationRequest(((GoogleLocationRequest) request).request);
 
         settingsClient.checkLocationSettings(builder.build()).addOnCompleteListener(task -> {
@@ -92,10 +142,13 @@ public class GoogleLocationProvider implements ILocationServiceProvider {
                     case LocationSettingsStatusCodes.RESOLUTION_REQUIRED:
                         callback.accept(STATUS_RESOLUTION_REQUIRED);
                         break;
-                    case LocationSettingsStatusCodes.SETTINGS_CHANGE_UNAVAILABLE:
+                    default:
                         callback.accept(STATUS_SETTINGS_CHANGE_UNAVAILABLE);
                         break;
                 }
+            } catch (Throwable e) {
+                FileLog.e(e);
+                callback.accept(STATUS_SETTINGS_CHANGE_UNAVAILABLE);
             }
         });
     }
@@ -121,7 +174,16 @@ public class GoogleLocationProvider implements ILocationServiceProvider {
 
     @Override
     public boolean checkServices() {
-        return PushListenerController.getProvider().hasServices();
+        if (hasServices == null) {
+            try {
+                hasServices = ApplicationLoader.applicationContext != null &&
+                        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ApplicationLoader.applicationContext) == ConnectionResult.SUCCESS;
+            } catch (Throwable e) {
+                FileLog.e(e);
+                hasServices = false;
+            }
+        }
+        return hasServices && ensureClient();
     }
 
     public final static class GoogleLocationRequest implements ILocationRequest {
