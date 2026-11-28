@@ -7818,6 +7818,7 @@ public class Theme {
             int idx;
             int read;
             boolean finished = false;
+            boolean hasMonetColors = false;
             int wallpaperFileOffset = -1;
             while ((read = stream.read(bytes)) != -1) {
                 int previousPosition = currentPosition;
@@ -7849,7 +7850,12 @@ public class Theme {
                                     Integer monetValue = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                                             ? MonetHelper.getColorOrNull(param, key)
                                             : null;
-                                    value = monetValue != null ? monetValue : Utilities.parseInt(param);
+                                    if (monetValue != null) {
+                                        hasMonetColors = true;
+                                        value = monetValue;
+                                    } else {
+                                        value = Utilities.parseInt(param);
+                                    }
                                 }
                                 int keyFromString = ThemeColors.stringKeyToInt(key);
                                 if (keyFromString >= 0) {
@@ -7868,6 +7874,9 @@ public class Theme {
                 if (finished) {
                     break;
                 }
+            }
+            if (hasMonetColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MonetHelper.enforceLinkContrast(stringMap);
             }
             stringMap.put(key_wallpaperFileOffset, wallpaperFileOffset);
         } catch (Throwable e) {

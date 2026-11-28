@@ -9,6 +9,7 @@ import android.content.IntentFilter;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.PatternMatcher;
+import android.util.SparseIntArray;
 
 import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
@@ -141,12 +142,15 @@ public class MonetHelper {
     private static final java.util.Set<String> LINK_TEXT_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
             "chat_messageLinkIn",
             "chat_messageLinkOut",
+            "chat_inViaBotNameText",
+            "chat_outViaBotNameText",
             "windowBackgroundWhiteLinkText",
             "dialogTextLink"
     ));
     private static final double NEUTRAL_ACCENT_CHROMA_THRESHOLD = 8.0;
     private static final double FALLBACK_LINK_HUE = 250.0;
     private static final double FALLBACK_LINK_CHROMA = 70.0;
+    private static final double MIN_LINK_CONTRAST = 4.5;
 
     private static final HashMap<String, Integer> materialColors = new HashMap<>() {{
         put("mBlack", 0xff000000);
@@ -446,6 +450,86 @@ public class MonetHelper {
         double tone = Hct.fromInt(original).getTone();
         int argb = Hct.from(FALLBACK_LINK_HUE, FALLBACK_LINK_CHROMA, tone).toInt();
         return ColorUtils.setAlphaComponent(argb, Color.alpha(original));
+    }
+
+    public static void enforceLinkContrast(SparseIntArray colors) {
+        if (colors == null) {
+            return;
+        }
+        int[][] pairs = {
+                {Theme.key_chat_messageLinkOut, Theme.key_chat_outBubble},
+                {Theme.key_chat_outViaBotNameText, Theme.key_chat_outBubble},
+                {Theme.key_chat_messageLinkIn, Theme.key_chat_inBubble},
+                {Theme.key_chat_inViaBotNameText, Theme.key_chat_inBubble},
+                {Theme.key_windowBackgroundWhiteLinkText, Theme.key_windowBackgroundWhite},
+                {Theme.key_dialogTextLink, Theme.key_dialogBackground},
+        };
+        for (int[] pair : pairs) {
+            int fgIndex = colors.indexOfKey(pair[0]);
+            int bgIndex = colors.indexOfKey(pair[1]);
+            if (fgIndex < 0 || bgIndex < 0) {
+                continue;
+            }
+            int fg = colors.valueAt(fgIndex);
+            int bg = colors.valueAt(bgIndex);
+            if (Color.alpha(fg) == 0 || Color.alpha(bg) < 255) {
+                continue;
+            }
+            int adjusted = ensureLinkContrast(fg, bg);
+            if (adjusted != fg) {
+                colors.put(pair[0], adjusted);
+            }
+        }
+    }
+
+    static int ensureLinkContrast(int linkColor, int backgroundColor) {
+        int opaqueLink = ColorUtils.setAlphaComponent(linkColor, 255);
+        int opaqueBg = ColorUtils.setAlphaComponent(backgroundColor, 255);
+        if (ColorUtils.calculateContrast(opaqueLink, opaqueBg) >= MIN_LINK_CONTRAST) {
+            return linkColor;
+        }
+        Hct linkHct = Hct.fromInt(opaqueLink);
+        double hue = linkHct.getHue();
+        double chroma = linkHct.getChroma();
+        double bgTone = Hct.fromInt(opaqueBg).getTone();
+        boolean darken = ColorUtils.calculateContrast(Color.BLACK, opaqueBg)
+                >= ColorUtils.calculateContrast(Color.WHITE, opaqueBg);
+        double bestTone;
+        if (darken) {
+            double lo = 0.0;
+            double hi = Math.min(bgTone, linkHct.getTone());
+            if (ColorUtils.calculateContrast(Hct.from(hue, chroma, lo).toInt(), opaqueBg) < MIN_LINK_CONTRAST) {
+                bestTone = lo;
+            } else {
+                for (int i = 0; i < 16; i++) {
+                    double mid = (lo + hi) * 0.5;
+                    if (ColorUtils.calculateContrast(Hct.from(hue, chroma, mid).toInt(), opaqueBg) >= MIN_LINK_CONTRAST) {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                bestTone = lo;
+            }
+        } else {
+            double lo = Math.max(bgTone, linkHct.getTone());
+            double hi = 100.0;
+            if (ColorUtils.calculateContrast(Hct.from(hue, chroma, hi).toInt(), opaqueBg) < MIN_LINK_CONTRAST) {
+                bestTone = hi;
+            } else {
+                for (int i = 0; i < 16; i++) {
+                    double mid = (lo + hi) * 0.5;
+                    if (ColorUtils.calculateContrast(Hct.from(hue, chroma, mid).toInt(), opaqueBg) >= MIN_LINK_CONTRAST) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+                bestTone = hi;
+            }
+        }
+        int adjusted = Hct.from(hue, chroma, bestTone).toInt();
+        return ColorUtils.setAlphaComponent(adjusted, Color.alpha(linkColor));
     }
 
     private static Integer computeToken(String token) {
