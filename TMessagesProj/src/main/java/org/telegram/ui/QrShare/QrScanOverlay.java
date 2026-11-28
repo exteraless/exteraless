@@ -810,6 +810,11 @@ public final class QrScanOverlay extends FrameLayout {
         if (alpha <= 0f) {
             return;
         }
+        if (QrGlass.isFlat()) {
+            QrGlass.applyFlatFill(fill, alpha);
+            canvas.drawRoundRect(rect, radius, radius, fill);
+            return;
+        }
         if (app.exteraless.appearance.AppearanceConfig.md3QrScanner()) {
             fill.setColor(0x33FFFFFF);
             fill.setAlpha((int) (0x33 * alpha));

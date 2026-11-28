@@ -4498,6 +4498,11 @@ public class QrShareView extends View {
     /** Glass in any outline (the menu droplet): same blur, tint, sheen and rim as the rounded-rect glass. */
     private void drawGlassPath(Canvas c, Path p, RectF bounds, boolean light, float alpha) {
         if (alpha <= 0) return;
+        if (QrGlass.isFlat()) {
+            QrGlass.applyFlatFill(fill, alpha);
+            c.drawPath(p, fill);
+            return;
+        }
         if (app.exteraless.appearance.AppearanceConfig.md3QrScanner()) {
             fill.setColor(light ? 0x1F000000 : 0x33FFFFFF);
             fill.setAlpha((int) (Color.alpha(fill.getColor()) * alpha));
@@ -4527,6 +4532,11 @@ public class QrShareView extends View {
 
     private void drawGlass(Canvas c, RectF r, float radius, boolean light, float alpha) {
         if (alpha <= 0) return;
+        if (QrGlass.isFlat()) {
+            QrGlass.applyFlatFill(fill, alpha);
+            c.drawRoundRect(r, radius, radius, fill);
+            return;
+        }
         if (app.exteraless.appearance.AppearanceConfig.md3QrScanner()) {
             fill.setColor(light ? 0x1F000000 : 0x33FFFFFF);
             fill.setAlpha((int) (Color.alpha(fill.getColor()) * alpha));
