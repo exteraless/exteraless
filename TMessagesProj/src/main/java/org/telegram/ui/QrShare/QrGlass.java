@@ -14,10 +14,9 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
+import android.util.LruCache;
 
 import org.telegram.ui.ActionBar.Theme;
-
-import java.util.HashMap;
 
 import tw.nekomimi.nekogram.helpers.MonetHelper;
 
@@ -105,7 +104,12 @@ public final class QrGlass {
     // radius / size into a bitmap and drawn in 9 slices (the corners as they are, the straight parts stretched). The
     // light is from above (no tilt), the crescents plain white at their level (the Plus of a grey of it, over the glass)
 
-    private static final HashMap<Long, Bitmap> rimBakes = new HashMap<>();
+    private static final LruCache<Long, Bitmap> rimBakes = new LruCache<Long, Bitmap>(4 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(Long key, Bitmap bitmap) {
+            return Math.max(1, bitmap.getByteCount());
+        }
+    };
     private static final SweepGradient[] rimSweeps = new SweepGradient[RimTune.NG];
     private static int rimVersion = -1;
     private static final Paint rimPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -174,11 +178,15 @@ public final class QrGlass {
         return true;
     }
 
+    public static void clearCache() {
+        rimBakes.evictAll();
+    }
+
     /** The dark ring's sweeps a(θ) = tb + (dA − tb)·|cos θ|^exp (73 stops, every 5°), black at that alpha; per group. */
     private static void ensureRims() {
         if (rimVersion == RimTune.version) return;
         rimVersion = RimTune.version;
-        rimBakes.clear();
+        rimBakes.evictAll();
         final int n = 73;
         for (int k = 0; k < RimTune.NG; k++) {
             final float[] gk = RimTune.g[k];

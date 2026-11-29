@@ -11,19 +11,25 @@ import org.vosk.Recognizer;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
 public final class VoskTranscriber {
 
     private static final int TARGET_RATE = AudioPcmDecoder.TARGET_RATE;
 
-    private static final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private static final long IDLE_RELEASE_MS = 60_000;
+
+    private static final ScheduledThreadPoolExecutor executor = createExecutor();
 
     private static Model cachedModel;
     private static String cachedCode;
     private static boolean logLevelSet;
+    private static int activeCount;
+    private static boolean pendingRelease;
+    private static ScheduledFuture<?> idleRelease;
 
     private VoskTranscriber() {
     }
@@ -32,7 +38,69 @@ public final class VoskTranscriber {
         return VoskManager.isInstalled(VoskManager.getLanguage());
     }
 
+    private static ScheduledThreadPoolExecutor createExecutor() {
+        ScheduledThreadPoolExecutor scheduled = new ScheduledThreadPoolExecutor(1, runnable -> {
+            Thread thread = new Thread(runnable, "vosk-transcriber");
+            thread.setDaemon(true);
+            return thread;
+        });
+        scheduled.setRemoveOnCancelPolicy(true);
+        return scheduled;
+    }
+
     public static synchronized void releaseModel() {
+        cancelIdleRelease();
+        if (activeCount > 0) {
+            pendingRelease = true;
+            return;
+        }
+        closeModel();
+    }
+
+    private static void cancelIdleRelease() {
+        if (idleRelease != null) {
+            idleRelease.cancel(false);
+            idleRelease = null;
+        }
+    }
+
+    private static synchronized void releaseIfIdle() {
+        idleRelease = null;
+        if (activeCount == 0) {
+            closeModel();
+        }
+    }
+
+    private static synchronized Model acquireModel(String code) throws IOException {
+        cancelIdleRelease();
+        Model model = obtainModel(code);
+        activeCount++;
+        return model;
+    }
+
+    private static synchronized void releaseUse() {
+        if (activeCount > 0) {
+            activeCount--;
+        }
+        if (activeCount > 0) {
+            return;
+        }
+        if (pendingRelease) {
+            closeModel();
+            return;
+        }
+        cancelIdleRelease();
+        if (cachedModel != null) {
+            try {
+                idleRelease = executor.schedule(VoskTranscriber::releaseIfIdle, IDLE_RELEASE_MS, TimeUnit.MILLISECONDS);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+    }
+
+    private static void closeModel() {
+        pendingRelease = false;
         if (cachedModel != null) {
             try {
                 cachedModel.close();
@@ -48,7 +116,10 @@ public final class VoskTranscriber {
         if (cachedModel != null && code.equals(cachedCode)) {
             return cachedModel;
         }
-        releaseModel();
+        if (activeCount > 0) {
+            throw new IOException("model busy");
+        }
+        closeModel();
         File dir = VoskManager.getModelDir(code);
         if (dir == null || !dir.exists()) {
             throw new IOException("model not installed");
@@ -84,15 +155,19 @@ public final class VoskTranscriber {
             throw new IOException("no audio file");
         }
         String code = VoskManager.getLanguage();
-        Model model = obtainModel(code);
+        Model model = acquireModel(code);
         StringBuilder text = new StringBuilder();
-        try (Recognizer recognizer = new Recognizer(model, TARGET_RATE)) {
-            AudioPcmDecoder.decode(path, samples -> {
-                if (recognizer.acceptWaveForm(samples, samples.length)) {
-                    appendResult(text, recognizer.getResult());
-                }
-            });
-            appendResult(text, recognizer.getFinalResult());
+        try {
+            try (Recognizer recognizer = new Recognizer(model, TARGET_RATE)) {
+                AudioPcmDecoder.decode(path, samples -> {
+                    if (recognizer.acceptWaveForm(samples, samples.length)) {
+                        appendResult(text, recognizer.getResult());
+                    }
+                });
+                appendResult(text, recognizer.getFinalResult());
+            }
+        } finally {
+            releaseUse();
         }
         return text.toString().trim();
     }
