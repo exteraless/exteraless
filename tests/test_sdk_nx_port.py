@@ -1150,6 +1150,46 @@ def test_custom_sub_page_rows_keep_their_identity_across_rebuilds(sdk, loader, m
     assert before[0]['row_id'] != before[1]['row_id']
 
 
+def test_release_settings_clears_views_and_callbacks(sdk, loader, monkeypatch):
+    import gc
+    import weakref
+
+    class FakeView:
+        pass
+
+    holder = [FakeView()]
+    view_ref = weakref.ref(holder[0])
+
+    def build():
+        items = [
+            sdk.settings.Text('Action', on_click=lambda v: None),
+            sdk.settings.Switch(key='enabled', text='Enabled', default=False, on_change=lambda v: None),
+        ]
+        if holder:
+            items.append(sdk.settings.Custom(view=holder.pop()))
+        return items
+
+    record = settings_record(sdk, loader, monkeypatch, [])
+    record.instance.create_settings = build
+    loader.get_settings_json('test_plugin')
+    assert record.click_callbacks
+    assert record.change_callbacks
+    assert record.custom_views
+
+    loader.release_settings('missing_plugin')
+    loader.release_settings('test_plugin')
+    gc.collect()
+    assert record.click_callbacks == {}
+    assert record.change_callbacks == {}
+    assert record.custom_views == {}
+    assert view_ref() is None
+
+    rebuilt = json.loads(loader.get_settings_json('test_plugin'))
+    assert len(rebuilt) == 2
+    assert record.click_callbacks
+    assert record.change_callbacks
+
+
 class _Callable:
 
     def __init__(self, fn):

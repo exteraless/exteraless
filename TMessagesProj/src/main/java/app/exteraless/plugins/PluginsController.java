@@ -1789,8 +1789,8 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
             return;
         }
         list.remove(listener);
-        if (list.isEmpty()) {
-            settingsReloadListeners.remove(pluginId);
+        if (list.isEmpty() && settingsReloadListeners.remove(pluginId, list)) {
+            PythonPluginsEngine.getInstance().releaseSettings(pluginId);
         }
     }
 

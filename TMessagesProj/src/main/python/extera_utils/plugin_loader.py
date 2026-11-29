@@ -68,7 +68,7 @@ __all__ = [
     "call_app_event",
     "call_send_message_hook", "call_pre_request_hook", "call_post_request_hook",
     "call_update_hook", "call_updates_hook",
-    "get_settings_json", "notify_setting_changed", "invalidate_settings_mirror",
+    "get_settings_json", "release_settings", "notify_setting_changed", "invalidate_settings_mirror",
     "dispatch_setting_click",
     "is_loaded", "plugins", "PluginRecord", "start_dev_server",
     "plugin_context", "current_plugin_id",
@@ -3094,6 +3094,7 @@ def _unload_record(plugin_id: str, quiet: bool, clock=None):
         if clock is not None:
             clock.lap("forget classes")
         record.click_callbacks.clear()
+        record.change_callbacks.clear()
         record.custom_views.clear()
 
 
@@ -3728,6 +3729,16 @@ def get_settings_json(plugin_id: str) -> str:
     record.change_callbacks = pending.change_callbacks
     record.custom_views = pending.custom_views
     return result
+
+
+def release_settings(plugin_id: str) -> None:
+    record = plugins.get(plugin_id)
+    if record is None:
+        return None
+    record.click_callbacks.clear()
+    record.change_callbacks.clear()
+    record.custom_views.clear()
+    return None
 
 
 # Settings callbacks

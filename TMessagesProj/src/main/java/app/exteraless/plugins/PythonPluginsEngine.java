@@ -437,6 +437,18 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
         dropSettingsJson(pluginId);
     }
 
+    public void releaseSettings(String pluginId) {
+        dropSettingsJson(pluginId);
+        if (!started || loader == null || pluginId == null) {
+            return;
+        }
+        try {
+            loader.callAttr("release_settings", pluginId);
+        } catch (Throwable t) {
+            FileLog.e("PluginsEngine: releaseSettings failed for " + pluginId, t);
+        }
+    }
+
     private void dropSettingsJson(String pluginId) {
         if (pluginId != null) {
             settingsJsonCache.remove(pluginId);
