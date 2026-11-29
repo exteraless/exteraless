@@ -134,6 +134,8 @@ _MARKERS = (
     ("ctypes.CDLL", PERM_NATIVE, "ctypes"),
     ("CDLL(", PERM_NATIVE, "ctypes"),
     ("loadLibrary", PERM_NATIVE, "loadLibrary"),
+    ("ExtensionFileLoader", PERM_NATIVE, "native module"),
+    ("create_dynamic", PERM_NATIVE, "native module"),
     (".so\"", PERM_NATIVE, "native library"),
     (".so'", PERM_NATIVE, "native library"),
 )

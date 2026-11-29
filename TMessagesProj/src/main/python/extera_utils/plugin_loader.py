@@ -24,6 +24,7 @@ import sys
 import threading
 import time
 import types
+import weakref
 from collections import namedtuple
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Optional
@@ -205,6 +206,11 @@ def _ensure_plugins_dir_on_path() -> None:
     plugins_dir = _plugins_dir_path()
     if plugins_dir and plugins_dir not in sys.path:
         sys.path.append(plugins_dir)
+    try:
+        from . import audit_gate
+        audit_gate._runtime_paths()
+    except Exception:
+        pass
 
 
 _plugins_dir_cached: Optional[str] = None
@@ -478,6 +484,8 @@ _JAVA_CLASS_DENIED = frozenset({
     "app.exteraless.plugins.menus.MenusController",
     "java.lang.ProcessBuilder",
     "java.lang.Process",
+    "java.lang.ProcessImpl",
+    "java.lang.UNIXProcess",
 })
 
 _DENIED_CLASS_PACKAGES = frozenset(
@@ -851,19 +859,65 @@ def plugin_files(plugin_id: str):
     return out
 
 
+_adopted_code = {}
+_ADOPTED_CODE_MAX = 20000
+
+
+def adopt_code(code, plugin_id: str) -> None:
+    pending = [code]
+    while pending:
+        current = pending.pop()
+        if type(current) is not types.CodeType:
+            continue
+        key = id(current)
+        if key in _adopted_code or len(_adopted_code) >= _ADOPTED_CODE_MAX:
+            continue
+        try:
+            ref = weakref.ref(current, lambda _, key=key: _adopted_code.pop(key, None))
+        except TypeError:
+            continue
+        _adopted_code[key] = (ref, plugin_id)
+        pending.extend(current.co_consts)
+
+
+def _adopted_owner(code) -> Optional[str]:
+    entry = _adopted_code.get(id(code))
+    if entry is None or entry[0]() is not code:
+        return None
+    return entry[1]
+
+
 def _owner_of_frame(frame) -> Optional[str]:
     """id плагина, чей файл исполняется в кадре, или None (SDK / чужой код)."""
     path = frame.f_code.co_filename
     if not path or path.startswith("<"):  # <string>, <frozen importlib._bootstrap>
-        return None
+        return _adopted_owner(frame.f_code) if _adopted_code else None
     if path in _path_owner_cache:
-        return _path_owner_cache[path]
-    try:
-        owner = _resolve_owner(path)
-    except Exception:
-        owner = None
-    _path_owner_cache[path] = owner
+        owner = _path_owner_cache[path]
+    else:
+        try:
+            owner = _resolve_owner(path)
+        except Exception:
+            owner = None
+        _path_owner_cache[path] = owner
+    if owner is None and _adopted_code:
+        return _adopted_owner(frame.f_code)
     return owner
+
+
+def thread_owner() -> Optional[str]:
+    return getattr(_context_state, "thread_owner", None)
+
+
+@contextlib.contextmanager
+def _thread_mark(owner: str):
+    previous = getattr(_context_state, "thread_owner", None)
+    _context_state.thread_owner = owner
+    try:
+        with java_runtime_mark(owner):
+            yield
+    finally:
+        _context_state.thread_owner = previous
 
 
 def _frame_is_machinery(frame) -> bool:
@@ -1382,6 +1436,48 @@ def _install_fd_guards() -> None:
         print(f"[exteraless:plugin_loader] fd guards failed: {e}", file=sys.stderr)
 
 
+_NEVER_FOR_PLUGINS = (
+    ("_posixsubprocess", "fork_exec", "start a subprocess"),
+    ("_xxsubinterpreters", "create", "start another interpreter"),
+)
+
+
+def _never_for_plugins(module_name, name, original, what):
+    def guarded(*args, **kwargs):
+        pid = plugin_frame_owner() or thread_owner()
+        if pid is not None and not unsafe_mode():
+            log_denial(pid, f"{module_name}.{name}", what)
+            raise PermissionError(
+                f"plugin {pid!r} cannot {what}: this is never available to "
+                f"plugins ({module_name}.{name})")
+        return original(*args, **kwargs)
+
+    guarded._exteraless_sandbox = True
+    guarded.__name__ = name
+    return guarded
+
+
+def _install_process_guards() -> None:
+    for module_name, name, what in _NEVER_FOR_PLUGINS:
+        try:
+            module = (_original_import_module or importlib.import_module)(module_name)
+        except Exception:
+            continue
+        try:
+            original = getattr(module, name, None)
+            if original is None or getattr(original, "_exteraless_sandbox", False):
+                continue
+            guarded = _never_for_plugins(module_name, name, original, what)
+            setattr(module, name, guarded)
+            if module_name == "_posixsubprocess":
+                subprocess = sys.modules.get("subprocess")
+                if subprocess is not None and getattr(subprocess, "_fork_exec", None) is original:
+                    subprocess._fork_exec = guarded
+        except Exception as e:
+            print(f"[exteraless:plugin_loader] {module_name}.{name} guard failed: {e}",
+                  file=sys.stderr)
+
+
 def owner_of_object(obj) -> Optional[str]:
     """Владелец функции, метода или класса — по файлу его кода."""
     for candidate in (obj, getattr(obj, "__func__", None), getattr(obj, "run", None)):
@@ -1424,7 +1520,7 @@ def _install_thread_marking() -> None:
                 owner = None
             if owner is None:
                 return original_run(self)
-            with java_runtime_mark(owner):
+            with _thread_mark(owner):
                 return original_run(self)
 
         run._exteraless_marked = True
@@ -1468,7 +1564,7 @@ def _install_raw_thread_marking() -> None:
             target = function
             if owner is not None:
                 def target(*a, **k):
-                    with java_runtime_mark(owner):
+                    with _thread_mark(owner):
                         return function(*a, **k)
             if kwargs is None:
                 return original(target, args, *rest)
@@ -2403,6 +2499,7 @@ def _install_sandbox() -> None:
             _original_open = builtins.open
             builtins.open = _sandboxed_open
         _install_fd_guards()
+        _install_process_guards()
         # Audit hook (PEP 578) — принуждение уровня действия. Врапперы выше
         # остаются: они дают внятный текст ошибки в точке импорта, а гейт
         # ловит то, что мимо них проходит (sys.modules, importlib изнутри C).

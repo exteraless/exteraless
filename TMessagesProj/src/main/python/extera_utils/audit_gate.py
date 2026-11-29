@@ -105,6 +105,8 @@ _NATIVE = {
     "ctypes.set_errno": "set the native error code",
     "ctypes.get_last_error": "read the native error code",
     "ctypes.set_last_error": "set the native error code",
+    "sqlite3.enable_load_extension": "load a native library",
+    "sqlite3.load_extension": "load a native library",
 }
 
 # Разрешение network.
@@ -112,6 +114,8 @@ _NETWORK = {
     "socket.connect": "connect to the network",
     "socket.bind": "listen on a socket",
     "socket.sendto": "send network data",
+    "socket.sendmsg": "send network data",
+    "socket.getnameinfo": "resolve a host name",
     "socket.getaddrinfo": "resolve a host name",
     "socket.gethostbyname": "resolve a host name",
     "socket.gethostbyaddr": "resolve a host name",
@@ -464,7 +468,7 @@ def _denial(error):
 
 def _network_detail(event, args) -> Optional[str]:
     """Адрес человеческим видом: `host:port`, а не repr сокета."""
-    if event in ("socket.connect", "socket.bind", "socket.sendto"):
+    if event in ("socket.connect", "socket.bind", "socket.sendto", "socket.sendmsg"):
         address = _arg(args, 1)
         if isinstance(address, tuple) and len(address) >= 2:
             return "%s:%s" % (address[0], address[1])
@@ -495,16 +499,63 @@ def _deny_network(plugin_id: str, event: str, what: str, detail: Optional[str]):
 
 
 def _adopt_executed_code(args, plugin_id, loader):
-    path = getattr(_arg(args, 0), "co_filename", None)
-    if not isinstance(path, str) or not path or path.startswith("<"):
+    code = _arg(args, 0)
+    path = getattr(code, "co_filename", None)
+    if not isinstance(path, str) or not path:
         return
-    if _is_runtime_file(path):
+    if not path.startswith("<"):
+        if _is_runtime_file(path):
+            return
+        try:
+            if loader._resolve_owner(path) is not None:
+                return
+            if os.path.isfile(path):
+                loader._register_owner(path, plugin_id)
+                return
+        except Exception:
+            return
+    adopt = getattr(loader, "adopt_code", None)
+    if adopt is None:
         return
     try:
-        if loader._resolve_owner(path) is None and os.path.isfile(path):
-            loader._register_owner(path, plugin_id)
+        owner = _calling_owner(loader)
+        if owner is not None:
+            adopt(code, owner)
     except Exception:
         pass
+
+
+def _calling_owner(loader):
+    own = _hook.__code__.co_filename
+    frame = sys._getframe(1)
+    while frame is not None and frame.f_code.co_filename == own:
+        frame = frame.f_back
+    if frame is None:
+        return None
+    return loader._owner_of_frame(frame)
+
+
+def _is_engine_library(path: Optional[str]) -> bool:
+    if not path or not os.path.isabs(path) or not _is_runtime_file(path):
+        return False
+    plugins_dir = _storage_paths()[1]
+    if plugins_dir is None:
+        return True
+    try:
+        return not _within(os.path.realpath(path), plugins_dir)
+    except Exception:
+        return False
+
+
+def _acting_plugin(loader):
+    if loader is None:
+        return None
+    owner = loader.plugin_frame_owner()
+    if owner is None:
+        thread_owner = getattr(loader, "thread_owner", None)
+        if thread_owner is not None:
+            owner = thread_owner()
+    return owner
 
 
 def _foreign_code_owner(event, args, plugin_id, loader):
@@ -537,7 +588,7 @@ def _check(event, args, loader):
         if name not in _FRAME_ATTRS:
             return
 
-    plugin_id = loader.plugin_frame_owner() if loader is not None else None
+    plugin_id = _acting_plugin(loader)
     if plugin_id is None:
         return  # код SDK или приложения — гейтить нечего
 
@@ -554,6 +605,15 @@ def _check(event, args, loader):
             raise _denial(PermissionError(
                 f"plugin {plugin_id!r} cannot run code labelled as {victim!r}: "
                 f"co_filename of another plugin"))
+
+    if event == "import":
+        library = _as_text(_arg(args, 1))
+        if library is not None and not _is_engine_library(library):
+            allowed = loader.has_permission(loader.PERM_NATIVE, plugin_id)
+            _record(plugin_id, "ctypes.dlopen", library, allowed)
+            loader.require_permission(loader.PERM_NATIVE, "load a native module",
+                                       detail=library, plugin_id=plugin_id)
+            return
 
     if event in _JOURNAL_ONLY:
         detail = _as_text(_arg(args, 0))
@@ -578,7 +638,7 @@ def _check(event, args, loader):
     what = _NATIVE.get(event)
     if what is not None:
         detail = _as_text(_arg(args, 0))
-        if _is_runtime_file(detail):
+        if _is_engine_library(detail):
             return  # рантайм грузит зависимость своего же модуля, а не плагин лезет в FFI
         allowed = loader.has_permission(loader.PERM_NATIVE, plugin_id)
         _record(plugin_id, event, detail, allowed)
@@ -614,29 +674,33 @@ def _check(event, args, loader):
         # только первый: плагин переносил свой файл поверх любого файла
         # приложения, не имея разрешения files.
         indexes = index if isinstance(index, tuple) else (index,)
+        outside = None
         for one in indexes:
             path = _as_text(_arg(args, one)) if one is not None else None
             if path is None:
                 continue
-            if event == "open" and getattr(loader._context_state, "open_checked", None) == path:
+            session = is_session_credential_path(path)
+            if not session and event == "open" \
+                    and getattr(loader._context_state, "open_checked", None) == path:
                 continue
             if _is_own_file(plugin_id, path):
                 continue  # свой каталог плагину открыт всегда
             if _is_runtime_file(path):
                 continue  # это загрузка модуля интерпретатором
-            if is_session_credential_path(path):
+            if session:
                 allowed = loader.has_permission(loader.PERM_HOOKS, plugin_id)
                 _record(plugin_id, event, path, allowed)
                 loader.require_permission(loader.PERM_HOOKS, "read session files",
                                            detail=path, plugin_id=plugin_id)
-                return
+                continue
+            if outside is None:
+                outside = path
+        if outside is not None:
             allowed = loader.has_permission(loader.PERM_FILES, plugin_id)
-            _record(plugin_id, event, path, allowed)
-            if allowed:
-                return
-            loader.require_permission(loader.PERM_FILES, _file_verb(event),
-                                       detail=path, plugin_id=plugin_id)
-            return
+            _record(plugin_id, event, outside, allowed)
+            if not allowed:
+                loader.require_permission(loader.PERM_FILES, _file_verb(event),
+                                           detail=outside, plugin_id=plugin_id)
         return
 
 

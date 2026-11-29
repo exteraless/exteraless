@@ -238,3 +238,94 @@ def test_runtime_modules_stay_readable(gate, monkeypatch):
     module.write_text("")
     monkeypatch.setattr(gate.module, "_runtime_prefixes", (os.path.realpath(gate.root / "files" / "chaquopy"),))
     check(gate, "open", str(module), "rb", 0)
+
+
+def test_session_files_need_hooks_even_after_the_open_wrapper_checked_them(gate):
+    gate.granted.add("files")
+    session = str(gate.root / "files" / "tgnet.dat")
+    gate.loader._context_state.open_checked = session
+    with pytest.raises(PermissionError):
+        check(gate, "open", session, "rb", os.O_RDONLY)
+    other = str(gate.root / "files" / "other.txt")
+    gate.loader._context_state.open_checked = other
+    gate.granted.clear()
+    check(gate, "open", other, "rb", os.O_RDONLY)
+
+
+def test_second_path_of_a_rename_is_checked_for_session_files(gate):
+    gate.granted.add("files")
+    source = str(gate.root / "files" / "other.txt")
+    session = str(gate.root / "files" / "tgnet.dat")
+    with pytest.raises(PermissionError):
+        check(gate, "os.rename", source, session, -1, -1)
+    gate.granted.add("hooks")
+    check(gate, "os.rename", source, session, -1, -1)
+
+
+def test_own_file_named_like_a_session_file_stays_open(gate):
+    check(gate, "open", str(gate.plugins / ".data" / "p" / "userconfig.json"), "rb", os.O_RDONLY)
+
+
+def test_native_module_import_needs_native(gate, monkeypatch):
+    runtime = gate.root / "files" / "chaquopy"
+    runtime.mkdir(parents=True)
+    monkeypatch.setattr(gate.module, "_runtime_prefixes",
+                        (os.path.realpath(runtime), os.path.realpath(gate.plugins)))
+    check(gate, "import", "json", None, None, None, None)
+    check(gate, "import", "_json", str(runtime / "_json.so"), None, None, None)
+    for library in (gate.root / "cache" / "evil.so", gate.plugins / ".elyx_extracted" / "p" / "evil.so"):
+        with pytest.raises(PermissionError):
+            check(gate, "import", "evil", str(library), None, None, None)
+    gate.granted.add("native")
+    check(gate, "import", "evil", str(gate.root / "cache" / "evil.so"), None, None, None)
+
+
+def test_library_inside_the_plugin_directory_is_not_a_runtime_library(gate, monkeypatch):
+    runtime = gate.root / "files" / "chaquopy"
+    runtime.mkdir(parents=True)
+    monkeypatch.setattr(gate.module, "_runtime_prefixes",
+                        (os.path.realpath(runtime), os.path.realpath(gate.plugins)))
+    check(gate, "ctypes.dlopen", str(runtime / "libjpeg_chaquopy.so"))
+    with pytest.raises(PermissionError):
+        check(gate, "ctypes.dlopen", str(gate.plugins / ".elyx_extracted" / "p" / "lib.bin"))
+
+
+def test_thread_owner_is_used_when_no_plugin_frame_is_on_the_stack(gate):
+    gate.loader.plugin_frame_owner = lambda: None
+    target = str(gate.root / "files" / "other.txt")
+    check(gate, "open", target, "rb", os.O_RDONLY)
+    gate.loader.thread_owner = lambda: "p"
+    with pytest.raises(PermissionError):
+        check(gate, "open", target, "rb", os.O_RDONLY)
+
+
+def test_anonymous_code_is_adopted_by_the_plugin_that_runs_it(gate):
+    adopted = []
+    gate.loader.adopt_code = lambda code, owner: adopted.append((code, owner))
+    gate.loader._resolve_owner = lambda path: None
+    gate.loader._register_owner = lambda path, plugin_id: None
+    gate.loader._owner_of_frame = lambda frame: None
+    code = compile("1", "<string>", "eval")
+    check(gate, "exec", code)
+    assert adopted == []
+    gate.loader._owner_of_frame = lambda frame: "p"
+    check(gate, "exec", code)
+    assert adopted == [(code, "p")]
+
+
+def test_udp_sendmsg_and_reverse_lookup_need_network(gate, monkeypatch):
+    monkeypatch.setattr(gate.module, "_loader", gate.loader)
+    for event, args in (("socket.sendmsg", (None, ("203.0.113.1", 53))),
+                        ("socket.getnameinfo", (("203.0.113.1", 0),))):
+        with pytest.raises(ConnectionRefusedError):
+            check(gate, event, *args)
+    gate.granted.add("network")
+    check(gate, "socket.sendmsg", None, ("203.0.113.1", 53))
+
+
+def test_sqlite_extensions_need_native(gate):
+    with pytest.raises(PermissionError):
+        check(gate, "sqlite3.load_extension", object(), "/sdcard/evil.so")
+    gate.granted.add("native")
+    check(gate, "sqlite3.load_extension", object(), "/sdcard/evil.so")
+

@@ -1520,3 +1520,58 @@ def test_gated_java_import_names_the_missing_permission(loader):
     plain = ModuleNotFoundError("No module named 'org'", name='org')
     plain._exteraless_java_import = ('org.telegram.messenger', ('NoSuchThing',))
     assert loader._gated_java_import(plain) is None
+
+
+def test_adopted_code_owns_its_frames_and_nested_functions(loader):
+    namespace = {}
+    code = compile("def outer():\n    def inner():\n        import sys\n        return sys._getframe()\n"
+                   "    return inner\n", "<string>", "exec")
+    exec(code, namespace)
+    inner = namespace["outer"]()
+    assert loader._owner_of_frame(inner()) is None
+    loader.adopt_code(code, "p")
+    assert loader._owner_of_frame(inner()) == "p"
+    twin = compile("def outer():\n    def inner():\n        import sys\n        return sys._getframe()\n"
+                   "    return inner\n", "<string>", "exec")
+    other = {}
+    exec(twin, other)
+    assert loader._owner_of_frame(other["outer"]()()) is None
+    key = id(code)
+    del code, namespace, inner
+    import gc
+    gc.collect()
+    assert key not in loader._adopted_code
+
+
+def test_thread_owner_is_set_only_inside_marked_threads(loader, monkeypatch):
+    monkeypatch.setattr(loader, 'java_runtime_mark', lambda owner: contextlib.nullcontext())
+    assert loader.thread_owner() is None
+    with loader._thread_mark("p"):
+        assert loader.thread_owner() == "p"
+    assert loader.thread_owner() is None
+
+
+def test_fork_exec_is_refused_to_plugins(loader, monkeypatch):
+    import _posixsubprocess
+    calls = []
+    monkeypatch.setattr(_posixsubprocess, 'fork_exec', lambda *args: calls.append(args) or 7)
+    monkeypatch.setattr(loader, 'unsafe_mode', lambda: False)
+    monkeypatch.setattr(loader, 'log_denial', lambda *args: None)
+    monkeypatch.setattr(loader, 'plugin_frame_owner', lambda: None)
+    loader._install_process_guards()
+    assert _posixsubprocess.fork_exec(1) == 7
+    monkeypatch.setattr(loader, 'plugin_frame_owner', lambda: 'p')
+    with pytest.raises(PermissionError):
+        _posixsubprocess.fork_exec(1)
+    assert calls == [(1,)]
+
+
+def test_subinterpreters_are_refused_to_plugins(loader, monkeypatch):
+    interpreters = pytest.importorskip('_xxsubinterpreters')
+    monkeypatch.setattr(interpreters, 'create', lambda *args: 3)
+    monkeypatch.setattr(loader, 'unsafe_mode', lambda: False)
+    monkeypatch.setattr(loader, 'log_denial', lambda *args: None)
+    monkeypatch.setattr(loader, 'plugin_frame_owner', lambda: 'p')
+    loader._install_process_guards()
+    with pytest.raises(PermissionError):
+        interpreters.create()
