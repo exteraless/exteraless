@@ -516,3 +516,112 @@ def test_lifecycle_plugin_context(env):
         assert lifecycle.get_scope() is not owned
     finally:
         lifecycle.stop('ctx_plugin_1465')
+
+
+_SCOPE_ID = 'test_sdk_1465_parity'
+
+
+def test_click_listeners_do_not_pin_closures(env):
+    import gc
+    import weakref
+    lifecycle = env.lifecycle
+    scope = lifecycle.begin(_SCOPE_ID)
+    try:
+        calls = []
+
+        class Payload:
+            pass
+
+        payload = Payload()
+        ref = weakref.ref(payload)
+
+        def on_click(view, payload=payload):
+            calls.append(view)
+
+        click = env.android.OnClickListener(on_click)
+        long_click = env.android.OnLongClickListener(lambda view: calls.append(('long', view)))
+        assert isinstance(click._exteraless_fn, lifecycle.ManagedCallback)
+        assert click._exteraless_fn.scope is scope
+        assert scope._callbacks == {}
+        click.onClick('v')
+        assert long_click.onLongClick('w') is True
+        assert calls == ['v', ('long', 'w')]
+        del on_click, payload, click
+        gc.collect()
+        assert ref() is None
+        survivor = env.android.OnClickListener(lambda view: calls.append('late'))
+        late_long = env.android.OnLongClickListener(lambda view: calls.append('late_long'))
+        scope.close()
+        survivor.onClick('x')
+        late_long.onLongClick('y')
+        env.android.OnClickListener(lambda view: calls.append('after')).onClick('z')
+        assert calls == ['v', ('long', 'w')]
+    finally:
+        lifecycle.stop(_SCOPE_ID)
+
+
+def test_request_callback_does_not_pin_and_suppresses_after_close(env):
+    import gc
+    import weakref
+    lifecycle = env.lifecycle
+    scope = lifecycle.begin(_SCOPE_ID)
+    try:
+        got = []
+
+        class Payload:
+            pass
+
+        payload = Payload()
+        ref = weakref.ref(payload)
+        callback = env.client.RequestCallback(lambda r, e, payload=payload: got.append((r, e)), account=0)
+        assert isinstance(callback._fn, lifecycle.ManagedCallback)
+        assert scope._callbacks == {}
+        del payload, callback
+        gc.collect()
+        assert ref() is None
+        answered = env.client.RequestCallback(lambda r, e: got.append((r, e)), account=0)
+        answered.run('resp', None)
+        late = env.client.RequestCallback(lambda r, e: got.append(('late', r)), account=0)
+        scope.close()
+        late.run('resp', None)
+        assert got == [('resp', None)]
+    finally:
+        lifecycle.stop(_SCOPE_ID)
+
+
+def test_start_observing_is_cleaned_up_on_unload(env, monkeypatch):
+    lifecycle = env.lifecycle
+    scope = lifecycle.begin(_SCOPE_ID)
+    events = []
+
+    class Center:
+        def __init__(self, account):
+            self.account = account
+
+        def addObserver(self, observer, notification_id):
+            events.append(('add', self.account, notification_id))
+
+        def removeObserver(self, observer, notification_id):
+            events.append(('remove', self.account, notification_id))
+
+    monkeypatch.setattr(env.client, 'get_notification_center', lambda account=None: Center(account))
+
+    class Delegate(env.client.NotificationCenterDelegate):
+        def didReceivedNotification(self, id, account, args):
+            pass
+
+    try:
+        delegate = Delegate()
+        delegate.start_observing(5, account=1)
+        delegate.start_observing(6, account=2)
+        delegate.start_observing(7, account=1)
+        delegate.start_observing(7, account=1)
+        delegate.stop_observing(7, account=1)
+        assert len(scope._cleanups) == 2
+        assert events[-1] == ('remove', 1, 7)
+        del events[:]
+        lifecycle.stop(_SCOPE_ID)
+        assert sorted(events) == [('remove', 1, 5), ('remove', 2, 6)]
+        assert delegate.__dict__['_exteraless_observers'] == {}
+    finally:
+        lifecycle.stop(_SCOPE_ID)

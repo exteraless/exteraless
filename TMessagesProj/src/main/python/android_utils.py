@@ -198,14 +198,15 @@ def R(fn):
     return _listener("java.lang.Runnable", "run", fn)
 
 
-def _bound(fn, task=False, once=False):
+def _bound(fn, task=False, once=False, track=True):
     if fn is None or not callable(fn):
         return fn
     try:
         lifecycle = _internal("lifecycle")
         if isinstance(fn, lifecycle.ManagedCallback):
             return fn
-        callback = lifecycle.bind_task(fn, once=once) if task else lifecycle.bind(fn, once=once)
+        callback = lifecycle.bind_task(fn, once=once, track=track) if task \
+            else lifecycle.bind(fn, once=once, track=track)
     except Exception:
         return fn
     return callback if callback.scope is not None else fn
@@ -251,7 +252,7 @@ class OnClickListener(_proxy_base("android.view.View$OnClickListener")):
 
     def __init__(self, fn=None):
         super().__init__()
-        self._exteraless_fn = _bound(fn)
+        self._exteraless_fn = _bound(fn, track=False)
 
     def onClick(self, view):
         safe_call(self._exteraless_fn, view)
@@ -265,7 +266,7 @@ class OnLongClickListener(_proxy_base("android.view.View$OnLongClickListener")):
 
     def __init__(self, fn=None):
         super().__init__()
-        self._exteraless_fn = _bound(fn)
+        self._exteraless_fn = _bound(fn, track=False)
 
     def onLongClick(self, view):
         result = _guarded_call(self._exteraless_fn, view)
@@ -276,12 +277,12 @@ class OnLongClickListener(_proxy_base("android.view.View$OnLongClickListener")):
 
 def OnTouchListener(fn):
     """android.view.View.OnTouchListener proxy; fn(view, event) must return bool."""
-    return _listener("android.view.View$OnTouchListener", "onTouch", fn, bool)
+    return _listener("android.view.View$OnTouchListener", "onTouch", _bound(fn, track=False), bool)
 
 
 def OnKeyListener(fn):
     """android.view.View.OnKeyListener proxy; fn(view, key_code, event) -> bool."""
-    return _listener("android.view.View$OnKeyListener", "onKey", fn, bool)
+    return _listener("android.view.View$OnKeyListener", "onKey", _bound(fn, track=False), bool)
 
 
 _seek_bar_listener_class = None
@@ -311,9 +312,9 @@ def OnSeekBarChangeListener(on_progress_changed, on_start=None, on_stop=None):
 
         cls = _seek_bar_listener_class = _Listener
     listener = cls()
-    listener._exteraless_progress = on_progress_changed
-    listener._exteraless_start = on_start
-    listener._exteraless_stop = on_stop
+    listener._exteraless_progress = _bound(on_progress_changed, track=False)
+    listener._exteraless_start = _bound(on_start, track=False)
+    listener._exteraless_stop = _bound(on_stop, track=False)
     return listener
 
 

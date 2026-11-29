@@ -113,7 +113,8 @@ class PluginScope:
 
 class ManagedCallback:
     def __init__(self, fn: Optional[Callable], scope: Optional[PluginScope] = None,
-                 once: bool = False, allow_stopped: bool = False, cleanup_task: bool = False):
+                 once: bool = False, allow_stopped: bool = False, cleanup_task: bool = False,
+                 track: bool = True):
         self.fn = fn
         self.scope = scope
         self.allow_stopped = bool(allow_stopped)
@@ -123,9 +124,12 @@ class ManagedCallback:
         self._finished = False
         self._cancel_fn: Optional[Callable[[], Any]] = None
         self._lock = threading.RLock()
-        if scope is not None and not self.allow_stopped and not scope._attach(self):
-            self._cancelled = True
-            self.fn = None
+        self.tracked = bool(track)
+        if scope is not None and not self.allow_stopped:
+            attached = scope._attach(self) if self.tracked else not scope.stopped
+            if not attached:
+                self._cancelled = True
+                self.fn = None
 
     @property
     def cancelled(self) -> bool:
@@ -153,7 +157,7 @@ class ManagedCallback:
             self._run_cancel(cancel)
 
     def _detach(self) -> None:
-        if self.scope is not None:
+        if self.scope is not None and self.tracked:
             self.scope._detach(self)
 
     def _drop(self) -> None:
@@ -403,27 +407,36 @@ def capture_scope(fn: Optional[Callable] = None) -> Optional[PluginScope]:
     return get_scope()
 
 
-def bind(fn: Callable, *, once: bool = False) -> ManagedCallback:
+def bind(fn: Callable, *, once: bool = False, track: bool = True,
+         scope: Optional[PluginScope] = None) -> ManagedCallback:
     if isinstance(fn, ManagedCallback):
         return fn
-    return ManagedCallback(fn, capture_scope(fn), once)
+    if scope is None:
+        scope = capture_scope(fn)
+    return ManagedCallback(fn, scope, once, track=track)
 
 
-def bind_task(fn: Callable, *, once: bool = False, scope: Optional[PluginScope] = None) -> ManagedCallback:
+def gate(fn: Callable, *, once: bool = False, scope: Optional[PluginScope] = None) -> ManagedCallback:
+    return bind(fn, once=once, track=False, scope=scope)
+
+
+def bind_task(fn: Callable, *, once: bool = False, scope: Optional[PluginScope] = None,
+              track: bool = True) -> ManagedCallback:
     if isinstance(fn, ManagedCallback):
         return fn
     if scope is None:
         scope = capture_scope(fn)
     allow_stopped = scope is not None and _cleanup_scope.get() is scope
-    return ManagedCallback(fn, scope, once, allow_stopped=allow_stopped, cleanup_task=allow_stopped)
+    return ManagedCallback(fn, scope, once, allow_stopped=allow_stopped, cleanup_task=allow_stopped,
+                           track=track)
 
 
-def bind_request(fn: Callable) -> ManagedCallback:
+def bind_request(fn: Callable, *, track: bool = True) -> ManagedCallback:
     if isinstance(fn, ManagedCallback):
         return fn
     scope = capture_scope(fn)
     allow_stopped = scope is not None and _cleanup_requests.get() is scope
-    return ManagedCallback(fn, scope, once=True, allow_stopped=allow_stopped)
+    return ManagedCallback(fn, scope, once=True, allow_stopped=allow_stopped, track=track)
 
 
 @contextmanager

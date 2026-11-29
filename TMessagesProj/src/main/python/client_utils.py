@@ -241,7 +241,7 @@ def _bind_task(fn, owner=None):
 
 def _bind_request(fn):
     try:
-        return _internal("lifecycle").bind_request(fn)
+        return _internal("lifecycle").bind_request(fn, track=False)
     except Exception:
         return fn
 
@@ -1234,10 +1234,80 @@ class NotificationCenterDelegate(_notification_delegate_base()):
 
     def start_observing(self, notification_id: int, account=None):
         """addObserver(self) on the account's NotificationCenter."""
-        get_notification_center(account).addObserver(self.java, int(notification_id))
+        resolved = _resolve_account(account, "get_notification_center")
+        nid = int(notification_id)
+        get_notification_center(resolved).addObserver(self.java, nid)
+        _track_observer(self, resolved, nid)
         return self
 
     def stop_observing(self, notification_id: int, account=None):
         """removeObserver(self) on the account's NotificationCenter."""
-        get_notification_center(account).removeObserver(self.java, int(notification_id))
+        resolved = _resolve_account(account, "get_notification_center")
+        nid = int(notification_id)
+        _untrack_observer(self, resolved, nid)
+        get_notification_center(resolved).removeObserver(self.java, nid)
         return self
+
+
+_observer_lock = threading.RLock()
+
+
+def _observer_handles(delegate):
+    handles = delegate.__dict__.get("_exteraless_observers")
+    if handles is None:
+        handles = delegate.__dict__.setdefault("_exteraless_observers", {})
+    return handles
+
+
+def _remove_observer_on_main(delegate, account, notification_id):
+    def remove():
+        get_notification_center(account).removeObserver(delegate.java, notification_id)
+
+    try:
+        looper = _jclass("android.os.Looper")
+        on_main = looper.myLooper() == looper.getMainLooper()
+    except Exception:
+        on_main = True
+    if on_main:
+        remove()
+        return
+    from android_utils import run_on_ui_thread
+    run_on_ui_thread(remove)
+
+
+def _track_observer(delegate, account, notification_id):
+    try:
+        lifecycle = _internal("lifecycle")
+        handler = getattr(delegate, "didReceivedNotification", None)
+        scope = lifecycle.capture_scope(handler)
+    except Exception:
+        return
+    if scope is None:
+        return
+    key = (account, notification_id)
+    with _observer_lock:
+        handles = _observer_handles(delegate)
+        if key in handles:
+            return
+        handles[key] = None
+
+    def cleanup():
+        with _observer_lock:
+            _observer_handles(delegate).pop(key, None)
+        _remove_observer_on_main(delegate, account, notification_id)
+
+    handle = scope.register_cleanup(cleanup)
+    with _observer_lock:
+        handles = _observer_handles(delegate)
+        if key in handles and handles[key] is None:
+            handles[key] = handle
+
+
+def _untrack_observer(delegate, account, notification_id):
+    with _observer_lock:
+        handle = _observer_handles(delegate).pop((account, notification_id), None)
+    if handle is not None:
+        try:
+            handle()
+        except Exception:
+            pass
