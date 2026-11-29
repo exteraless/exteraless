@@ -52,7 +52,6 @@
     <string name="PluginsPythonSdkInfo">El SDK viene incluido en la app, así que no hay nada que descargar ni actualizar.</string>
     <string name="PluginsLinks">Enlaces</string>
     <string name="PluginsDocumentation">Documentación</string>
-    <string name="PluginsTrusted">Plugins de confianza</string>
     <string name="PluginsPoweredBy">Con tecnología de Chaquopy.</string>
     <string name="PluginsEmptyHint">Puedes encontrar plugins en @exteraPlugins.</string>
     <string name="PluginsNotFound">No se encontraron plugins</string>

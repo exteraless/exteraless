@@ -54,7 +54,6 @@
     <string name="PluginsPythonSdkInfo">حزمة SDK مضمّنة في التطبيق، فلا حاجة إلى تنزيل أو تحديث أي شيء.</string>
     <string name="PluginsLinks">الروابط</string>
     <string name="PluginsDocumentation">التوثيق</string>
-    <string name="PluginsTrusted">الإضافات الموثوقة</string>
     <string name="PluginsPoweredBy">مدعوم بواسطة Chaquopy.</string>
     <string name="PluginsEmptyHint">يمكنك العثور على الإضافات في @exteraPlugins.</string>
     <string name="PluginsNotFound">لم يُعثر على إضافات</string>

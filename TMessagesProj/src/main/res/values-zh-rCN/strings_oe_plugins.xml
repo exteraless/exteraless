@@ -52,7 +52,6 @@
     <string name="PluginsPythonSdkInfo">SDK 已随应用一同打包，无需下载或更新。</string>
     <string name="PluginsLinks">链接</string>
     <string name="PluginsDocumentation">文档</string>
-    <string name="PluginsTrusted">受信任的插件</string>
     <string name="PluginsPoweredBy">由 Chaquopy 提供支持。</string>
     <string name="PluginsEmptyHint">你可以在 @exteraPlugins 中找到插件。</string>
     <string name="PluginsNotFound">未找到插件</string>

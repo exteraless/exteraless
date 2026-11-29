@@ -52,7 +52,6 @@
     <string name="PluginsPythonSdkInfo">SDK jest dołączone do aplikacji, więc nie ma czego pobierać ani aktualizować.</string>
     <string name="PluginsLinks">Linki</string>
     <string name="PluginsDocumentation">Dokumentacja</string>
-    <string name="PluginsTrusted">Zaufane wtyczki</string>
     <string name="PluginsPoweredBy">Napędzane przez Chaquopy.</string>
     <string name="PluginsEmptyHint">Wtyczki znajdziesz na @exteraPlugins.</string>
     <string name="PluginsNotFound">Nie znaleziono wtyczek</string>
