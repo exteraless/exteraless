@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.R;
@@ -329,10 +330,30 @@ public class DoubleTapCell extends LinearLayout {
             imageDrawable.attach();
         }
 
-        public static SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow selectAnimatedEmojiDialog;
+        private static SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow selectAnimatedEmojiDialog;
+
+        public static void dismissPopup() {
+            SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow popup = selectAnimatedEmojiDialog;
+            selectAnimatedEmojiDialog = null;
+            if (popup != null) {
+                try {
+                    popup.dismiss();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+        }
 
         public static void showSelectStatusDialog(SetReactionCell cell, BaseFragment fragment) {
             if (selectAnimatedEmojiDialog != null) {
+                View content = selectAnimatedEmojiDialog.getContentView();
+                if (selectAnimatedEmojiDialog.isShowing() && content != null && content.isAttachedToWindow()
+                        && fragment != null && fragment.getParentActivity() != null && !fragment.getParentActivity().isFinishing()) {
+                    return;
+                }
+                dismissPopup();
+            }
+            if (fragment == null || fragment.getContext() == null) {
                 return;
             }
             final SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[] popup = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[1];
@@ -401,7 +422,9 @@ public class DoubleTapCell extends LinearLayout {
                 @Override
                 public void dismiss() {
                     super.dismiss();
-                    selectAnimatedEmojiDialog = null;
+                    if (selectAnimatedEmojiDialog == this) {
+                        selectAnimatedEmojiDialog = null;
+                    }
                 }
             };
             popup[0].showAsDropDown(cell, 0, yoff, Gravity.TOP | Gravity.RIGHT);

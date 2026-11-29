@@ -239,6 +239,18 @@ public class WeatherSettingsActivity extends BaseNekoSettingsActivity {
             }
 
             @Override
+            protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                avatarImage.onAttachedToWindow();
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                super.onDetachedFromWindow();
+                avatarImage.onDetachedFromWindow();
+            }
+
+            @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 pin.setBounds(0, 0, AndroidUtilities.dp(62), AndroidUtilities.dp(85));
                 pin.draw(canvas);

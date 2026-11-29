@@ -429,6 +429,7 @@ public final class FeedStore {
         if (!removed) {
             return false;
         }
+        identityMap.prune(Math.max(2000, limit * 4));
         if (messages.isEmpty()) {
             oldestCursor.set(0, 0L, 0);
         } else {

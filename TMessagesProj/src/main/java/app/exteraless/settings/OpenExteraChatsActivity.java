@@ -402,6 +402,12 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public void onFragmentDestroy() {
+        DoubleTapCell.SetReactionCell.dismissPopup();
+        super.onFragmentDestroy();
+    }
+
+    @Override
     protected List<CollapsibleGroup> collapsibleGroups() {
         if (screen != SCREEN_HIDING) {
             return super.collapsibleGroups();

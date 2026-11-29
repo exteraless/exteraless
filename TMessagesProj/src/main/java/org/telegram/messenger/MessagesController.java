@@ -137,6 +137,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import me.vkryl.core.BitwiseUtils;
@@ -15002,10 +15003,23 @@ public class MessagesController extends BaseController implements NotificationCe
         MessageObject.updateReactions(message, reactions);
     }
 
+    private static final int MAX_REACTION_RELOAD_GENS = 256;
     private final ConcurrentHashMap<String, Integer> reactionReloadGen = new ConcurrentHashMap<>();
+    private final AtomicInteger reactionReloadSeq = new AtomicInteger();
 
     private int nextReactionReloadGen(long dialogId, long topicId) {
-        return reactionReloadGen.merge(dialogId + "_" + topicId, 1, Integer::sum);
+        final int gen = reactionReloadSeq.incrementAndGet();
+        reactionReloadGen.put(dialogId + "_" + topicId, gen);
+        pruneReactionReloadGens(gen);
+        return gen;
+    }
+
+    private void pruneReactionReloadGens(int latest) {
+        if (reactionReloadGen.size() <= MAX_REACTION_RELOAD_GENS) {
+            return;
+        }
+        final int oldest = latest - MAX_REACTION_RELOAD_GENS;
+        reactionReloadGen.values().removeIf(gen -> gen - oldest <= 0);
     }
 
     private void invalidateReactionReloads(long dialogId, long topicId) {
@@ -15014,9 +15028,10 @@ public class MessagesController extends BaseController implements NotificationCe
             final String prefix = dialogId + "_";
             for (String key : reactionReloadGen.keySet()) {
                 if (key.startsWith(prefix)) {
-                    reactionReloadGen.merge(key, 1, Integer::sum);
+                    reactionReloadGen.put(key, reactionReloadSeq.incrementAndGet());
                 }
             }
+            pruneReactionReloadGens(reactionReloadSeq.get());
         }
     }
 

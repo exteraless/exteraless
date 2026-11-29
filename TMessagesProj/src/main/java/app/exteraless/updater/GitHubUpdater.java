@@ -40,6 +40,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import tw.nekomimi.nekogram.helpers.remote.UpdateHelper;
+import tw.nekomimi.nekogram.utils.HttpClient;
 import xyz.nextalone.nagram.NaConfig;
 
 public final class GitHubUpdater {
@@ -89,7 +90,8 @@ public final class GitHubUpdater {
         if (client == null) {
             synchronized (GitHubUpdater.class) {
                 if (client == null) {
-                    client = new OkHttpClient.Builder()
+                    client = HttpClient.INSTANCE.getInstance().newBuilder()
+                            .callTimeout(0, TimeUnit.SECONDS)
                             .connectTimeout(20, TimeUnit.SECONDS)
                             .readTimeout(60, TimeUnit.SECONDS)
                             .build();

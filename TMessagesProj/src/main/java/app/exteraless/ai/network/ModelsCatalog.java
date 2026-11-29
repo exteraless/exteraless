@@ -21,6 +21,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
+import tw.nekomimi.nekogram.utils.HttpClient;
 
 public final class ModelsCatalog {
 
@@ -132,7 +133,8 @@ public final class ModelsCatalog {
         if (httpClient == null) {
             synchronized (ModelsCatalog.class) {
                 if (httpClient == null) {
-                    httpClient = new OkHttpClient.Builder()
+                    httpClient = HttpClient.INSTANCE.getInstance().newBuilder()
+                            .callTimeout(0, TimeUnit.SECONDS)
                             .connectTimeout(20, TimeUnit.SECONDS)
                             .readTimeout(30, TimeUnit.SECONDS)
                             .build();

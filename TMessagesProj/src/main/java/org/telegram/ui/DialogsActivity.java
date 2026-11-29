@@ -722,6 +722,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private CharSequence sharedTextSeed;
     private ShareTopView shareTopView;
     private Runnable shareLinkSearchRunnable;
+    private NotificationCenter.NotificationCenterDelegate selectAllObserver;
+
+    private void removeSelectAllObserver() {
+        if (selectAllObserver != null) {
+            NotificationCenter.getInstance(currentAccount).removeObserver(selectAllObserver, NotificationCenter.dialogsNeedReload);
+            selectAllObserver = null;
+        }
+    }
 
     private ArrayList<Long> selectedDialogs = new ArrayList<>();
     public boolean notify = true;
@@ -3133,6 +3141,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        removeSelectAllObserver();
         if (observersGroup != null) {
             observersGroup.removeAllObservers();
             observersGroup = null;
@@ -4178,17 +4187,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (getMessagesController().isDialogsEndReached(folderId)) {
                         selectAllAction.run();
                     } else {
-                        NotificationCenter.getInstance(currentAccount).addObserver(new NotificationCenter.NotificationCenterDelegate() {
+                        removeSelectAllObserver();
+                        selectAllObserver = new NotificationCenter.NotificationCenterDelegate() {
                             @Override
                             public void didReceivedNotification(int id, int account, Object... args) {
                                 if (id == NotificationCenter.dialogsNeedReload) {
+                                    final NotificationCenter.NotificationCenterDelegate observer = this;
                                     AndroidUtilities.runOnUIThread(() -> {
-                                        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.dialogsNeedReload);
+                                        if (selectAllObserver != observer) {
+                                            return;
+                                        }
+                                        removeSelectAllObserver();
+                                        if (isFinished || fragmentView == null) {
+                                            return;
+                                        }
                                         selectAllAction.run();
                                     });
                                 }
                             }
-                        }, NotificationCenter.dialogsNeedReload);
+                        };
+                        NotificationCenter.getInstance(currentAccount).addObserver(selectAllObserver, NotificationCenter.dialogsNeedReload);
                         checkListLoad(viewPages[0], 0, viewPages[0].dialogsAdapter.getCurrentCount(), true);
                     }
                 }

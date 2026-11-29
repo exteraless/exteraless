@@ -4,6 +4,9 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -16,7 +19,7 @@ final class FeedMessageIdentityMap {
 
     private static final int FIRST_GENERATED_ID = Integer.MAX_VALUE - 10;
 
-    private final HashMap<MessageCompositeID, Integer> generatedIds = new HashMap<>();
+    private final LinkedHashMap<MessageCompositeID, Integer> generatedIds = new LinkedHashMap<>();
     private final ConcurrentHashMap<Integer, MessageCompositeID> realIdsByGeneratedId = new ConcurrentHashMap<>();
     private final HashMap<MessageCompositeID, MessageObject> messagesByRealId = new HashMap<>();
     private final HashMap<GroupKey, MessageObject> primaryByGroup = new HashMap<>();
@@ -201,6 +204,20 @@ final class FeedMessageIdentityMap {
                 primaryByGroup.put(groupKey, messageObject);
             }
         }
+    }
+
+    public void prune(int maxEntries) {
+        if (generatedIds.size() <= maxEntries && realIdsByGeneratedId.size() <= maxEntries) {
+            return;
+        }
+        Iterator<Map.Entry<MessageCompositeID, Integer>> iterator = generatedIds.entrySet().iterator();
+        while (generatedIds.size() > maxEntries && iterator.hasNext()) {
+            Map.Entry<MessageCompositeID, Integer> entry = iterator.next();
+            if (!messagesByRealId.containsKey(entry.getKey())) {
+                iterator.remove();
+            }
+        }
+        realIdsByGeneratedId.entrySet().removeIf(entry -> !generatedIds.containsKey(entry.getValue()));
     }
 
     public long resolveRealDialogId(int generatedId) {

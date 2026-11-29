@@ -29,9 +29,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -130,7 +132,7 @@ public final class OnlineLyrics {
     };
     private static final int LRCLIB_INDEX = 2;
     private static final int LRCMUX_INDEX = 3;
-    private static final ExecutorService workers = Executors.newCachedThreadPool();
+    private static final ExecutorService workers = createWorkers();
     private static final int MAX_DURATION_DIFF = 3;
     private static final int MAX_FALLBACK_DURATION_DIFF = 5;
     private static final int ALIGN_WINDOW = 4;
@@ -231,11 +233,35 @@ public final class OnlineLyrics {
         });
     }
 
+    private static ExecutorService createWorkers() {
+        AtomicInteger counter = new AtomicInteger();
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(SOURCES.length, SOURCES.length, 30, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(), runnable -> {
+                    Thread thread = new Thread(runnable, "lyrics-" + counter.incrementAndGet());
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        executor.allowCoreThreadTimeOut(true);
+        return executor;
+    }
+
     private static Lyrics resolve(Query q, boolean[] failed) {
         ArrayList<Future<Found>> tasks = new ArrayList<>(SOURCES.length);
-        for (Source source : SOURCES) {
-            tasks.add(workers.submit(() -> source.request(q)));
+        try {
+            for (Source source : SOURCES) {
+                tasks.add(workers.submit(() -> source.request(q)));
+            }
+            return collect(q, tasks, failed);
+        } finally {
+            for (Future<Found> task : tasks) {
+                if (!task.isDone()) {
+                    task.cancel(true);
+                }
+            }
         }
+    }
+
+    private static Lyrics collect(Query q, ArrayList<Future<Found>> tasks, boolean[] failed) {
         Found[] found = new Found[SOURCES.length];
         long deadline = SystemClock.elapsedRealtime() + RESOLVE_TIMEOUT_MS;
         for (int i = 0; i < SOURCES.length; i++) {
@@ -840,6 +866,9 @@ public final class OnlineLyrics {
         Exception failure = null;
         long delay = 0;
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException();
+            }
             if (delay > 0) {
                 Thread.sleep(delay);
             }
