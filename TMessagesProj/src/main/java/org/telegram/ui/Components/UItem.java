@@ -964,6 +964,40 @@ public class UItem extends AdapterWithDiffUtils.Item implements Cloneable {
             }
         };
 
+        public static void refresh(UItemFactory factory) {
+            if (factoryInstances == null) factoryInstances = new HashMap<>();
+            if (factories == null) factories = new LongSparseArray<>();
+            final Class factoryClass = factory.getClass();
+            if (factoryInstances.get(factoryClass) == factory) {
+                return;
+            }
+            factoryInstances.put(factoryClass, factory);
+            for (int i = 0; i < factories.size(); i++) {
+                UItemFactory<?> registered = factories.valueAt(i);
+                if (registered != null && registered.getClass() == factoryClass) {
+                    factories.setValueAt(i, factory);
+                }
+            }
+            factories.put(factory.viewType, factory);
+        }
+
+        public static void unregister(Class<?> factoryClass) {
+            if (factoryClass == null) {
+                return;
+            }
+            if (factoryInstances != null) {
+                factoryInstances.remove(factoryClass);
+            }
+            if (factories != null) {
+                for (int i = factories.size() - 1; i >= 0; i--) {
+                    UItemFactory<?> registered = factories.valueAt(i);
+                    if (registered == null || registered.getClass() == factoryClass) {
+                        factories.removeAt(i);
+                    }
+                }
+            }
+        }
+
         public final int viewType;
 
         private ArrayList<V> cache;

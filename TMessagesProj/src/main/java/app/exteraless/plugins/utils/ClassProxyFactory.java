@@ -113,7 +113,9 @@ public final class ClassProxyFactory {
     private static final Random RANDOM = new Random();
     private static final AtomicLong UNIQUE_KEYS = new AtomicLong();
 
-    private static volatile ClassLoader sharedGeneratedClassLoader;
+    private static final String NO_OWNER = "";
+    private static final ConcurrentHashMap<String, ClassLoader> PLUGIN_LOADERS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<LegacyKey, String> LEGACY_CLASSES = new ConcurrentHashMap<>();
 
     private static final TypeId<ClassProxyFactory> SELF_ID = TypeId.get(ClassProxyFactory.class);
     private static final TypeId<TypeHelper> HELPER_ID = TypeId.get(TypeHelper.class);
@@ -379,9 +381,7 @@ public final class ClassProxyFactory {
     public static boolean needsHooks(String specJson) {
         try {
             JSONObject spec = new JSONObject(specJson);
-            ClassLoader loader = sharedGeneratedClassLoader != null
-                    ? sharedGeneratedClassLoader : appClassLoader();
-            return needsHooks(resolveTypeName(optString(spec, "superclass", "java.lang.Object"), loader));
+            return needsHooks(resolveAcrossLoaders(optString(spec, "superclass", "java.lang.Object")));
         } catch (Throwable t) {
             return true;
         }
@@ -532,6 +532,10 @@ public final class ClassProxyFactory {
     public static void releaseAllForPlugin(String pluginId) {
         if (PluginSinkGate.refuseForeign(pluginId, "releaseAllForPlugin")) {
             return;
+        }
+        if (pluginId != null) {
+            PLUGIN_LOADERS.remove(pluginId);
+            LEGACY_CLASSES.keySet().removeIf(key -> pluginId.equals(key.owner));
         }
         Set<String> keys = PLUGIN_CLASSES.remove(pluginId);
         if (keys == null) {
@@ -818,7 +822,7 @@ public final class ClassProxyFactory {
         }
 
         JSONObject spec = new JSONObject(specJson);
-        ClassLoader resolveLoader = currentLoader();
+        ClassLoader resolveLoader = currentLoader(pluginId);
 
         String superName = optString(spec, "superclass", "java.lang.Object");
         Class<?> superclass = resolveTypeName(superName, resolveLoader);
@@ -887,6 +891,20 @@ public final class ClassProxyFactory {
                     ifaces.add(iface);
                 }
             }
+            boolean overrideAll = overrideAllByDefault && methodsToOverride == null
+                    && (methodSpecs == null || methodSpecs.isEmpty());
+            LegacyKey legacyKey = dexMakerHook == null
+                    && (methodSpecs == null || methodSpecs.isEmpty())
+                    && (fieldSpecs == null || fieldSpecs.isEmpty())
+                    ? new LegacyKey(owner, baseClass, ifaces, methodsToOverride, constructorsToOverride,
+                    customName, overrideAll, handler) : null;
+            if (legacyKey != null) {
+                String cachedKey = LEGACY_CLASSES.get(legacyKey);
+                ClassRecord cached = cachedKey != null ? CLASSES.get(cachedKey) : null;
+                if (cached != null && cached.handler != null) {
+                    return cached.clazz;
+                }
+            }
             GenerationRequest req = new GenerationRequest();
             req.pluginId = owner;
             req.classKey = owner + ":legacy-" + UNIQUE_KEYS.incrementAndGet();
@@ -897,12 +915,15 @@ public final class ClassProxyFactory {
             req.methods = legacyMethodSpecs(methodSpecs);
             req.constructors = legacyConstructors(baseClass, constructorsToOverride);
             req.legacyMethods = methodsToOverride;
-            req.overrideAll = overrideAllByDefault && methodsToOverride == null
-                    && (methodSpecs == null || methodSpecs.isEmpty());
+            req.overrideAll = overrideAll;
             req.handler = handler;
             req.hooks = dexMakerHook != null
                     ? Collections.singletonList(dexMakerHook) : Collections.emptyList();
-            return register(req, currentLoader()).clazz;
+            ClassRecord rec = register(req, currentLoader(owner));
+            if (legacyKey != null) {
+                LEGACY_CLASSES.put(legacyKey, req.classKey);
+            }
+            return rec.clazz;
         } catch (Exception e) {
             android.util.Log.e(TAG, "createProxyClass failed for plugin " + owner, e);
             FileLog.e(TAG + ": createProxyClass failed for plugin " + owner, e);
@@ -1085,11 +1106,14 @@ public final class ClassProxyFactory {
         // --- загрузка: цепочка InMemoryDexClassLoader ---
         Class<?> cls;
         synchronized (GENERATE_LOCK) {
-            ClassLoader parent = sharedGeneratedClassLoader != null
-                    ? sharedGeneratedClassLoader : appClassLoader();
+            String loaderOwner = req.pluginId != null ? req.pluginId : NO_OWNER;
+            ClassLoader parent = PLUGIN_LOADERS.get(loaderOwner);
+            if (parent == null) {
+                parent = appClassLoader();
+            }
             InMemoryDexClassLoader loader = new InMemoryDexClassLoader(ByteBuffer.wrap(dex), parent);
             cls = loader.loadClass(className);
-            sharedGeneratedClassLoader = loader;
+            PLUGIN_LOADERS.put(loaderOwner, loader);
         }
 
         ClassRecord rec = new ClassRecord(cls);
@@ -2170,9 +2194,82 @@ public final class ClassProxyFactory {
         return ClassProxyFactory.class.getClassLoader();
     }
 
-    private static ClassLoader currentLoader() {
-        ClassLoader shared = sharedGeneratedClassLoader;
-        return shared != null ? shared : appClassLoader();
+    private static ClassLoader currentLoader(String pluginId) {
+        ClassLoader loader = PLUGIN_LOADERS.get(pluginId != null ? pluginId : NO_OWNER);
+        return loader != null ? loader : appClassLoader();
+    }
+
+    private static Class<?> resolveAcrossLoaders(String name) throws Exception {
+        try {
+            return resolveTypeName(name, appClassLoader());
+        } catch (Exception e) {
+            for (ClassLoader loader : PLUGIN_LOADERS.values()) {
+                try {
+                    return resolveTypeName(name, loader);
+                } catch (Exception ignored) {
+                }
+            }
+            throw e;
+        }
+    }
+
+    private static final class LegacyKey {
+        final String owner;
+        final Class<?> baseClass;
+        final List<Class<?>> interfaces;
+        final List<Method> methods;
+        final List<Constructor<?>> constructors;
+        final String name;
+        final boolean overrideAll;
+        final Utilities.Callback3Return<Object, String, Object[], Object> handler;
+        final int hash;
+
+        LegacyKey(String owner, Class<?> baseClass, List<Class<?>> interfaces, List<Method> methods,
+                  List<Constructor<?>> constructors, String name, boolean overrideAll,
+                  Utilities.Callback3Return<Object, String, Object[], Object> handler) {
+            this.owner = owner;
+            this.baseClass = baseClass;
+            this.interfaces = interfaces != null ? new ArrayList<>(interfaces) : null;
+            this.methods = methods != null ? new ArrayList<>(methods) : null;
+            this.constructors = constructors != null ? new ArrayList<>(constructors) : null;
+            this.name = name;
+            this.overrideAll = overrideAll;
+            this.handler = handler;
+            this.hash = java.util.Objects.hash(owner, baseClass, this.interfaces, this.methods,
+                    this.constructors, name, overrideAll);
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof LegacyKey)) {
+                return false;
+            }
+            LegacyKey other = (LegacyKey) o;
+            if (hash != other.hash || overrideAll != other.overrideAll || baseClass != other.baseClass
+                    || !java.util.Objects.equals(owner, other.owner)
+                    || !java.util.Objects.equals(name, other.name)
+                    || !java.util.Objects.equals(interfaces, other.interfaces)
+                    || !java.util.Objects.equals(methods, other.methods)
+                    || !java.util.Objects.equals(constructors, other.constructors)) {
+                return false;
+            }
+            if (handler == other.handler) {
+                return true;
+            }
+            try {
+                return handler != null && handler.equals(other.handler);
+            } catch (Throwable t) {
+                return false;
+            }
+        }
     }
 
     private static boolean hasPublicField(Class<?> cls, String name) {

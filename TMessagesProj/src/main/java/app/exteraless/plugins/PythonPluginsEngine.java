@@ -354,6 +354,7 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
             return;
         }
         dropSettingsJson(plugin.id);
+        releaseSettingsFactories(plugin.id);
         if (!started) {
             return;
         }
@@ -489,7 +490,7 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
                 if (factory == null) {
                     return setting.getItem();
                 }
-                UItem.UItemFactory.setup(factory);
+                registerSettingsFactory(pluginId, factory);
                 UItem item = factory.create(PluginsController.getInstance().getPlugin(pluginId),
                         setting, setting.getFactoryArgs());
                 if (item != null) {
@@ -504,6 +505,30 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
         } finally {
             watchdog.notePluginExit(pluginId);
         }
+    }
+
+    private final ConcurrentHashMap<String, java.util.Set<Class<?>>> settingsFactories = new ConcurrentHashMap<>();
+
+    private void registerSettingsFactory(String pluginId, CustomSetting.Factory<?> factory) {
+        if (pluginId != null) {
+            settingsFactories.computeIfAbsent(pluginId, k -> ConcurrentHashMap.newKeySet()).add(factory.getClass());
+        }
+        UItem.UItemFactory.refresh(factory);
+    }
+
+    private void releaseSettingsFactories(String pluginId) {
+        if (pluginId == null) {
+            return;
+        }
+        java.util.Set<Class<?>> classes = settingsFactories.remove(pluginId);
+        if (classes == null || classes.isEmpty()) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            for (Class<?> factoryClass : classes) {
+                UItem.UItemFactory.unregister(factoryClass);
+            }
+        });
     }
 
     public boolean dispatchSettingsCustomClick(String pluginId, UItem item, View view, boolean longClick) {

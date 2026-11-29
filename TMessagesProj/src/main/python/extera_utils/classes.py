@@ -1674,6 +1674,27 @@ class ClassInterceptor(_InterceptorBase):
         target = self.pyclass if self.pyclass is not None else self.fn
         return getattr(target, "__name__", type(target).__name__)
 
+    def equals(self, other):
+        if other is self:
+            return True
+        if type(other) is not type(self) or other.pyclass is not self.pyclass:
+            return False
+        try:
+            if self.fn is not other.fn and not bool(self.fn == other.fn):
+                return False
+        except Exception:
+            return False
+        if self.kwargs.keys() != other.kwargs.keys():
+            return False
+        return all(value is other.kwargs[key] for key, value in self.kwargs.items())
+
+    def hashCode(self):
+        try:
+            target = hash(self.fn) if self.fn is not None else id(self.pyclass)
+        except Exception:
+            target = id(self.fn)
+        return int(target & 0x7FFFFFFF)
+
     def run(self, instance, method_name, args):
         try:
             raw_name = method_name or ""
