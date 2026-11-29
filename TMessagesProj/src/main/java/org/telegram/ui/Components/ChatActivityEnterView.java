@@ -11281,7 +11281,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             dictVoiceForbidden = chat != null ? !ChatObject.canSendVoice(chat) : userFull.voice_messages_forbidden; // a user's forbids both
             dictVideoAllowed = chat != null && ChatObject.canSendRoundVideo(chat) && hasRecordVideo;
         }
-        dictHoldMode = dictVoiceForbidden && sendPlainEnabled && !isLiveComment && org.telegram.ui.Dictation.Dictation.canReplaceVoice(getContext());
+        dictHoldMode = dictVoiceForbidden && sendPlainEnabled && !isLiveComment && !(NekoConfig.useChatAttachMediaMenu.Bool() && !isStories) && org.telegram.ui.Dictation.Dictation.canReplaceVoice(getContext());
         audioVideoButtonContainerForbidden = dictAvForbidden && !dictHoldMode;
         dictPinRecordPanel();
         if (dictVoiceForbidden && !dictModelsListening) { // the server's model list may come later: asked again then
