@@ -133,11 +133,18 @@ exteraGram реализованы с открытым исходным кодо�
 
 Дальше запустить workflow **Release Build**. Готовый APK лежит в артефактах прогона.
 
-### Авторы дизайна
+### Лицензии сторонних иконок
 
-Иконки и оформление, унаследованные от exteraGram, созданы его дизайнером —
-[@the8055u](https://t.me/the8055u) и студией [@BlueprintDsgn](https://t.me/BlueprintDsgn).
-Права на эти материалы принадлежат авторам.
+Встроенные наборы и UI-иконки генерируются из официальных открытых репозиториев
+скриптом [`Tools/generate_icon_packs.py`](Tools/generate_icon_packs.py) по манифесту
+[`Tools/icon_packs_manifest.json`](Tools/icon_packs_manifest.json):
+
+- [Solar Icon Set](https://github.com/480-Design/Solar-Icon-Set) от **480 Design** —
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (сконвертированы из SVG в Android VectorDrawable)
+- [Remix Icon](https://github.com/Remix-Design/RemixIcon) от **Remix-Design** —
+  [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- [Material Icons / Symbols](https://github.com/google/material-design-icons) — Apache License 2.0
+- [Simple Icons](https://github.com/simple-icons/simple-icons) — CC0 1.0
 
 ### Благодарности
 
@@ -217,8 +224,15 @@ For CI, set two repository secrets — `LOCAL_PROPERTIES` and `RELEASE_KEYSTORE`
 base64-encoded — and run the **Release Build** workflow. The APK ends up in the run
 artifacts.
 
-### Design credits
+### Third-party icon licenses
 
-Icons and visual design inherited from exteraGram are the work of its designer,
-[@the8055u](https://t.me/the8055u), and the [@BlueprintDsgn](https://t.me/BlueprintDsgn)
-studio. Rights to those materials belong to their authors.
+Built-in icon packs and standalone UI icons are generated directly from official
+open-source repositories via [`Tools/generate_icon_packs.py`](Tools/generate_icon_packs.py)
+and [`Tools/icon_packs_manifest.json`](Tools/icon_packs_manifest.json):
+
+- [Solar Icon Set](https://github.com/480-Design/Solar-Icon-Set) by **480 Design** —
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (converted from SVG to Android VectorDrawable)
+- [Remix Icon](https://github.com/Remix-Design/RemixIcon) by **Remix-Design** —
+  [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- [Material Icons / Symbols](https://github.com/google/material-design-icons) — Apache License 2.0
+- [Simple Icons](https://github.com/simple-icons/simple-icons) — CC0 1.0

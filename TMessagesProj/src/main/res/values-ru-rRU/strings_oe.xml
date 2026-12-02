@@ -25,15 +25,12 @@
     <string name="QrLoginHint">Этот код входит в аккаунт. Используйте Настройки → Устройства → Подключить устройство: тот экран проверяет код и защищает аккаунт.</string>
     <string name="QrLoginConfirm">Этот код входит в ваш аккаунт с нового устройства. Разрешайте, только если входите сами на своём устройстве.</string>
     <string name="AppIconExteraless" translatable="false">exteraless</string>
-    <string name="AppIconBlueprint" translatable="false">Blueprint</string>
+    <string name="AppIconBlueprint" translatable="false">Draft</string>
     <string name="AppIconRed" translatable="false">Red</string>
     <string name="AppIconNya" translatable="false">Nya</string>
     <string name="AppIconAyu" translatable="false">Ayu</string>
     <string name="AppIconQuack" translatable="false">Quack</string>
     <string name="OpenExteraPreferences">Настройки exteraless</string>
-    <string name="OpenExteraDesignSection">Дизайн</string>
-    <string name="OpenExteraDesigner">Иконки и дизайн</string>
-    <string name="OpenExteraDesignStudio">Студия дизайна</string>
     <string name="OEDownloadEmojiPacks">Загружать наборы эмодзи</string>
     <string name="OEChooseSubtitles">Выбрать субтитры</string>
     <string name="OEDisableSubtitles">Выключить субтитры</string>

@@ -27,7 +27,7 @@
     <string name="QrLoginHint">This code logs into an account. Use Settings → Devices → Link Desktop Device — that screen checks the code and protects your account.</string>
     <string name="QrLoginConfirm">This code signs a new device into your account. Allow only if you are logging in on your own device.</string>
     <string name="AppIconExteraless" translatable="false">exteraless</string>
-    <string name="AppIconBlueprint" translatable="false">Blueprint</string>
+    <string name="AppIconBlueprint" translatable="false">Draft</string>
     <string name="AppIconRed" translatable="false">Red</string>
     <string name="AppIconNya" translatable="false">Nya</string>
     <string name="AppIconAyu" translatable="false">Ayu</string>
@@ -57,9 +57,6 @@
     <string name="AppIconInfoTurbo"><!-- сюда подпись --></string>
     <string name="AppIconInfoNox"><!-- сюда подпись --></string>
     <string name="OpenExteraPreferences">exteraless Preferences</string>
-    <string name="OpenExteraDesignSection">Design</string>
-    <string name="OpenExteraDesigner">Icons and design</string>
-    <string name="OpenExteraDesignStudio">Design studio</string>
     <string name="OEDownloadEmojiPacks">Download emoji packs</string>
 
     <string name="OESubtitles">Subtitles</string>

@@ -19,8 +19,7 @@ import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 
 /**
- * Корневой экран раздела exteraless.
- * Структура повторяет настройки exteraGram: About-шапка + категории с иконками.
+ * Корневой экран раздела exteraless: About-шапка + категории настроек и ссылки.
  * Открывается из главных настроек (SettingsActivity, id 102).
  */
 public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
@@ -45,11 +44,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
     private int sourceRow;
     private int linksDividerRow;
 
-    private int designHeaderRow;
-    private int designerRow;
-    private int designStudioRow;
-    private int designDividerRow;
-
     @Override
     protected void updateRows() {
         super.updateRows();
@@ -68,11 +62,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
         channelRow = addRow("channel");
         sourceRow = addRow("source");
         linksDividerRow = addRow();
-
-        designHeaderRow = addRow("designHeader");
-        designerRow = addRow("designer");
-        designStudioRow = addRow("designStudio");
-        designDividerRow = addRow();
     }
 
     /**
@@ -195,10 +184,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
         } else if (position == sourceRow) {
             org.telegram.messenger.browser.Browser.openUrl(getParentActivity(),
                     "https://github.com/exteraless/exteraless");
-        } else if (position == designerRow) {
-            getMessagesController().openByUserName("the8055u", this, 1);
-        } else if (position == designStudioRow) {
-            getMessagesController().openByUserName("BlueprintDsgn", this, 1);
         }
     }
 
@@ -227,9 +212,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
             switch (holder.getItemViewType()) {
                 case TYPE_HEADER: {
                     HeaderCell cell = (HeaderCell) holder.itemView;
-                    if (position == designHeaderRow) {
-                        cell.setText(getString(R.string.OpenExteraDesignSection));
-                    } else if (position == categoriesHeaderRow) {
+                    if (position == categoriesHeaderRow) {
                         cell.setText(getString(R.string.OpenExteraCategories));
                     } else if (position == linksHeaderRow) {
                         cell.setText(getString(R.string.OpenExteraLinks));
@@ -254,23 +237,15 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
                     } else if (position == sourceRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OpenExteraSource),
                                 "GitHub", R.drawable.msg_language, false);
-                    } else if (position == designerRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.OpenExteraDesigner),
-                                "@the8055u", R.drawable.msg_theme, true);
-                    } else if (position == designStudioRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.OpenExteraDesignStudio),
-                                "@BlueprintDsgn", R.drawable.msg_groups, false);
                     }
                     // ВАЖНО: только после setTextAndIcon* — они сбрасывают imageLeft в 16dp.
-                    // Метрики сняты с 12.9.0 (420 dpi): иконка 88px от края экрана, текст 219px,
-                    // то есть 21dp и 71dp вместо дефолтных 16dp и 58dp.
                     cell.setImageLeft(21);
                     cell.setOffsetFromImage(71);
                     break;
                 }
                 case TYPE_INFO_PRIVACY: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    if (position == designDividerRow) {
+                    if (position == linksDividerRow) {
                         cell.setText(null);
                         cell.setBackground(Theme.getThemedDrawable(mContext,
                                 R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
@@ -289,14 +264,13 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == aboutRow) {
                 return TYPE_ABOUT;
-            } else if (position == categoriesHeaderRow || position == linksHeaderRow
-                    || position == designHeaderRow) {
+            } else if (position == categoriesHeaderRow || position == linksHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == categoriesDividerRow || position == linksDividerRow) {
+            } else if (position == categoriesDividerRow) {
                 // Промежуток между секциями — тень фиксированной высоты. TextInfoPrivacyCell
                 // здесь держал высоту под подпись, которой нет, и оставлял пустое поле.
                 return TYPE_SHADOW;
-            } else if (position == designDividerRow) {
+            } else if (position == linksDividerRow) {
                 return TYPE_INFO_PRIVACY;
             }
             return TYPE_TEXT;
