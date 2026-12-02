@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Communication/chat-history-line.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M6 3.03v2H4v13.39l1.76-1.39H20v-4h2v5c0 0.55-0.45 1-1 1H6.45L2 22.53V4.03c0-0.55 0.45-1 1-1h3Z"/>
-    <path
-        android:fillColor="#ffffffff"
-        android:pathData="M15.46 0v3.38C19.02 3.8 22 6.53 22 10.03h-2c0-0.46-0.22-1.02-1.01-1.5-0.7-0.44-1.82-0.8-3.53-0.9v2.9L8.3 5.49 15.46 0Z"
-        android:fillType="evenOdd"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C10.298 22 8.69525 21.5748 7.29229 20.8248L2 22L3.17629 16.7097C2.42562 15.3063 2 13.7028 2 12C2 6.47715 6.47715 2 12 2ZM12 4C7.58172 4 4 7.58172 4 12C4 13.3347 4.32563 14.6181 4.93987 15.7664L5.28952 16.4201L4.63445 19.3663L7.58189 18.7118L8.23518 19.061C9.38315 19.6747 10.6659 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4ZM13 7V12H17V14H11V7H13Z" />
 </vector>

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (User & Faces/user-add-fill.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M13.93 13.86v6.64H5.36c0-3.79 3.07-6.86 6.85-6.86 0.6 0 1.17 0.08 1.72 0.22Zm-1.72-1.07c-2.84 0-5.14-2.3-5.14-5.15 0-2.84 2.3-5.14 5.14-5.14 2.85 0 5.15 2.3 5.15 5.14s-2.3 5.15-5.15 5.15Zm5.15 3.42v-2.57h1.71v2.57h2.57v1.72h-2.57v2.57h-1.71v-2.57h-2.57V16.2h2.57Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14 14.252V22H4C4 17.5817 7.58172 14 12 14C12.6906 14 13.3608 14.0875 14 14.252ZM12 13C8.685 13 6 10.315 6 7C6 3.685 8.685 1 12 1C15.315 1 18 3.685 18 7C18 10.315 15.315 13 12 13ZM18 17V14H20V17H23V19H20V22H18V19H15V17H18Z" />
 </vector>

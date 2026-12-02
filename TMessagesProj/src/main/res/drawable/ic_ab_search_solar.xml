@@ -1,11 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solar Icon Set (Outline/Search/Magnifer.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:strokeColor="#FFF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:pathData="M20 20l-3.7-3.7m0 0c1.3-1.31 2.1-3.11 2.1-5.1 0-3.98-3.22-7.2-7.2-7.2S4 7.22 4 11.2s3.22 7.2 7.2 7.2c1.99 0 3.79-0.8 5.1-2.1Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M11.5 2.75C6.66751 2.75 2.75 6.66751 2.75 11.5C2.75 16.3325 6.66751 20.25 11.5 20.25C16.3325 20.25 20.25 16.3325 20.25 11.5C20.25 6.66751 16.3325 2.75 11.5 2.75ZM1.25 11.5C1.25 5.83908 5.83908 1.25 11.5 1.25C17.1609 1.25 21.75 5.83908 21.75 11.5C21.75 14.0605 20.8111 16.4017 19.2589 18.1982L22.5303 21.4697C22.8232 21.7626 22.8232 22.2374 22.5303 22.5303C22.2374 22.8232 21.7626 22.8232 21.4697 22.5303L18.1982 19.2589C16.4017 20.8111 14.0605 21.75 11.5 21.75C5.83908 21.75 1.25 17.1609 1.25 11.5Z" />
 </vector>

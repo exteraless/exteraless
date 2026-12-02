@@ -2,6 +2,7 @@
 <resources>
     <!-- exteraless: паки иконок -->
     <string name="IconPacks">Паки иконок</string>
+    <string name="IconPacksBaseCredits">Встроенные наборы: Solar Icon Set от 480 Design (CC BY 4.0, сконвертированы в VectorDrawable) и Remix Icon от Remix-Design (Apache 2.0).</string>
     <string name="IconPacksInfo">Заменяет иконки приложения на иконки из установленного пака. Пак — это архив .icons с файлом metadata.json и картинками.</string>
     <string name="IconPacksHint">Нажмите на пак, чтобы включить или выключить его. Удерживайте, чтобы удалить. Паки выше в списке имеют приоритет.</string>
     <string name="IconPackEnable">Включить паки иконок</string>

@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Editor/sort-alphabet-asc.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M2 18H10V20H2V18ZM2 11H13V13H2V11ZM2 4H22V6H2V4Z"/>
-    <path
-        android:fillColor="#ffffff"
-        android:pathData="M18.5006 10L22.9006 21H20.7456L19.5446 18H15.4546L14.2556 21H12.1016L16.5006 10H18.5006ZM16.2536 16L17.5006 12.8852L18.7456 16H16.2536Z"
-        android:fillType="evenOdd"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.86885 11H2.6665L6 3H8L11.3334 11H9.13113L8.7213 10H5.27869L4.86885 11ZM6.09836 8H7.90163L7 5.8L6.09836 8ZM18.9999 16V3H16.9999V16H13.9999L17.9999 21L21.9999 16H18.9999ZM10.9999 13H2.99992V15H7.85414L2.99992 19V21H10.9999V19H6.14605L10.9999 15V13Z" />
 </vector>

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (System/add-line.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M13 11h9v2h-9v9h-2v-9H2v-2h9V2h2v9Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z" />
 </vector>

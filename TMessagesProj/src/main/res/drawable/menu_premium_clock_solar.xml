@@ -1,26 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Solar Icon Set (Outline/Time/Clock Circle.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M12.5 7.75C12.5 7.34 12.16 7 11.75 7S11 7.34 11 7.75v4c0 0.2 0.08 0.39 0.22 0.53l2.5 2.5c0.3 0.3 0.77 0.3 1.06 0 0.3-0.3 0.3-0.77 0-1.06l-2.28-2.28V7.75Z"/>
-    <path
-        android:fillColor="#ffffffff"
-        android:pathData="M12.59 4.25c0-0.46-0.38-0.84-0.84-0.84-0.46 0-0.84 0.38-0.84 0.84 0 0.46 0.38 0.83 0.84 0.83 0.46 0 0.84-0.37 0.84-0.83Z"/>
-    <path
-        android:fillColor="#ffffffff"
-        android:pathData="M4.25 10.91c-0.46 0-0.83 0.38-0.83 0.84 0 0.46 0.37 0.84 0.83 0.84 0.46 0 0.84-0.38 0.84-0.84 0-0.46-0.38-0.84-0.84-0.84Z"/>
-    <path
-        android:fillColor="#ffffffff"
-        android:pathData="M19.25 10.91c-0.46 0-0.84 0.38-0.84 0.84 0 0.46 0.38 0.84 0.84 0.84 0.46 0 0.84-0.38 0.84-0.84 0-0.46-0.38-0.84-0.84-0.84Z"/>
-    <path
-        android:fillColor="#ffffffff"
-        android:pathData="M12.59 19.25c0-0.46-0.38-0.84-0.84-0.84-0.46 0-0.84 0.38-0.84 0.84 0 0.46 0.38 0.84 0.84 0.84 0.46 0 0.84-0.38 0.84-0.84Z"/>
-    <path
-        android:fillColor="#ffffffff"
-        android:pathData="M11.75 1C5.81 1 1 5.81 1 11.75S5.81 22.5 11.75 22.5 22.5 17.69 22.5 11.75 17.69 1 11.75 1ZM2.5 11.75c0-5.1 4.14-9.25 9.25-9.25 5.1 0 9.25 4.14 9.25 9.25 0 5.1-4.14 9.25-9.25 9.25-5.1 0-9.25-4.14-9.25-9.25Z"
-        android:fillType="evenOdd"/>
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12 2.75C6.89137 2.75 2.75 6.89137 2.75 12C2.75 17.1086 6.89137 21.25 12 21.25C17.1086 21.25 21.25 17.1086 21.25 12C21.25 6.89137 17.1086 2.75 12 2.75ZM1.25 12C1.25 6.06294 6.06294 1.25 12 1.25C17.9371 1.25 22.75 6.06294 22.75 12C22.75 17.9371 17.9371 22.75 12 22.75C6.06294 22.75 1.25 17.9371 1.25 12ZM12 7.25C12.4142 7.25 12.75 7.58579 12.75 8V11.6893L15.0303 13.9697C15.3232 14.2626 15.3232 14.7374 15.0303 15.0303C14.7374 15.3232 14.2626 15.3232 13.9697 15.0303L11.4697 12.5303C11.329 12.3897 11.25 12.1989 11.25 12V8C11.25 7.58579 11.5858 7.25 12 7.25Z" />
 </vector>

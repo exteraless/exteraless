@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- exteraless: Icon Packs (порт из exteraGram) -->
+    <!-- exteraless: Icon Packs -->
     <string name="IconPacks">Icon Packs</string>
+    <string name="IconPacksBaseCredits">Built-in packs: Solar Icon Set by 480 Design (CC BY 4.0, converted to VectorDrawable) and Remix Icon by Remix-Design (Apache 2.0).</string>
     <string name="IconPacksInfo">Replace app icons with icons from an installed pack. Packs are .icons archives containing metadata.json and image files.</string>
     <string name="IconPacksHint">Tap a pack to enable or disable it. Hold to delete. Packs higher in the list take priority.</string>
     <string name="IconPackEnable">Enable Icon Packs</string>

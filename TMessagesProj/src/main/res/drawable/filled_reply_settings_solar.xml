@@ -1,38 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Solar Icon Set (Bold/Design, Tools/Palette.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M18.44 5.25c-0.62 0-1.13 0.5-1.13 1.12 0 0.63 0.5 1.13 1.13 1.13 0.62 0 1.12-0.5 1.12-1.13 0-0.62-0.5-1.12-1.12-1.12Z"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1"/>
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M10 6V18C10 19.4001 10 20.1002 9.72752 20.635C9.48783 21.1054 9.10538 21.4878 8.63498 21.7275C8.1002 22 7.40013 22 6 22C4.59987 22 3.8998 22 3.36502 21.7275C2.89462 21.4878 2.51217 21.1054 2.27248 20.635C2 20.1002 2 19.4001 2 18V6C2 4.59987 2 3.8998 2.27248 3.36502C2.51217 2.89462 2.89462 2.51217 3.36502 2.27248C3.8998 2 4.59987 2 6 2C7.40013 2 8.1002 2 8.63498 2.27248C9.10538 2.51217 9.48783 2.89462 9.72752 3.36502C10 3.8998 10 4.59987 10 6ZM7 19.75C7.41421 19.75 7.75 19.4142 7.75 19C7.75 18.5858 7.41421 18.25 7 18.25H5C4.58579 18.25 4.25 18.5858 4.25 19C4.25 19.4142 4.58579 19.75 5 19.75H7Z" />
     <path
-        android:pathData="M16.56 1.5c0.62 0 1.13 0.5 1.13 1.13 0 0.62-0.5 1.12-1.13 1.12-0.62 0-1.12-0.5-1.12-1.13 0-0.62 0.5-1.12 1.12-1.12Z"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M19.0599 10.6144L13.2219 16.704C12.492 17.4653 12.1271 17.8459 11.8135 17.7199C11.5 17.5939 11.5 17.0666 11.5 16.0119L11.5 7.7738C11.5012 7.11381 11.7633 6.48107 12.2291 6.01357L13.2839 4.95882L13.7141 4.62987C14.7183 3.86212 15.2204 3.47825 15.7673 3.3603C16.2175 3.26322 16.6857 3.29236 17.1204 3.4445C17.6484 3.62934 18.099 4.0725 19.0003 4.95883C19.9999 5.95839 20.4997 6.45818 20.685 7.03056C20.843 7.51871 20.847 8.04366 20.6964 8.53417C20.5199 9.10931 20.0332 9.61101 19.0599 10.6144Z" />
     <path
-        android:pathData="M17.2 6.36h-3.45"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1"
-        android:strokeLineCap="round"/>
-    <path
-        android:pathData="M18 2.6h3.25"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1"
-        android:strokeLineCap="round"/>
-    <path
-        android:pathData="M21.25 6.36H20"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1"
-        android:strokeLineCap="round"/>
-    <path
-        android:pathData="M13.75 2.6h1.42"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1"
-        android:strokeLineCap="round"/>
-    <path
-        android:fillColor="#ffffffff"
-        android:pathData="M4.5 9.28l4.2-3.45c0.76-0.62 1.14-0.93 1.45-0.8 0.31 0.13 0.31 0.6 0.31 1.53v2.29C14.35 8.85 20 11.08 20 20c-1.59-2.79-5.72-4.46-9.54-4.46v2.29c0 0.93 0 1.4-0.3 1.53-0.32 0.13-0.7-0.18-1.46-0.8L4.5 15.1C2.82 13.75 2 13.07 2 12.2c0-0.87 0.83-1.55 2.5-2.91Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.7897 22H17.8994C19.2995 22 19.9996 22 20.5344 21.7275C21.0048 21.4878 21.3872 21.1054 21.6269 20.635C21.8994 20.1002 21.8994 19.4001 21.8994 18C21.8994 16.5999 21.8994 15.8998 21.6269 15.365C21.3872 14.8946 21.0048 14.5122 20.5344 14.2725C19.9996 14 19.2995 14 17.8994 14H17.6797L11.878 19.798C11.636 20.0399 11.5 20.3391 11.5 20.6813C11.5 21.3936 12.0774 22 12.7897 22Z" />
 </vector>

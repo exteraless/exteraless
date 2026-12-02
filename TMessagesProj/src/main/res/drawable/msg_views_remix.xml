@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (System/eye-fill.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="18dp"
     android:width="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="18">
-    <group>
+    android:height="18dp"
+    android:viewportWidth="32"
+    android:viewportHeight="24">
+    <group android:translateX="4">
         <path
-            android:fillColor="#ffffffff"
-            android:pathData="M0 9c0.94-5.12 6.6-9 12-9 5.39 0 11.06 3.88 12 9-0.94 5.12-6.61 9-12 9-5.4 0-11.06-3.88-12-9Zm12 5c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5Zm0-2c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3Z"/>
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M1.18164 12C2.12215 6.87976 6.60812 3 12.0003 3C17.3924 3 21.8784 6.87976 22.8189 12C21.8784 17.1202 17.3924 21 12.0003 21C6.60812 21 2.12215 17.1202 1.18164 12ZM12.0003 17C14.7617 17 17.0003 14.7614 17.0003 12C17.0003 9.23858 14.7617 7 12.0003 7C9.23884 7 7.00026 9.23858 7.00026 12C7.00026 14.7614 9.23884 17 12.0003 17ZM12.0003 15C10.3434 15 9.00026 13.6569 9.00026 12C9.00026 10.3431 10.3434 9 12.0003 9C13.6571 9 15.0003 10.3431 15.0003 12C15.0003 13.6569 13.6571 15 12.0003 15Z" />
     </group>
 </vector>

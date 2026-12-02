@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Solar Icon Set (Bold/Messages, Conversation/Chat Round.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M12 21c4.97 0 9-4.03 9-9s-4.03-9-9-9-9 4.03-9 9c0 1.44 0.34 2.8 0.94 4 0.16 0.33 0.21 0.7 0.12 1.04l-0.54 2c-0.23 0.87 0.57 1.67 1.44 1.44l2-0.54c0.35-0.1 0.71-0.04 1.03 0.12C9.2 20.66 10.56 21 12 21Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 13.5997 2.37562 15.1116 3.04346 16.4525C3.22094 16.8088 3.28001 17.2161 3.17712 17.6006L2.58151 19.8267C2.32295 20.793 3.20701 21.677 4.17335 21.4185L6.39939 20.8229C6.78393 20.72 7.19121 20.7791 7.54753 20.9565C8.88837 21.6244 10.4003 22 12 22Z" />
 </vector>

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Media/equalizer-2-line.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="12dp"
-    android:width="12dp"
-    android:viewportWidth="12"
-    android:viewportHeight="12">
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M3.5 2.66659V4.33325H8.5V2.66659H9.33625C9.56458 2.66659 9.75 2.852 9.75 3.08034V9.75284C9.74989 9.86254 9.70626 9.96771 9.62869 10.0453C9.55112 10.1228 9.44595 10.1665 9.33625 10.1666H2.66375C2.55405 10.1665 2.44888 10.1228 2.37131 10.0453C2.29374 9.96771 2.25011 9.86254 2.25 9.75284V3.08034C2.25 2.852 2.43542 2.66659 2.66375 2.66659H3.5ZM4.33333 1.83325H7.66667V3.49992H4.33333V1.83325Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5 7C5 6.17157 5.67157 5.5 6.5 5.5C7.32843 5.5 8 6.17157 8 7C8 7.82843 7.32843 8.5 6.5 8.5C5.67157 8.5 5 7.82843 5 7ZM6.5 3.5C4.567 3.5 3 5.067 3 7C3 8.933 4.567 10.5 6.5 10.5C8.433 10.5 10 8.933 10 7C10 5.067 8.433 3.5 6.5 3.5ZM12 8H20V6H12V8ZM16 17C16 16.1716 16.6716 15.5 17.5 15.5C18.3284 15.5 19 16.1716 19 17C19 17.8284 18.3284 18.5 17.5 18.5C16.6716 18.5 16 17.8284 16 17ZM17.5 13.5C15.567 13.5 14 15.067 14 17C14 18.933 15.567 20.5 17.5 20.5C19.433 20.5 21 18.933 21 17C21 15.067 19.433 13.5 17.5 13.5ZM4 16V18H12V16H4Z" />
 </vector>

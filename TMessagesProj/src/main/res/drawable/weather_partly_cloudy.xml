@@ -1,15 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Weather/sun-cloudy-fill.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M13.45 8.56c2.62 0 4.75 2.06 4.75 4.61 2.1 0 3.8 1.65 3.8 3.7 0 2.03-1.7 3.69-3.8 3.69H6.8c-2.1 0-3.8-1.66-3.8-3.7s1.7-3.69 3.8-3.69h1.9c0-2.55 2.13-4.61 4.75-4.61Z"/>
-    <path
-        android:pathData="M3.03 9.06H2m6.5-6.5v1.02M3.9 4.46l0.73 0.72m8.62-0.57l-0.73 0.72M6 10.85c-0.36-0.5-0.58-1.12-0.58-1.8 0-1.7 1.38-3.07 3.08-3.07 0.67 0 1.3 0.21 1.8 0.58"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1.3"
-        android:strokeLineCap="round"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.98392 5.05991C11.1323 3.22236 13.1734 2 15.5 2C19.0899 2 22 4.91015 22 8.5C22 9.58031 21.7365 10.5991 21.2701 11.4955C22.3351 12.4985 23 13.9216 23 15.5C23 18.5376 20.5376 21 17.5 21H9C4.58172 21 1 17.4183 1 13C1 8.58172 4.58172 5 9 5C9.33312 5 9.66149 5.02036 9.98392 5.05991ZM12.0554 5.60419C14.0675 6.43637 15.6662 8.06578 16.4576 10.0986C16.7951 10.0339 17.1436 10 17.5 10C18.2351 10 18.9366 10.1442 19.5776 10.4059C19.8486 9.82719 20 9.18128 20 8.5C20 6.01472 17.9853 4 15.5 4C14.1177 4 12.8809 4.6233 12.0554 5.60419Z" />
 </vector>

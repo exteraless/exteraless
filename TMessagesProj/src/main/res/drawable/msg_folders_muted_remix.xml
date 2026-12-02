@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Media/volume-mute-fill.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M9 21.0001H15V23.0001H9V21.0001Z"/>
-    <path
-        android:fillColor="#ffffff"
-        android:pathData="M12 2.00009C16.4183 2.00009 20 5.58181 20 10.0001V15.7564L7.57666 3.33317C8.84366 2.49086 10.3645 2.00009 12 2.00009Z"/>
-    <path
-        android:fillColor="#ffffff"
-        android:pathData="M2 19.0001V17.0001H4V10.0001C4 8.67 4.3246 7.41572 4.89891 6.31215L1.39453 2.80777L2.80859 1.39355L22.6076 21.1925L21.1935 22.6067L17.5868 19.0001H2Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5.88889 16.0001H2C1.44772 16.0001 1 15.5524 1 15.0001V9.00007C1 8.44778 1.44772 8.00007 2 8.00007H5.88889L11.1834 3.66821C11.3971 3.49335 11.7121 3.52485 11.887 3.73857C11.9601 3.8279 12 3.93977 12 4.05519V19.9449C12 20.2211 11.7761 20.4449 11.5 20.4449C11.3846 20.4449 11.2727 20.405 11.1834 20.3319L5.88889 16.0001ZM20.4142 12.0001L23.9497 15.5356L22.5355 16.9498L19 13.4143L15.4645 16.9498L14.0503 15.5356L17.5858 12.0001L14.0503 8.46454L15.4645 7.05032L19 10.5859L22.5355 7.05032L23.9497 8.46454L20.4142 12.0001Z" />
 </vector>

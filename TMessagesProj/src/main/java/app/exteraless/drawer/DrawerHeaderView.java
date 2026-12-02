@@ -50,8 +50,7 @@ import tw.nekomimi.nekogram.NekoConfig;
  * Отличия от exteraGram:
  * — нет «бейджа exteraGram» ({@code BadgesController}/{@code BadgeDTO}): это его сервер,
  *   поэтому убраны {@code exteraBadgeDrawable}, {@code onBadgeClick} и второй правый drawable;
- * — иконки прокси взяты из NagramX ({@code proxy_on_solar}/{@code proxy_off_solar}) —
- *   {@code drawer_proxy_on/off} из exteraGram в ресурсах форка нет;
+ * — иконки прокси берутся из встроенных векторных ресурсов ({@code proxy_on_solar}/{@code proxy_off_solar});
  * — подпись пинга собирается вручную: строки {@code NavigationDrawerProxyPingShort}
  *   («%1$d ms») в форке пока нет.
  */

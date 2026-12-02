@@ -1,12 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solar Icon Set (Outline/Arrows Action/Forward.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:strokeColor="#FFF"
-        android:strokeWidth="1.67"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M14.55 4.8l4.68 3.9C21.08 10.24 22 11 22 12c0 1-0.92 1.77-2.77 3.3l-4.68 3.91c-0.84 0.7-1.26 1.06-1.6 0.91-0.36-0.14-0.36-0.67-0.36-1.73v-2.6c-4.23 0-8.82 1.9-10.59 5.06C2 10.74 8.28 8.21 12.6 8.21v-2.6c0-1.05 0-1.58 0.34-1.73 0.35-0.14 0.77 0.2 1.61 0.91Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M13.9697 6.46967C14.2626 6.17678 14.7374 6.17678 15.0303 6.46967L20.0303 11.4697C20.3232 11.7626 20.3232 12.2374 20.0303 12.5303L15.0303 17.5303C14.7374 17.8232 14.2626 17.8232 13.9697 17.5303C13.6768 17.2374 13.6768 16.7626 13.9697 16.4697L17.6893 12.75L9.5 12.75C8.78668 12.75 7.70002 12.9702 6.81323 13.6087C5.96468 14.2196 5.25 15.2444 5.25 17C5.25 17.4142 4.91421 17.75 4.5 17.75C4.08579 17.75 3.75 17.4142 3.75 17C3.75 14.7556 4.70198 13.2804 5.93677 12.3913C7.13332 11.5298 8.54665 11.25 9.5 11.25L17.6893 11.25L13.9697 7.53033C13.6768 7.23744 13.6768 6.76256 13.9697 6.46967Z" />
 </vector>

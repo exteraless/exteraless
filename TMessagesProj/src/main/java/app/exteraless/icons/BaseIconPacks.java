@@ -7,46 +7,29 @@ import org.telegram.messenger.R;
 import xyz.nextalone.nagram.NaConfig;
 
 /**
- * Встроенные наборы иконок (порт {@code com.exteragram.messenger.icons.BaseIconPacks}, 1223 строки).
+ * Встроенные наборы иконок приложения.
  *
- * exteraGram держит три ленивых {@link SparseIntArray} «id базовой иконки → id иконки набора»:
- * {@code remix} ({@code BaseIconPacks.java:53}, {@code new SparseIntArray(590)}, 565 put),
- * {@code solar} ({@code BaseIconPacks.java:624}, 563 put) и {@code def}
- * ({@code BaseIconPacks.java:41}, 3 put). Пак выбирается в
- * {@code IconManager.getIcon(resId)} ({@code IconManager.java:1741}) — первый активный
- * базовый пак, у которого есть запись для этого ресурса.
- *
- * <p>Отличия порта от exteraGram:
+ * <p>Ресурсы {@code *_solar.xml} и {@code *_remix.xml} сгенерированы напрямую из официальных
+ * открытых репозиториев скриптом {@code Tools/generate_icon_packs.py} по манифесту
+ * {@code Tools/icon_packs_manifest.json}:
  * <ul>
- *   <li>Выбор набора хранится не в {@code ExteraConfig.iconPack} (enum IconPackType), а в
- *       уже существующем ключе форка {@code NaConfig.iconReplacements}: 0 — стоковые иконки,
- *       1 — Solar, 2 — Remix. Значения 0/1 совпадают с прежней семантикой NagramX
- *       ({@code IconsResources.ICON_REPLACE_SOLAR == 1}), 2 добавлено этим портом.</li>
- *   <li>Набор {@code def} exteraGram схлопывает {@code popup_fixed_alert/2/3} в
- *       {@code popup_fixed_alert4}. У нас он перенесён, но при выборе «Default» НЕ применяется:
- *       дефолт обязан оставаться стоковым.</li>
- *   <li>{@value #SKIPPED_PUTS} подмен exteraGram пропущены — базовых drawable нет в нашем дереве
- *       Список — в комментарии ниже.</li>
+ *   <li>Solar Icon Set — 480 Design (CC BY 4.0, {@code github.com/480-Design/Solar-Icon-Set});</li>
+ *   <li>Remix Icon — Remix-Design (Apache 2.0, {@code github.com/Remix-Design/RemixIcon}).</li>
  * </ul>
+ *
+ * <p>Выбор набора хранится в {@code NaConfig.iconReplacements}: 0 — стоковые иконки,
+ * 1 — Solar, 2 — Remix. Составные иконки Telegram (например, {@code verified_area}/{@code verified_check},
+ * {@code media_dual_camera2} с тенью, {@code msg_autodelete_badge2}) намеренно не подменяются
+ * и остаются стоковыми.
  */
 public final class BaseIconPacks {
 
     /** Стоковые иконки Telegram — подмены нет. */
     public static final int BASE_DEFAULT = 0;
-    /** Solar Icon Set (@Design480). */
+    /** Solar Icon Set (480 Design, CC BY 4.0). */
     public static final int BASE_SOLAR = 1;
-    /** Remix Icon (Remix-Design). */
+    /** Remix Icon (Remix-Design, Apache 2.0). */
     public static final int BASE_REMIX = 2;
-
-    /**
-     * Сколько put-ов exteraGram пропущено: их базовых drawable нет в нашем дереве, и
-     * подмена не скомпилируется. Полный список:
-     *   ai_chat, boosts, channel, extera_outline, menu_wallet, msg_bots
-     *   msg_channel_14, msg_channel_filled, msg_channel_hw, msg_channel_ny, msg_data, msg_info_filled
-     *   msg_photo_crop, msg_plugins, msg_rear_camera, msg_secret_14, msg_secret_hw, msg_to_beginning
-     *   pencil, plugins_filled, profile_newmsg_filled, select_between, stickers_filled
-     */
-    static final int SKIPPED_PUTS = 23;
 
     private static volatile SparseIntArray solar;
     private static volatile SparseIntArray remix;
@@ -85,13 +68,13 @@ public final class BaseIconPacks {
         return org.telegram.messenger.LocaleController.getString(R.string.Default);
     }
 
-    /** Автор набора ({@code BaseIconPacks.java:1192}). */
+    /** Автор и лицензия набора для экрана настроек. */
     public static String getAuthor(int type) {
         if (type == BASE_SOLAR) {
-            return "@Design480";
+            return "480 Design · CC BY 4.0";
         }
         if (type == BASE_REMIX) {
-            return "Remix-Design";
+            return "Remix-Design · Apache 2.0";
         }
         return "Telegram";
     }
@@ -207,7 +190,7 @@ public final class BaseIconPacks {
         map.put(R.drawable.filled_add_photo,          R.drawable.filled_add_photo_remix);
         map.put(R.drawable.filled_button_reply,       R.drawable.msg_panel_reply_remix);
         map.put(R.drawable.filled_button_share,       R.drawable.filled_button_share_remix);
-        map.put(R.drawable.filled_chatlist_mention,   R.drawable.menu_username_remix);
+        map.put(R.drawable.filled_chatlist_mention,   R.drawable.filled_chatlist_mention_remix);
         map.put(R.drawable.filled_chatlist_poll,      R.drawable.filled_chatlist_poll_remix);
         map.put(R.drawable.filled_chatlist_reaction,  R.drawable.msg_reactions_filled_remix);
         map.put(R.drawable.filled_fire,               R.drawable.burn_remix);
@@ -257,7 +240,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.ic_ab_back,                R.drawable.ic_ab_back_remix);
         map.put(R.drawable.ic_arrow_drop_down,        R.drawable.ic_arrow_drop_down_remix);
         map.put(R.drawable.ic_chatlist_add_2,         R.drawable.ic_chatlist_add_2_remix);
-        map.put(R.drawable.ic_gallery_background,     R.drawable.ic_gallery_background_remix);
         map.put(R.drawable.ic_goinline,               R.drawable.ic_goinline_remix);
         map.put(R.drawable.ic_lock_header,            R.drawable.list_secret_remix);
         map.put(R.drawable.ic_masks_msk1,             R.drawable.ic_masks_msk1_remix);
@@ -289,8 +271,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.list_secret,               R.drawable.list_secret_remix);
         map.put(R.drawable.media_crop,                R.drawable.msg_photo_crop_remix);
         map.put(R.drawable.media_draw,                R.drawable.msg_photo_draw_remix);
-        map.put(R.drawable.media_dual_camera2,        R.drawable.media_dual_camera2_remix);
-        map.put(R.drawable.media_dual_camera2_shadow, R.drawable.media_dual_camera2_shadow_remix);
         map.put(R.drawable.media_flip,                R.drawable.msg_photo_flip_remix);
         map.put(R.drawable.media_like,                R.drawable.msg_reactions_remix);
         map.put(R.drawable.media_like_active,         R.drawable.media_like_active_remix);
@@ -397,7 +377,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.msg_autodelete_1d,         R.drawable.msg_autodelete_1d_remix);
         map.put(R.drawable.msg_autodelete_1m,         R.drawable.msg_autodelete_1m_remix);
         map.put(R.drawable.msg_autodelete_1w,         R.drawable.msg_autodelete_1w_remix);
-        map.put(R.drawable.msg_autodelete_badge2,     R.drawable.msg_autodelete_badge2_remix);
         map.put(R.drawable.msg_background,            R.drawable.msg_background_remix);
         map.put(R.drawable.msg_block,                 R.drawable.msg_block_remix);
         map.put(R.drawable.msg_block2,                R.drawable.msg_block2_remix);
@@ -670,7 +649,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.search_files_filled,       R.drawable.msg_round_file_remix);
         map.put(R.drawable.share,                     R.drawable.msg_filled_shareout_remix);
         map.put(R.drawable.share_arrow,               R.drawable.share_arrow_remix);
-        map.put(R.drawable.smallanimationpin,         R.drawable.smallanimationpin_remix);
         map.put(R.drawable.smiles_inputsearch,        R.drawable.smiles_inputsearch_remix);
         map.put(R.drawable.smiles_tab_clear,          R.drawable.smiles_tab_clear_remix);
         map.put(R.drawable.smiles_tab_gif,            R.drawable.msg_gif_remix);
@@ -683,9 +661,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.stickers_recent,           R.drawable.msg_emoji_recent_remix);
         map.put(R.drawable.tabs_reorder,              R.drawable.tabs_reorder_remix);
         map.put(R.drawable.theme_picker,              R.drawable.theme_picker_remix);
-        map.put(R.drawable.verified_area,             R.drawable.verified_area_remix);
-        map.put(R.drawable.verified_check,            R.drawable.verified_check_remix);
-        map.put(R.drawable.verified_profile,          R.drawable.verified_profile_remix);
         map.put(R.drawable.action_share,              R.drawable.share_remix);
         map.put(R.drawable.gift,                      R.drawable.gift_remix);
         map.put(R.drawable.leave,                     R.drawable.leave_remix);
@@ -711,6 +686,13 @@ public final class BaseIconPacks {
         map.put(R.drawable.tabs_calls_active_24,      R.drawable.tabs_calls_active_remix);
         map.put(R.drawable.ic_feed,                   R.drawable.ic_feed_remix);
         map.put(R.drawable.ic_feed_filled,            R.drawable.ic_feed_filled_remix);
+        map.put(R.drawable.ai_chat,                   R.drawable.ai_chat_remix);
+        map.put(R.drawable.msg_plugins,               R.drawable.msg_plugins_remix);
+        map.put(R.drawable.ayu_ghost,                 R.drawable.ayu_ghost_remix);
+        map.put(R.drawable.ic_select_between,         R.drawable.msg_select_between_remix);
+        map.put(R.drawable.ic_upward,                 R.drawable.ic_upward_remix);
+        map.put(R.drawable.profile_newmsg,            R.drawable.profile_newmsg_filled_remix);
+        map.put(R.drawable.qr_gallery,                R.drawable.qr_gallery_remix);
         map.put(R.drawable.popup_fixed_alert,         R.drawable.popup_fixed_alert4);
         map.put(R.drawable.popup_fixed_alert2,        R.drawable.popup_fixed_alert4);
         map.put(R.drawable.popup_fixed_alert3,        R.drawable.popup_fixed_alert4);
@@ -810,7 +792,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.ic_ab_back,                R.drawable.ic_ab_back_solar);
         map.put(R.drawable.ic_arrow_drop_down,        R.drawable.ic_arrow_drop_down_solar);
         map.put(R.drawable.ic_chatlist_add_2,         R.drawable.ic_chatlist_add_2_solar);
-        map.put(R.drawable.ic_gallery_background,     R.drawable.ic_gallery_background_solar);
         map.put(R.drawable.ic_goinline,               R.drawable.ic_goinline_solar);
         map.put(R.drawable.ic_lock_header,            R.drawable.list_secret_solar);
         map.put(R.drawable.ic_masks_msk1,             R.drawable.ic_masks_msk1_solar);
@@ -842,8 +823,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.list_secret,               R.drawable.list_secret_solar);
         map.put(R.drawable.media_crop,                R.drawable.msg_photo_crop_solar);
         map.put(R.drawable.media_draw,                R.drawable.msg_photo_draw_solar);
-        map.put(R.drawable.media_dual_camera2,        R.drawable.media_dual_camera2_solar);
-        map.put(R.drawable.media_dual_camera2_shadow, R.drawable.media_dual_camera2_shadow_solar);
         map.put(R.drawable.media_flip,                R.drawable.msg_photo_flip_solar);
         map.put(R.drawable.media_like,                R.drawable.msg_reactions_solar);
         map.put(R.drawable.media_like_active,         R.drawable.media_like_active_solar);
@@ -948,7 +927,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.msg_autodelete_1d,         R.drawable.msg_autodelete_1d_solar);
         map.put(R.drawable.msg_autodelete_1m,         R.drawable.msg_autodelete_1m_solar);
         map.put(R.drawable.msg_autodelete_1w,         R.drawable.msg_autodelete_1w_solar);
-        map.put(R.drawable.msg_autodelete_badge2,     R.drawable.msg_autodelete_badge2_solar);
         map.put(R.drawable.msg_background,            R.drawable.msg_background_solar);
         map.put(R.drawable.msg_block,                 R.drawable.msg_block_solar);
         map.put(R.drawable.msg_block2,                R.drawable.msg_block2_solar);
@@ -1221,7 +1199,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.search_files_filled,       R.drawable.msg_round_file_solar);
         map.put(R.drawable.share,                     R.drawable.msg_filled_shareout_solar);
         map.put(R.drawable.share_arrow,               R.drawable.share_arrow_solar);
-        map.put(R.drawable.smallanimationpin,         R.drawable.smallanimationpin_solar);
         map.put(R.drawable.smiles_inputsearch,        R.drawable.smiles_inputsearch_solar);
         map.put(R.drawable.smiles_tab_clear,          R.drawable.smiles_tab_clear_solar);
         map.put(R.drawable.smiles_tab_gif,            R.drawable.msg_gif_solar);
@@ -1234,9 +1211,6 @@ public final class BaseIconPacks {
         map.put(R.drawable.stickers_recent,           R.drawable.msg_emoji_recent_solar);
         map.put(R.drawable.tabs_reorder,              R.drawable.tabs_reorder_solar);
         map.put(R.drawable.theme_picker,              R.drawable.theme_picker_solar);
-        map.put(R.drawable.verified_area,             R.drawable.verified_area_solar);
-        map.put(R.drawable.verified_check,            R.drawable.verified_check_solar);
-        map.put(R.drawable.verified_profile,          R.drawable.verified_profile_solar);
         map.put(R.drawable.action_share,              R.drawable.share_solar);
         map.put(R.drawable.gift,                      R.drawable.gift_solar);
         map.put(R.drawable.leave,                     R.drawable.leave_solar);
@@ -1265,8 +1239,11 @@ public final class BaseIconPacks {
         map.put(R.drawable.tabs_calls_active_24,      R.drawable.tabs_calls_active_solar);
         map.put(R.drawable.ic_feed,                   R.drawable.ic_feed_solar);
         map.put(R.drawable.ic_feed_filled,            R.drawable.ic_feed_filled_solar);
+        map.put(R.drawable.ai_chat,                   R.drawable.ai_chat_solar);
+        map.put(R.drawable.msg_plugins,               R.drawable.msg_plugins_solar);
+        map.put(R.drawable.menu_birthday,             R.drawable.menu_birthday_solar);
 
-        // ---- наши подмены, которых нет в exteraGram (наследие NagramX/AyuGram) ----
+        // ---- дополнительные подмены (наследие NagramX/AyuGram) ----
         map.put(R.drawable.ayu_ghost,           R.drawable.ayu_ghost_solar);
         map.put(R.drawable.ic_select_between,   R.drawable.msg_select_between_solar);
         map.put(R.drawable.ic_translate,        R.drawable.msg_translate_solar);

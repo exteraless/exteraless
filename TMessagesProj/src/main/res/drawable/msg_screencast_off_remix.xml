@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Device/cast-line.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M22.6037 21.1911L2.80469 1.39209L1.39047 2.8063L2.58417 4H2C1.44772 4 1 4.44772 1 5V19C1 19.5523 1.44772 20 2 20H8V21C8 21.5523 8.44772 22 9 22H20.5842L21.1895 22.6053L22.6037 21.1911ZM18.5842 20L10 11.4158V20H18.5842ZM8 9.41583L4.58417 6H3V18H8V9.41583Z"
-        android:fillType="evenOdd"/>
-    <path
-        android:fillColor="#ffffff"
-        android:pathData="M20 4V15.7592L22 17.7592V3C22 2.44772 21.5523 2 21 2H9C8.44772 2 8 2.44772 8 3V3.75916L10 5.75916V4H20Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H15C15 20.3199 14.9478 19.6519 14.8471 19H20V5H4V8.1529C3.34806 8.05223 2.68013 8 2 8V4C2 3.44772 2.44772 3 3 3ZM13 21H11C11 16.0294 6.97056 12 2 12V10C8.07513 10 13 14.9249 13 21ZM9 21H7C7 18.2386 4.76142 16 2 16V14C5.86599 14 9 17.134 9 21ZM5 21H2V18C3.65685 18 5 19.3431 5 21Z" />
 </vector>

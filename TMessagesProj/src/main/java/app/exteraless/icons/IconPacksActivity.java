@@ -7,6 +7,8 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.view.View;
 
@@ -22,6 +24,7 @@ import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.URLSpanNoUnderline;
 import org.telegram.ui.DocumentSelectActivity;
 
 import java.io.File;
@@ -536,7 +539,11 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_INFO_PRIVACY: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    if (position == enableDividerRow) {
+                    if (position == basePacksDividerRow) {
+                        cell.setText(buildBasePacksCredits());
+                        cell.setBackground(Theme.getThemedDrawable(mContext,
+                                R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
+                    } else if (position == enableDividerRow) {
                         cell.setText(getString(R.string.IconPacksInfo));
                         cell.setBackground(Theme.getThemedDrawable(mContext,
                                 R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
@@ -556,9 +563,7 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
                 return TYPE_HEADER;
             } else if (position == baseDefaultRow || position == baseSolarRow || position == baseRemixRow) {
                 return TYPE_RADIO;
-            } else if (position == basePacksDividerRow) {
-                return TYPE_SHADOW;
-            } else if (position == enableDividerRow || position == packsDividerRow) {
+            } else if (position == basePacksDividerRow || position == enableDividerRow || position == packsDividerRow) {
                 return TYPE_INFO_PRIVACY;
             } else if (position == installRow || position == createRow
                     || (editingRow != -1 && position == editingRow)) {
@@ -567,6 +572,23 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
                 return TYPE_SHADOW;
             }
             return TYPE_CHECK;
+        }
+    }
+
+    private static CharSequence buildBasePacksCredits() {
+        String text = getString(R.string.IconPacksBaseCredits);
+        SpannableStringBuilder sb = new SpannableStringBuilder(text);
+        linkify(sb, text, "Solar Icon Set", "https://github.com/480-Design/Solar-Icon-Set");
+        linkify(sb, text, "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/");
+        linkify(sb, text, "Remix Icon", "https://github.com/Remix-Design/RemixIcon");
+        linkify(sb, text, "Apache 2.0", "https://www.apache.org/licenses/LICENSE-2.0");
+        return sb;
+    }
+
+    private static void linkify(SpannableStringBuilder sb, String text, String label, String url) {
+        int start = text.indexOf(label);
+        if (start >= 0) {
+            sb.setSpan(new URLSpanNoUnderline(url), start, start + label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
     }
 

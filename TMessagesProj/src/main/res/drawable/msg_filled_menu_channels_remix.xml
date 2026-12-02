@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Business/megaphone-fill.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M18.77 10.5V5.53c0-0.46-0.37-0.82-0.82-0.82h-0.82c-1.63 1.62-4.68 2.53-6.57 2.96v8.84c1.9 0.43 4.94 1.34 6.57 2.96h0.82c0.45 0 0.82-0.36 0.82-0.82v-4.97c0.7-0.18 1.23-0.83 1.23-1.59 0-0.76-0.52-1.4-1.23-1.59ZM5.64 7.99C4.74 7.99 4 8.72 4 9.63v4.92c0 0.9 0.73 1.64 1.64 1.64h0.82l0.82 4.1h1.64V8H5.64Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M21 10.063V4C21 3.44772 20.5523 3 20 3H19C17.0214 4.97864 13.3027 6.08728 11 6.61281V17.3872C13.3027 17.9127 17.0214 19.0214 19 21H20C20.5523 21 21 20.5523 21 20V13.937C21.8626 13.715 22.5 12.9319 22.5 12 22.5 11.0681 21.8626 10.285 21 10.063ZM5 7C3.89543 7 3 7.89543 3 9V15C3 16.1046 3.89543 17 5 17H6L7 22H9V7H5Z" />
 </vector>

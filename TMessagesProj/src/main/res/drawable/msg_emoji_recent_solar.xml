@@ -1,13 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solar Icon Set (Outline/Time/Clock Circle.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="12dp"
     android:height="12dp"
-    android:viewportWidth="12"
-    android:viewportHeight="12">
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
-        android:fillColor="#FFF"
-        android:pathData="M6.38 3.95c0-0.21-0.17-0.39-0.38-0.39S5.62 3.74 5.62 3.95V6c0 0.1 0.04 0.2 0.1 0.27l1.55 1.54c0.15 0.15 0.39 0.15 0.54 0 0.15-0.15 0.15-0.4 0-0.54L6.38 5.84v-1.9Z"/>
-    <path
-        android:fillColor="#FFF"
+        android:fillColor="#FFFFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M6 1C3.24 1 1 3.24 1 6s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5ZM1.77 6c0-2.34 1.9-4.23 4.23-4.23 2.34 0 4.23 1.9 4.23 4.23 0 2.34-1.9 4.23-4.23 4.23-2.34 0-4.23-1.9-4.23-4.23Z"/>
+        android:pathData="M12 2.75C6.89137 2.75 2.75 6.89137 2.75 12C2.75 17.1086 6.89137 21.25 12 21.25C17.1086 21.25 21.25 17.1086 21.25 12C21.25 6.89137 17.1086 2.75 12 2.75ZM1.25 12C1.25 6.06294 6.06294 1.25 12 1.25C17.9371 1.25 22.75 6.06294 22.75 12C22.75 17.9371 17.9371 22.75 12 22.75C6.06294 22.75 1.25 17.9371 1.25 12ZM12 7.25C12.4142 7.25 12.75 7.58579 12.75 8V11.6893L15.0303 13.9697C15.3232 14.2626 15.3232 14.7374 15.0303 15.0303C14.7374 15.3232 14.2626 15.3232 13.9697 15.0303L11.4697 12.5303C11.329 12.3897 11.25 12.1989 11.25 12V8C11.25 7.58579 11.5858 7.25 12 7.25Z" />
 </vector>

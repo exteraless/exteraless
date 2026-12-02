@@ -1,28 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solar Icon Set (Outline/Faces, Emotions, Stickers/Sticker Smile Circle 2.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="51dp"
+    android:width="50dp"
     android:height="50dp"
-    android:viewportWidth="51"
-    android:viewportHeight="50">
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
-        android:fillAlpha="0.3"
-        android:strokeColor="#FFF"
-        android:strokeAlpha="0.3"
-        android:strokeWidth="1.67"
-        android:strokeLineCap="round"
-        android:pathData="M6 46h44"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M16 10.5C16 11.3284 15.5523 12 15 12C14.4477 12 14 11.3284 14 10.5C14 9.67157 14.4477 9 15 9C15.5523 9 16 9.67157 16 10.5Z" />
     <path
-        android:strokeColor="#FFF"
-        android:strokeWidth="1.67"
-        android:strokeLineCap="round"
-        android:pathData="M35.2 30.9c-2.62-0.66-5.59-0.66-8.58 0.14-3 0.8-5.57 2.29-7.51 4.17"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10 10.5C10 11.3284 9.55228 12 9 12C8.44772 12 8 11.3284 8 10.5C8 9.67157 8.44772 9 9 9C9.55228 9 10 9.67157 10 10.5Z" />
     <path
-        android:fillColor="#FFF"
-        android:pathData="M31.1 19.7c0.62 0.22 1.3 0.61 1.3 1.27 0 1.2-0.51 2.18-1.36 2.41-1.11 0.3-2.38-0.81-2.82-2.48-0.3-1.13-0.16-2.22 0.32-2.9 0.34-0.5 0.94-0.12 1.2 0.42 0.33 0.71 0.85 1.1 1.36 1.28Z"/>
-    <path
-        android:fillColor="#FFF"
-        android:pathData="M17.13 22.66c-0.52 0.41-1.04 0.99-0.84 1.62 0.37 1.14 1.17 1.91 2.05 1.86 1.15-0.07 2-1.52 1.9-3.24-0.07-1.17-0.55-2.16-1.21-2.66-0.48-0.36-0.93 0.18-1 0.78-0.1 0.78-0.48 1.3-0.9 1.64Z"/>
-    <path
-        android:strokeColor="#FFF"
-        android:strokeWidth="1.67"
-        android:pathData="M6.67 29.91c-2.31-8.64-3.47-12.96-1.5-16.36 1.96-3.4 6.28-4.56 14.92-6.88 8.64-2.31 12.96-3.47 16.36-1.5 3.4 1.96 4.56 6.28 6.88 14.92 2.31 8.64 3.47 12.96 1.5 16.36-1.96 3.4-6.28 4.56-14.92 6.88-8.64 2.31-12.96 3.47-16.36 1.5-3.4-1.96-4.56-6.28-6.88-14.92Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12 2.75C6.89137 2.75 2.75 6.89137 2.75 12C2.75 16.8562 6.49219 20.8383 11.2501 21.22C11.2516 19.732 11.2657 18.6267 11.3902 17.7177C10.3395 17.6057 9.36999 17.2078 8.55339 16.6025C8.22062 16.3559 8.15082 15.8862 8.39747 15.5534C8.64413 15.2206 9.11385 15.1508 9.44661 15.3975C10.1122 15.8908 10.9037 16.1944 11.7569 16.2431C12.5684 14.111 14.2803 12.4407 16.4403 11.6849C17.587 11.2837 18.9634 11.2524 21.22 11.2501C20.8383 6.49219 16.8562 2.75 12 2.75ZM21.1392 12.7508C18.8834 12.756 17.804 12.7969 16.9358 13.1007C15.1405 13.7289 13.7289 15.1405 13.1007 16.9358C12.7969 17.804 12.756 18.8834 12.7508 21.1392L21.1392 12.7508ZM1.25 12C1.25 6.06294 6.06294 1.25 12 1.25C17.9371 1.25 22.75 6.06294 22.75 12C22.75 12.3623 22.7321 12.7206 22.697 13.0741L22.6705 13.3408L13.3408 22.6705L13.0741 22.697C12.7206 22.7321 12.3623 22.75 12 22.75C6.06294 22.75 1.25 17.9371 1.25 12Z" />
 </vector>

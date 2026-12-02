@@ -1,0 +1,4511 @@
+{
+  "_meta": {
+    "description": "Declarative icon pack mapping generated strictly from official open-source repositories.",
+    "sources": {
+      "remix": {
+        "author": "Remix-Design",
+        "license": "Apache-2.0",
+        "name": "Remix Icon",
+        "repo": "https://github.com/Remix-Design/RemixIcon"
+      },
+      "solar": {
+        "author": "480 Design",
+        "license": "CC-BY-4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "name": "Solar Icon Set",
+        "repo": "https://github.com/480-Design/Solar-Icon-Set"
+      }
+    }
+  },
+  "remix": {
+    "ai_chat_remix": {
+      "h": 24,
+      "svg": "Communication/chat-ai-line.svg",
+      "w": 24
+    },
+    "arrow_more_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-down-wide-fill.svg",
+      "w": 24
+    },
+    "attach_send_remix": {
+      "h": 24,
+      "svg": "Business/send-plane-2-fill.svg",
+      "w": 24
+    },
+    "ayu_ghost_remix": {
+      "h": 24,
+      "svg": "User & Faces/ghost-smile-line.svg",
+      "w": 24
+    },
+    "block_remix": {
+      "h": 24,
+      "svg": "System/forbid-2-fill.svg",
+      "w": 24
+    },
+    "bot_location_remix": {
+      "h": 24,
+      "svg": "Map/map-pin-line.svg",
+      "w": 24
+    },
+    "burn_remix": {
+      "h": 24,
+      "svg": "Weather/fire-fill.svg",
+      "w": 24
+    },
+    "call_remix": {
+      "h": 24,
+      "svg": "Device/phone-fill.svg",
+      "w": 24
+    },
+    "calls_camera_mini_remix": {
+      "h": 24,
+      "svg": "Media/video-off-fill.svg",
+      "w": 24
+    },
+    "calls_decline_remix": {
+      "h": 24,
+      "svg": "Device/phone-fill.svg",
+      "w": 24
+    },
+    "calls_menu_bluetooth_remix": {
+      "h": 24,
+      "svg": "Device/bluetooth-fill.svg",
+      "w": 24
+    },
+    "calls_menu_headset_remix": {
+      "h": 24,
+      "svg": "Media/headphone-fill.svg",
+      "w": 24
+    },
+    "calls_menu_phone_remix": {
+      "h": 24,
+      "svg": "Device/phone-fill.svg",
+      "w": 24
+    },
+    "calls_menu_speaker_remix": {
+      "h": 24,
+      "svg": "Media/volume-up-fill.svg",
+      "w": 24
+    },
+    "calls_mute_remix": {
+      "h": 24,
+      "svg": "Media/mic-off-fill.svg",
+      "w": 24
+    },
+    "camera_remix": {
+      "h": 24,
+      "svg": "Media/camera-fill.svg",
+      "w": 24
+    },
+    "camera_revert1_remix": {
+      "h": 24,
+      "svg": "Media/camera-switch-line.svg",
+      "w": 24
+    },
+    "camera_revert2_remix": {
+      "h": 24,
+      "svg": "Media/camera-switch-fill.svg",
+      "w": 24
+    },
+    "chats_archive_remix": {
+      "h": 24,
+      "svg": "Business/inbox-archive-fill.svg",
+      "w": 24
+    },
+    "chats_replies_remix": {
+      "h": 30,
+      "svg": "Business/reply-all-fill.svg",
+      "w": 30
+    },
+    "chats_saved_remix": {
+      "h": 30,
+      "svg": "Business/bookmark-fill.svg",
+      "w": 30
+    },
+    "emoji_tabs_faves_remix": {
+      "h": 12,
+      "svg": "System/star-line.svg",
+      "w": 12
+    },
+    "emoji_tabs_new1_remix": {
+      "h": 12,
+      "svg": "System/time-line.svg",
+      "w": 12
+    },
+    "emoji_tabs_new2_remix": {
+      "h": 12,
+      "svg": "User & Faces/emotion-happy-line.svg",
+      "w": 12
+    },
+    "emoji_tabs_new3_remix": {
+      "h": 12,
+      "svg": "Communication/emoji-sticker-line.svg",
+      "w": 12
+    },
+    "files_folder_remix": {
+      "h": 24,
+      "svg": "Document/folder-2-fill.svg",
+      "w": 24
+    },
+    "files_gallery_remix": {
+      "h": 24,
+      "svg": "Media/image-fill.svg",
+      "w": 24
+    },
+    "files_internal_remix": {
+      "h": 24,
+      "svg": "Device/smartphone-fill.svg",
+      "w": 24
+    },
+    "files_storage_remix": {
+      "h": 24,
+      "svg": "Device/sd-card-fill.svg",
+      "w": 24
+    },
+    "filled_add_photo_remix": {
+      "h": 24,
+      "svg": "Media/image-add-fill.svg",
+      "w": 24
+    },
+    "filled_button_share_remix": {
+      "h": 24,
+      "svg": "System/share-forward-fill.svg",
+      "w": 24
+    },
+    "filled_chatlist_mention_remix": {
+      "h": 24,
+      "svg": "Business/at-fill.svg",
+      "w": 24
+    },
+    "filled_chatlist_poll_remix": {
+      "h": 24,
+      "svg": "Business/bar-chart-fill.svg",
+      "w": 24
+    },
+    "filled_forward_remix": {
+      "h": 24,
+      "svg": "System/share-forward-fill.svg",
+      "w": 24
+    },
+    "filled_link_remix": {
+      "h": 24,
+      "svg": "Editor/link.svg",
+      "w": 24
+    },
+    "filled_open_message_remix": {
+      "h": 24,
+      "svg": "Communication/chat-3-fill.svg",
+      "w": 24
+    },
+    "filled_profile_settings_remix": {
+      "h": 24,
+      "svg": "System/settings-3-fill.svg",
+      "w": 24
+    },
+    "filled_reply_quote_remix": {
+      "h": 24,
+      "svg": "Communication/chat-quote-fill.svg",
+      "w": 24
+    },
+    "filled_reply_settings_remix": {
+      "h": 24,
+      "svg": "Design/palette-fill.svg",
+      "w": 24
+    },
+    "filter_airplane_remix": {
+      "h": 24,
+      "svg": "Business/send-plane-fill.svg",
+      "w": 24
+    },
+    "filter_all_remix": {
+      "h": 24,
+      "svg": "Communication/chat-3-line.svg",
+      "w": 24
+    },
+    "filter_book_remix": {
+      "h": 24,
+      "svg": "Document/book-open-line.svg",
+      "w": 24
+    },
+    "filter_bots_remix": {
+      "h": 24,
+      "svg": "User & Faces/robot-2-line.svg",
+      "w": 24
+    },
+    "filter_cat_remix": {
+      "h": 24,
+      "svg": "User & Faces/bear-smile-line.svg",
+      "w": 24
+    },
+    "filter_channels_remix": {
+      "h": 24,
+      "svg": "Business/megaphone-line.svg",
+      "w": 24
+    },
+    "filter_crown_remix": {
+      "h": 24,
+      "svg": "Finance/vip-crown-2-line.svg",
+      "w": 24
+    },
+    "filter_custom_remix": {
+      "h": 24,
+      "svg": "Document/folder-2-line.svg",
+      "w": 24
+    },
+    "filter_favorite_remix": {
+      "h": 24,
+      "svg": "System/star-line.svg",
+      "w": 24
+    },
+    "filter_flower_remix": {
+      "h": 24,
+      "svg": "Others/flower-line.svg",
+      "w": 24
+    },
+    "filter_game_remix": {
+      "h": 24,
+      "svg": "Device/gamepad-line.svg",
+      "w": 24
+    },
+    "filter_group_remix": {
+      "h": 24,
+      "svg": "User & Faces/group-line.svg",
+      "w": 24
+    },
+    "filter_home_remix": {
+      "h": 24,
+      "svg": "Buildings/home-4-line.svg",
+      "w": 24
+    },
+    "filter_light_remix": {
+      "h": 24,
+      "svg": "Others/lightbulb-line.svg",
+      "w": 24
+    },
+    "filter_like_remix": {
+      "h": 24,
+      "svg": "System/thumb-up-line.svg",
+      "w": 24
+    },
+    "filter_love_remix": {
+      "h": 24,
+      "svg": "Health & Medical/heart-3-line.svg",
+      "w": 24
+    },
+    "filter_mask_remix": {
+      "h": 24,
+      "svg": "User & Faces/spy-line.svg",
+      "w": 24
+    },
+    "filter_money_remix": {
+      "h": 24,
+      "svg": "Finance/money-dollar-circle-line.svg",
+      "w": 24
+    },
+    "filter_note_remix": {
+      "h": 24,
+      "svg": "Media/music-2-line.svg",
+      "w": 24
+    },
+    "filter_palette_remix": {
+      "h": 24,
+      "svg": "Design/palette-line.svg",
+      "w": 24
+    },
+    "filter_party_remix": {
+      "h": 24,
+      "svg": "Food/goblet-line.svg",
+      "w": 24
+    },
+    "filter_private_remix": {
+      "h": 24,
+      "svg": "User & Faces/user-3-line.svg",
+      "w": 24
+    },
+    "filter_setup_remix": {
+      "h": 24,
+      "svg": "Media/equalizer-2-line.svg",
+      "w": 24
+    },
+    "filter_sport_remix": {
+      "h": 24,
+      "svg": "Game & Sports/football-line.svg",
+      "w": 24
+    },
+    "filter_study_remix": {
+      "h": 24,
+      "svg": "Others/graduation-cap-line.svg",
+      "w": 24
+    },
+    "filter_trade_remix": {
+      "h": 24,
+      "svg": "Business/line-chart-line.svg",
+      "w": 24
+    },
+    "filter_travel_remix": {
+      "h": 24,
+      "svg": "Map/plane-line.svg",
+      "w": 24
+    },
+    "filter_unmuted_remix": {
+      "h": 24,
+      "svg": "Media/volume-up-line.svg",
+      "w": 24
+    },
+    "filter_unread_remix": {
+      "h": 24,
+      "svg": "Communication/chat-unread-line.svg",
+      "w": 24
+    },
+    "filter_work_remix": {
+      "h": 24,
+      "svg": "Business/briefcase-4-line.svg",
+      "w": 24
+    },
+    "fingerprint_remix": {
+      "h": 24,
+      "svg": "Device/fingerprint-fill.svg",
+      "w": 24
+    },
+    "flash_auto_remix": {
+      "h": 24,
+      "svg": "Weather/flashlight-line.svg",
+      "w": 24
+    },
+    "flash_off_remix": {
+      "h": 24,
+      "svg": "Weather/flashlight-line.svg",
+      "w": 24
+    },
+    "flash_on_remix": {
+      "h": 24,
+      "svg": "Weather/flashlight-fill.svg",
+      "w": 24
+    },
+    "ghost_remix": {
+      "h": 30,
+      "svg": "User & Faces/ghost-smile-fill.svg",
+      "w": 30
+    },
+    "gift_remix": {
+      "h": 24,
+      "svg": "Finance/gift-fill.svg",
+      "w": 24
+    },
+    "group_edit_profile_remix": {
+      "h": 24,
+      "svg": "Design/edit-2-line.svg",
+      "w": 24
+    },
+    "groups_create_remix": {
+      "h": 24,
+      "svg": "User & Faces/group-line.svg",
+      "w": 29
+    },
+    "ic_ab_back_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-left-line.svg",
+      "w": 24
+    },
+    "ic_ab_search_remix": {
+      "h": 24,
+      "svg": "System/search-line.svg",
+      "w": 24
+    },
+    "ic_arrow_drop_down_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-down-s-line.svg",
+      "w": 24
+    },
+    "ic_chatlist_add_2_remix": {
+      "h": 24,
+      "svg": "System/add-line.svg",
+      "w": 24
+    },
+    "ic_colorpicker_remix": {
+      "h": 24,
+      "svg": "Design/sip-line.svg",
+      "w": 24
+    },
+    "ic_feed_filled_remix": {
+      "h": 24,
+      "svg": "Document/newspaper-fill.svg",
+      "w": 24
+    },
+    "ic_feed_remix": {
+      "h": 24,
+      "svg": "Document/newspaper-line.svg",
+      "w": 24
+    },
+    "ic_goinline_remix": {
+      "h": 24,
+      "svg": "Arrows/corner-up-right-line.svg",
+      "w": 24
+    },
+    "ic_masks_msk1_remix": {
+      "h": 24,
+      "svg": "User & Faces/spy-line.svg",
+      "w": 24
+    },
+    "ic_outinline_remix": {
+      "h": 24,
+      "svg": "Arrows/corner-up-left-line.svg",
+      "w": 24
+    },
+    "ic_send_remix": {
+      "h": 24,
+      "svg": "Business/send-plane-2-fill.svg",
+      "w": 24
+    },
+    "ic_upward_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-up-line.svg",
+      "w": 24
+    },
+    "input_attach_remix": {
+      "h": 24,
+      "svg": "Business/attachment-line.svg",
+      "w": 24
+    },
+    "input_bot1_remix": {
+      "h": 24,
+      "svg": "Editor/slash-commands-2.svg",
+      "w": 24
+    },
+    "input_bot2_remix": {
+      "h": 24,
+      "svg": "Design/layout-grid-line.svg",
+      "w": 24
+    },
+    "input_calendar1_remix": {
+      "h": 24,
+      "svg": "Business/calendar-line.svg",
+      "w": 24
+    },
+    "input_calendar2_remix": {
+      "h": 24,
+      "svg": "Business/calendar-2-line.svg",
+      "w": 24
+    },
+    "input_forward_remix": {
+      "h": 24,
+      "svg": "System/share-forward-line.svg",
+      "w": 24
+    },
+    "input_keyboard_remix": {
+      "h": 24,
+      "svg": "Device/keyboard-box-line.svg",
+      "w": 24
+    },
+    "input_mic_pressed_remix": {
+      "h": 24,
+      "svg": "Media/mic-fill.svg",
+      "w": 24
+    },
+    "input_mic_remix": {
+      "h": 24,
+      "svg": "Media/mic-line.svg",
+      "w": 24
+    },
+    "input_reply_remix": {
+      "h": 24,
+      "svg": "Business/reply-line.svg",
+      "w": 24
+    },
+    "input_schedule_remix": {
+      "h": 24,
+      "svg": "Business/calendar-schedule-line.svg",
+      "w": 24
+    },
+    "input_smile_remix": {
+      "h": 24,
+      "svg": "User & Faces/emotion-happy-line.svg",
+      "w": 24
+    },
+    "input_suggest_paid_remix": {
+      "h": 24,
+      "svg": "Finance/money-dollar-circle-line.svg",
+      "w": 24
+    },
+    "input_video_pressed_remix": {
+      "h": 24,
+      "svg": "Media/video-on-fill.svg",
+      "w": 24
+    },
+    "input_video_remix": {
+      "h": 24,
+      "svg": "Media/video-on-line.svg",
+      "w": 24
+    },
+    "join_remix": {
+      "h": 24,
+      "svg": "User & Faces/user-add-fill.svg",
+      "w": 24
+    },
+    "leave_remix": {
+      "h": 24,
+      "svg": "System/logout-box-r-fill.svg",
+      "w": 24
+    },
+    "list_mute_remix": {
+      "h": 12,
+      "svg": "Media/volume-mute-fill.svg",
+      "w": 12
+    },
+    "list_reorder_remix": {
+      "h": 24,
+      "svg": "Editor/draggable.svg",
+      "w": 24
+    },
+    "list_secret_remix": {
+      "h": 14,
+      "svg": "System/lock-fill.svg",
+      "w": 12
+    },
+    "live_stream_remix": {
+      "h": 24,
+      "svg": "Media/live-fill.svg",
+      "w": 24
+    },
+    "media_like_active_remix": {
+      "h": 24,
+      "svg": "Health & Medical/heart-3-fill.svg",
+      "w": 24
+    },
+    "media_photo_flash_auto2_remix": {
+      "h": 24,
+      "svg": "Weather/flashlight-line.svg",
+      "w": 24
+    },
+    "media_photo_flash_off2_remix": {
+      "h": 24,
+      "svg": "Weather/flashlight-line.svg",
+      "w": 24
+    },
+    "media_photo_flash_on2_remix": {
+      "h": 24,
+      "svg": "Weather/flashlight-fill.svg",
+      "w": 24
+    },
+    "menu_2sv_remix": {
+      "h": 24,
+      "svg": "System/shield-keyhole-line.svg",
+      "w": 24
+    },
+    "menu_add_tab_remix": {
+      "h": 24,
+      "svg": "Document/folder-add-line.svg",
+      "w": 24
+    },
+    "menu_birthday_remix": {
+      "h": 24,
+      "svg": "Food/cake-2-line.svg",
+      "w": 24
+    },
+    "menu_clear_cache_remix": {
+      "h": 24,
+      "svg": "Device/database-2-line.svg",
+      "w": 24
+    },
+    "menu_day_mode_remix": {
+      "h": 24,
+      "svg": "Weather/sun-line.svg",
+      "w": 24
+    },
+    "menu_edit_appearance_remix": {
+      "h": 24,
+      "svg": "Design/palette-line.svg",
+      "w": 24
+    },
+    "menu_edit_price_remix": {
+      "h": 24,
+      "svg": "Finance/price-tag-3-line.svg",
+      "w": 24
+    },
+    "menu_feature_paid_remix": {
+      "h": 24,
+      "svg": "Finance/money-dollar-circle-line.svg",
+      "w": 24
+    },
+    "menu_feature_reactions_remix": {
+      "h": 24,
+      "svg": "Health & Medical/heart-3-line.svg",
+      "w": 24
+    },
+    "menu_folder_add_remix": {
+      "h": 24,
+      "svg": "Document/folder-add-line.svg",
+      "w": 24
+    },
+    "menu_instant_view_remix": {
+      "h": 24,
+      "svg": "Weather/flashlight-line.svg",
+      "w": 24
+    },
+    "menu_intro_remix": {
+      "h": 24,
+      "svg": "Document/book-2-line.svg",
+      "w": 24
+    },
+    "menu_invite_telegram_remix": {
+      "h": 24,
+      "svg": "Business/mail-open-line.svg",
+      "w": 24
+    },
+    "menu_night_mode_24_remix": {
+      "h": 24,
+      "svg": "Weather/moon-line.svg",
+      "w": 24
+    },
+    "menu_passkey_add_remix": {
+      "h": 24,
+      "svg": "Others/key-2-line.svg",
+      "w": 24
+    },
+    "menu_premium_clock_add_remix": {
+      "h": 24,
+      "svg": "System/alarm-add-line.svg",
+      "w": 24
+    },
+    "menu_premium_clock_remix": {
+      "h": 24,
+      "svg": "System/time-line.svg",
+      "w": 24
+    },
+    "menu_profile_colors_remix": {
+      "h": 24,
+      "svg": "Design/palette-line.svg",
+      "w": 24
+    },
+    "menu_quality_hd_remix": {
+      "h": 24,
+      "svg": "Media/hd-line.svg",
+      "w": 24
+    },
+    "menu_quality_sd_remix": {
+      "h": 24,
+      "svg": "Media/video-line.svg",
+      "w": 24
+    },
+    "menu_quote_delete_remix": {
+      "h": 24,
+      "svg": "Communication/chat-delete-line.svg",
+      "w": 24
+    },
+    "menu_quote_remix": {
+      "h": 24,
+      "svg": "Editor/double-quotes-l.svg",
+      "w": 24
+    },
+    "menu_select_quote_remix": {
+      "h": 24,
+      "svg": "Editor/quote-text.svg",
+      "w": 24
+    },
+    "menu_share_off_remix": {
+      "h": 24,
+      "svg": "System/share-forward-line.svg",
+      "w": 24
+    },
+    "menu_shop_remix": {
+      "h": 24,
+      "svg": "Finance/shopping-bag-4-line.svg",
+      "w": 24
+    },
+    "menu_sticker_add_remix": {
+      "h": 24,
+      "svg": "Communication/emoji-sticker-line.svg",
+      "w": 24
+    },
+    "menu_storage_path_remix": {
+      "h": 24,
+      "svg": "Device/hard-drive-2-line.svg",
+      "w": 24
+    },
+    "menu_tag_delete_remix": {
+      "h": 24,
+      "svg": "System/delete-bin-line.svg",
+      "w": 24
+    },
+    "menu_tag_edit_remix": {
+      "h": 24,
+      "svg": "Design/edit-2-line.svg",
+      "w": 24
+    },
+    "menu_tag_filter_remix": {
+      "h": 24,
+      "svg": "Finance/price-tag-3-line.svg",
+      "w": 24
+    },
+    "menu_tag_plus_remix": {
+      "h": 24,
+      "svg": "Finance/price-tag-3-line.svg",
+      "w": 24
+    },
+    "menu_tag_rename_remix": {
+      "h": 24,
+      "svg": "Design/edit-2-line.svg",
+      "w": 24
+    },
+    "menu_unsave_story_remix": {
+      "h": 24,
+      "svg": "Business/bookmark-line.svg",
+      "w": 24
+    },
+    "menu_username_remix": {
+      "h": 24,
+      "svg": "Business/at-line.svg",
+      "w": 24
+    },
+    "menu_username_set_remix": {
+      "h": 24,
+      "svg": "Business/at-line.svg",
+      "w": 24
+    },
+    "message_remix": {
+      "h": 24,
+      "svg": "Communication/chat-3-fill.svg",
+      "w": 24
+    },
+    "mini_quote_remix": {
+      "h": 16,
+      "svg": "Editor/double-quotes-l.svg",
+      "w": 16
+    },
+    "msg2_battery_remix": {
+      "h": 24,
+      "svg": "Device/battery-saver-line.svg",
+      "w": 24
+    },
+    "msg_add_remix": {
+      "h": 24,
+      "svg": "System/add-line.svg",
+      "w": 24
+    },
+    "msg_addbio_remix": {
+      "h": 24,
+      "svg": "Document/file-text-line.svg",
+      "w": 24
+    },
+    "msg_addbot_remix": {
+      "h": 24,
+      "svg": "User & Faces/robot-2-line.svg",
+      "w": 24
+    },
+    "msg_addfolder_remix": {
+      "h": 24,
+      "svg": "Document/folder-add-line.svg",
+      "w": 24
+    },
+    "msg_addphoto_remix": {
+      "h": 24,
+      "svg": "Media/image-add-line.svg",
+      "w": 24
+    },
+    "msg_admin_add_remix": {
+      "h": 24,
+      "svg": "System/shield-user-line.svg",
+      "w": 24
+    },
+    "msg_admins_remix": {
+      "h": 24,
+      "svg": "System/shield-star-line.svg",
+      "w": 24
+    },
+    "msg_allowspeak_remix": {
+      "h": 24,
+      "svg": "Media/mic-line.svg",
+      "w": 24
+    },
+    "msg_archive_hide_remix": {
+      "h": 24,
+      "svg": "Business/inbox-unarchive-line.svg",
+      "w": 24
+    },
+    "msg_archive_remix": {
+      "h": 24,
+      "svg": "Business/inbox-archive-line.svg",
+      "w": 24
+    },
+    "msg_ask_question_remix": {
+      "h": 24,
+      "svg": "System/question-line.svg",
+      "w": 24
+    },
+    "msg_autodelete_1d_remix": {
+      "h": 24,
+      "svg": "System/timer-2-line.svg",
+      "w": 24
+    },
+    "msg_autodelete_1m_remix": {
+      "h": 24,
+      "svg": "Business/calendar-line.svg",
+      "w": 24
+    },
+    "msg_autodelete_1w_remix": {
+      "h": 24,
+      "svg": "Business/calendar-2-line.svg",
+      "w": 24
+    },
+    "msg_autodelete_remix": {
+      "h": 24,
+      "svg": "System/timer-line.svg",
+      "w": 24
+    },
+    "msg_background_remix": {
+      "h": 24,
+      "svg": "Media/multi-image-line.svg",
+      "w": 24
+    },
+    "msg_bell_mute_remix": {
+      "h": 24,
+      "svg": "Media/notification-off-line.svg",
+      "w": 24
+    },
+    "msg_block2_remix": {
+      "h": 24,
+      "svg": "System/spam-3-line.svg",
+      "w": 24
+    },
+    "msg_block_remix": {
+      "h": 24,
+      "svg": "System/forbid-2-line.svg",
+      "w": 24
+    },
+    "msg_bots_remix": {
+      "h": 24,
+      "svg": "User & Faces/robot-2-line.svg",
+      "w": 24
+    },
+    "msg_brightness_high_remix": {
+      "h": 24,
+      "svg": "Weather/sun-line.svg",
+      "w": 24
+    },
+    "msg_brightness_low_remix": {
+      "h": 24,
+      "svg": "Weather/sun-cloudy-line.svg",
+      "w": 24
+    },
+    "msg_calendar2_remix": {
+      "h": 24,
+      "svg": "Business/calendar-2-line.svg",
+      "w": 24
+    },
+    "msg_calendar_remix": {
+      "h": 24,
+      "svg": "Business/calendar-line.svg",
+      "w": 24
+    },
+    "msg_calls_regular_remix": {
+      "h": 24,
+      "svg": "Device/phone-line.svg",
+      "w": 24
+    },
+    "msg_calls_remix": {
+      "h": 24,
+      "svg": "Device/phone-line.svg",
+      "w": 24
+    },
+    "msg_camera_remix": {
+      "h": 24,
+      "svg": "Media/camera-line.svg",
+      "w": 24
+    },
+    "msg_cancel_remix": {
+      "h": 24,
+      "svg": "System/close-circle-line.svg",
+      "w": 24
+    },
+    "msg_channel_remix": {
+      "h": 24,
+      "svg": "Business/megaphone-line.svg",
+      "w": 24
+    },
+    "msg_chats_add_remix": {
+      "h": 24,
+      "svg": "Communication/chat-new-line.svg",
+      "w": 24
+    },
+    "msg_chats_remove_remix": {
+      "h": 24,
+      "svg": "Communication/chat-delete-line.svg",
+      "w": 24
+    },
+    "msg_clear_recent_remix": {
+      "h": 24,
+      "svg": "System/delete-bin-2-line.svg",
+      "w": 24
+    },
+    "msg_clear_remix": {
+      "h": 24,
+      "svg": "Design/eraser-line.svg",
+      "w": 24
+    },
+    "msg_colors_remix": {
+      "h": 24,
+      "svg": "Design/paint-brush-line.svg",
+      "w": 24
+    },
+    "msg_contact_add_remix": {
+      "h": 24,
+      "svg": "User & Faces/user-add-line.svg",
+      "w": 24
+    },
+    "msg_contacts_name_remix": {
+      "h": 24,
+      "svg": "Editor/sort-alphabet-asc.svg",
+      "w": 24
+    },
+    "msg_contacts_remix": {
+      "h": 24,
+      "svg": "User & Faces/contacts-line.svg",
+      "w": 24
+    },
+    "msg_contacts_time_remix": {
+      "h": 24,
+      "svg": "System/time-line.svg",
+      "w": 24
+    },
+    "msg_copy_filled_remix": {
+      "h": 24,
+      "svg": "Document/file-copy-fill.svg",
+      "w": 24
+    },
+    "msg_copy_photo_remix": {
+      "h": 24,
+      "svg": "Media/image-line.svg",
+      "w": 24
+    },
+    "msg_copy_remix": {
+      "h": 24,
+      "svg": "Document/file-copy-line.svg",
+      "w": 24
+    },
+    "msg_current_location_remix": {
+      "h": 24,
+      "svg": "Design/crosshair-2-line.svg",
+      "w": 24
+    },
+    "msg_data_remix": {
+      "h": 24,
+      "svg": "Business/pie-chart-line.svg",
+      "w": 24
+    },
+    "msg_delete_auto_remix": {
+      "h": 24,
+      "svg": "System/timer-flash-line.svg",
+      "w": 24
+    },
+    "msg_delete_filled_remix": {
+      "h": 24,
+      "svg": "System/delete-bin-fill.svg",
+      "w": 24
+    },
+    "msg_delete_remix": {
+      "h": 24,
+      "svg": "System/delete-bin-line.svg",
+      "w": 24
+    },
+    "msg_devices_remix": {
+      "h": 24,
+      "svg": "Device/device-line.svg",
+      "w": 24
+    },
+    "msg_discuss_remix": {
+      "h": 24,
+      "svg": "Communication/discuss-line.svg",
+      "w": 24
+    },
+    "msg_discussion_remix": {
+      "h": 24,
+      "svg": "Communication/question-answer-line.svg",
+      "w": 24
+    },
+    "msg_download_remix": {
+      "h": 24,
+      "svg": "System/download-2-line.svg",
+      "w": 24
+    },
+    "msg_edit_remix": {
+      "h": 24,
+      "svg": "Design/edit-2-line.svg",
+      "w": 24
+    },
+    "msg_email_remix": {
+      "h": 24,
+      "svg": "Business/mail-line.svg",
+      "w": 24
+    },
+    "msg_emoji_activities_remix": {
+      "h": 12,
+      "svg": "Game & Sports/basketball-line.svg",
+      "w": 12
+    },
+    "msg_emoji_cat_remix": {
+      "h": 12,
+      "svg": "User & Faces/bear-smile-line.svg",
+      "w": 12
+    },
+    "msg_emoji_flags_remix": {
+      "h": 12,
+      "svg": "Business/flag-line.svg",
+      "w": 12
+    },
+    "msg_emoji_food_remix": {
+      "h": 12,
+      "svg": "Food/cup-line.svg",
+      "w": 12
+    },
+    "msg_emoji_objects_remix": {
+      "h": 24,
+      "svg": "Others/lightbulb-line.svg",
+      "w": 24
+    },
+    "msg_emoji_other_remix": {
+      "h": 12,
+      "svg": "Design/shapes-line.svg",
+      "w": 12
+    },
+    "msg_emoji_recent_remix": {
+      "h": 12,
+      "svg": "System/time-line.svg",
+      "w": 12
+    },
+    "msg_emoji_travel_remix": {
+      "h": 12,
+      "svg": "Map/car-line.svg",
+      "w": 12
+    },
+    "msg_endcall_remix": {
+      "h": 24,
+      "svg": "Device/phone-line.svg",
+      "w": 24
+    },
+    "msg_fave_remix": {
+      "h": 24,
+      "svg": "System/star-line.svg",
+      "w": 24
+    },
+    "msg_filehq_remix": {
+      "h": 24,
+      "svg": "Media/hq-line.svg",
+      "w": 24
+    },
+    "msg_filled_blocked_remix": {
+      "h": 24,
+      "svg": "System/forbid-2-fill.svg",
+      "w": 24
+    },
+    "msg_filled_data_calls_remix": {
+      "h": 24,
+      "svg": "Device/phone-fill.svg",
+      "w": 24
+    },
+    "msg_filled_data_files_remix": {
+      "h": 24,
+      "svg": "Document/file-text-fill.svg",
+      "w": 24
+    },
+    "msg_filled_data_messages_remix": {
+      "h": 24,
+      "svg": "Communication/chat-3-fill.svg",
+      "w": 24
+    },
+    "msg_filled_data_music_remix": {
+      "h": 24,
+      "svg": "Media/music-2-fill.svg",
+      "w": 24
+    },
+    "msg_filled_data_photos_remix": {
+      "h": 24,
+      "svg": "Media/image-fill.svg",
+      "w": 24
+    },
+    "msg_filled_data_received_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-down-circle-fill.svg",
+      "w": 24
+    },
+    "msg_filled_data_sent_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-up-circle-fill.svg",
+      "w": 24
+    },
+    "msg_filled_data_videos_remix": {
+      "h": 24,
+      "svg": "Media/video-on-fill.svg",
+      "w": 24
+    },
+    "msg_filled_data_voice_remix": {
+      "h": 24,
+      "svg": "Media/mic-fill.svg",
+      "w": 24
+    },
+    "msg_filled_datausage_remix": {
+      "h": 24,
+      "svg": "Business/pie-chart-fill.svg",
+      "w": 24
+    },
+    "msg_filled_menu_channels_remix": {
+      "h": 24,
+      "svg": "Business/megaphone-fill.svg",
+      "w": 24
+    },
+    "msg_filled_menu_groups_remix": {
+      "h": 24,
+      "svg": "User & Faces/group-fill.svg",
+      "w": 24
+    },
+    "msg_filled_menu_users_remix": {
+      "h": 24,
+      "svg": "User & Faces/user-3-fill.svg",
+      "w": 24
+    },
+    "msg_filled_sdcard_remix": {
+      "h": 24,
+      "svg": "Device/sd-card-fill.svg",
+      "w": 24
+    },
+    "msg_filled_shareout_remix": {
+      "h": 24,
+      "svg": "System/share-fill.svg",
+      "w": 24
+    },
+    "msg_filled_storageusage_remix": {
+      "h": 24,
+      "svg": "Device/hard-drive-2-fill.svg",
+      "w": 24
+    },
+    "msg_folder_remix": {
+      "h": 24,
+      "svg": "Document/folder-2-line.svg",
+      "w": 24
+    },
+    "msg_folders_archive_remix": {
+      "h": 24,
+      "svg": "Business/inbox-archive-fill.svg",
+      "w": 24
+    },
+    "msg_folders_bots_remix": {
+      "h": 24,
+      "svg": "User & Faces/robot-2-fill.svg",
+      "w": 24
+    },
+    "msg_folders_channels_remix": {
+      "h": 24,
+      "svg": "Business/megaphone-fill.svg",
+      "w": 24
+    },
+    "msg_folders_groups_remix": {
+      "h": 24,
+      "svg": "User & Faces/group-fill.svg",
+      "w": 24
+    },
+    "msg_folders_muted_remix": {
+      "h": 24,
+      "svg": "Media/volume-mute-fill.svg",
+      "w": 24
+    },
+    "msg_folders_private_remix": {
+      "h": 24,
+      "svg": "User & Faces/account-circle-fill.svg",
+      "w": 24
+    },
+    "msg_folders_read_remix": {
+      "h": 24,
+      "svg": "System/check-double-fill.svg",
+      "w": 24
+    },
+    "msg_folders_requests_remix": {
+      "h": 24,
+      "svg": "System/question-fill.svg",
+      "w": 24
+    },
+    "msg_forward_replace_remix": {
+      "h": 24,
+      "svg": "Finance/swap-2-line.svg",
+      "w": 24
+    },
+    "msg_gallery_remix": {
+      "h": 24,
+      "svg": "Media/gallery-line.svg",
+      "w": 24
+    },
+    "msg_gif_add_remix": {
+      "h": 24,
+      "svg": "Document/file-add-line.svg",
+      "w": 24
+    },
+    "msg_gif_remix": {
+      "h": 24,
+      "svg": "Document/file-gif-line.svg",
+      "w": 24
+    },
+    "msg_gift_premium_remix": {
+      "h": 24,
+      "svg": "Finance/gift-line.svg",
+      "w": 24
+    },
+    "msg_groups_remix": {
+      "h": 24,
+      "svg": "User & Faces/group-line.svg",
+      "w": 24
+    },
+    "msg_header_draw_remix": {
+      "h": 24,
+      "svg": "Design/brush-line.svg",
+      "w": 24
+    },
+    "msg_header_share_remix": {
+      "h": 24,
+      "svg": "System/share-forward-line.svg",
+      "w": 24
+    },
+    "msg_home_remix": {
+      "h": 24,
+      "svg": "Buildings/home-4-line.svg",
+      "w": 24
+    },
+    "msg_hybrid_remix": {
+      "h": 24,
+      "svg": "Map/map-2-line.svg",
+      "w": 24
+    },
+    "msg_info_remix": {
+      "h": 24,
+      "svg": "System/information-line.svg",
+      "w": 24
+    },
+    "msg_instant_link_remix": {
+      "h": 24,
+      "svg": "System/external-link-line.svg",
+      "w": 24
+    },
+    "msg_instant_remix": {
+      "h": 14,
+      "svg": "Weather/flashlight-fill.svg",
+      "w": 12
+    },
+    "msg_invited_remix": {
+      "h": 24,
+      "svg": "User & Faces/user-follow-line.svg",
+      "w": 24
+    },
+    "msg_jobtitle_remix": {
+      "h": 24,
+      "svg": "Business/briefcase-4-line.svg",
+      "w": 24
+    },
+    "msg_language_remix": {
+      "h": 24,
+      "svg": "Business/global-line.svg",
+      "w": 24
+    },
+    "msg_leave_remix": {
+      "h": 24,
+      "svg": "System/logout-box-r-line.svg",
+      "w": 24
+    },
+    "msg_link2_remix": {
+      "h": 24,
+      "svg": "Editor/link.svg",
+      "w": 24
+    },
+    "msg_link_1_remix": {
+      "h": 24,
+      "svg": "Editor/link.svg",
+      "w": 24
+    },
+    "msg_link_2_remix": {
+      "h": 24,
+      "svg": "Editor/link-m.svg",
+      "w": 24
+    },
+    "msg_list_remix": {
+      "h": 24,
+      "svg": "Editor/list-unordered.svg",
+      "w": 24
+    },
+    "msg_location_alert_remix": {
+      "h": 24,
+      "svg": "Map/map-pin-add-line.svg",
+      "w": 24
+    },
+    "msg_location_remix": {
+      "h": 24,
+      "svg": "Map/map-pin-line.svg",
+      "w": 24
+    },
+    "msg_log_remix": {
+      "h": 24,
+      "svg": "Document/file-list-2-line.svg",
+      "w": 24
+    },
+    "msg_map_remix": {
+      "h": 24,
+      "svg": "Map/map-2-line.svg",
+      "w": 24
+    },
+    "msg_map_type_remix": {
+      "h": 24,
+      "svg": "Business/stack-line.svg",
+      "w": 24
+    },
+    "msg_markread_remix": {
+      "h": 24,
+      "svg": "System/check-double-line.svg",
+      "w": 24
+    },
+    "msg_markunread_remix": {
+      "h": 24,
+      "svg": "Communication/chat-unread-line.svg",
+      "w": 24
+    },
+    "msg_mask_remix": {
+      "h": 24,
+      "svg": "User & Faces/spy-line.svg",
+      "w": 24
+    },
+    "msg_media_remix": {
+      "h": 24,
+      "svg": "Media/image-2-line.svg",
+      "w": 24
+    },
+    "msg_menu_stories_remix": {
+      "h": 24,
+      "svg": "Media/polaroid-2-line.svg",
+      "w": 24
+    },
+    "msg_message_remix": {
+      "h": 24,
+      "svg": "System/eye-line.svg",
+      "w": 24
+    },
+    "msg_mini_autodelete_empty_remix": {
+      "h": 24,
+      "svg": "System/timer-line.svg",
+      "w": 24
+    },
+    "msg_mini_autodelete_remix": {
+      "h": 24,
+      "svg": "System/timer-line.svg",
+      "w": 24
+    },
+    "msg_mini_customize_remix": {
+      "h": 24,
+      "svg": "Media/equalizer-2-line.svg",
+      "w": 24
+    },
+    "msg_mini_qr_remix": {
+      "h": 16,
+      "svg": "Device/qr-code-line.svg",
+      "w": 16
+    },
+    "msg_mini_replystory_remix": {
+      "h": 16,
+      "svg": "Business/reply-line.svg",
+      "w": 16
+    },
+    "msg_msgbubble2_remix": {
+      "h": 24,
+      "svg": "Communication/chat-3-line.svg",
+      "w": 24
+    },
+    "msg_msgbubble3_remix": {
+      "h": 24,
+      "svg": "Communication/chat-3-line.svg",
+      "w": 24
+    },
+    "msg_mute_1h_remix": {
+      "h": 24,
+      "svg": "Media/notification-snooze-line.svg",
+      "w": 24
+    },
+    "msg_mute_period_remix": {
+      "h": 24,
+      "svg": "Media/notification-snooze-line.svg",
+      "w": 24
+    },
+    "msg_mute_remix": {
+      "h": 24,
+      "svg": "Media/volume-mute-line.svg",
+      "w": 24
+    },
+    "msg_newphone_remix": {
+      "h": 24,
+      "svg": "Device/smartphone-line.svg",
+      "w": 24
+    },
+    "msg_noise_off_remix": {
+      "h": 24,
+      "svg": "Media/voiceprint-line.svg",
+      "w": 24
+    },
+    "msg_noise_on_remix": {
+      "h": 24,
+      "svg": "Media/voiceprint-fill.svg",
+      "w": 24
+    },
+    "msg_notifications_remix": {
+      "h": 24,
+      "svg": "Media/notification-3-line.svg",
+      "w": 24
+    },
+    "msg_notspam_remix": {
+      "h": 24,
+      "svg": "System/shield-check-line.svg",
+      "w": 24
+    },
+    "msg_online_remix": {
+      "h": 24,
+      "svg": "System/eye-line.svg",
+      "w": 24
+    },
+    "msg_openprofile_remix": {
+      "h": 24,
+      "svg": "User & Faces/user-3-line.svg",
+      "w": 24
+    },
+    "msg_panel_reply_remix": {
+      "h": 24,
+      "svg": "Business/reply-line.svg",
+      "w": 24
+    },
+    "msg_payment_card_remix": {
+      "h": 24,
+      "svg": "Finance/bank-card-line.svg",
+      "w": 24
+    },
+    "msg_payment_delivery_remix": {
+      "h": 24,
+      "svg": "Map/truck-line.svg",
+      "w": 24
+    },
+    "msg_payment_provider_remix": {
+      "h": 24,
+      "svg": "Business/info-card-line.svg",
+      "w": 24
+    },
+    "msg_permissions_remix": {
+      "h": 24,
+      "svg": "Others/key-2-line.svg",
+      "w": 24
+    },
+    "msg_photo_blur_remix": {
+      "h": 24,
+      "svg": "Design/drop-line.svg",
+      "w": 24
+    },
+    "msg_photo_crop_remix": {
+      "h": 24,
+      "svg": "Design/crop-line.svg",
+      "w": 24
+    },
+    "msg_photo_curve_remix": {
+      "h": 24,
+      "svg": "Design/contrast-2-line.svg",
+      "w": 24
+    },
+    "msg_photo_draw_remix": {
+      "h": 24,
+      "svg": "Design/brush-line.svg",
+      "w": 24
+    },
+    "msg_photo_flip_remix": {
+      "h": 24,
+      "svg": "Design/flip-horizontal-line.svg",
+      "w": 24
+    },
+    "msg_photo_rotate_remix": {
+      "h": 24,
+      "svg": "Design/anticlockwise-2-line.svg",
+      "w": 24
+    },
+    "msg_photo_settings_remix": {
+      "h": 24,
+      "svg": "Media/equalizer-2-line.svg",
+      "w": 24
+    },
+    "msg_photo_text2_remix": {
+      "h": 24,
+      "svg": "Design/t-box-line.svg",
+      "w": 24
+    },
+    "msg_photos_remix": {
+      "h": 24,
+      "svg": "Media/image-line.svg",
+      "w": 24
+    },
+    "msg_pin_code_remix": {
+      "h": 24,
+      "svg": "System/lock-password-line.svg",
+      "w": 24
+    },
+    "msg_pin_mini_remix": {
+      "h": 14,
+      "svg": "Map/pushpin-fill.svg",
+      "w": 14
+    },
+    "msg_pin_remix": {
+      "h": 24,
+      "svg": "Map/pushpin-line.svg",
+      "w": 24
+    },
+    "msg_pinnedlist_remix": {
+      "h": 24,
+      "svg": "Map/pushpin-2-line.svg",
+      "w": 24
+    },
+    "msg_played_remix": {
+      "h": 24,
+      "svg": "Media/play-circle-line.svg",
+      "w": 24
+    },
+    "msg_plugins_remix": {
+      "h": 24,
+      "svg": "Development/puzzle-2-line.svg",
+      "w": 24
+    },
+    "msg_policy_remix": {
+      "h": 24,
+      "svg": "System/shield-check-line.svg",
+      "w": 24
+    },
+    "msg_pollstop_remix": {
+      "h": 24,
+      "svg": "Media/stop-circle-line.svg",
+      "w": 24
+    },
+    "msg_psa_remix": {
+      "h": 24,
+      "svg": "Business/megaphone-line.svg",
+      "w": 24
+    },
+    "msg_qrcode_mini_remix": {
+      "h": 24,
+      "svg": "Device/qr-code-line.svg",
+      "w": 24
+    },
+    "msg_qrcode_remix": {
+      "h": 24,
+      "svg": "Device/qr-code-line.svg",
+      "w": 24
+    },
+    "msg_rate_down_remix": {
+      "h": 24,
+      "svg": "System/thumb-down-line.svg",
+      "w": 24
+    },
+    "msg_rate_up_remix": {
+      "h": 24,
+      "svg": "System/thumb-up-line.svg",
+      "w": 24
+    },
+    "msg_reactions_filled_remix": {
+      "h": 24,
+      "svg": "Health & Medical/heart-3-fill.svg",
+      "w": 24
+    },
+    "msg_reactions_remix": {
+      "h": 24,
+      "svg": "Health & Medical/heart-3-line.svg",
+      "w": 24
+    },
+    "msg_recent_remix": {
+      "h": 24,
+      "svg": "System/history-line.svg",
+      "w": 24
+    },
+    "msg_remove_remix": {
+      "h": 24,
+      "svg": "System/delete-bin-line.svg",
+      "w": 24
+    },
+    "msg_removefolder_remix": {
+      "h": 24,
+      "svg": "Document/folder-reduce-line.svg",
+      "w": 24
+    },
+    "msg_repeat_remix": {
+      "h": 24,
+      "svg": "Media/repeat-line.svg",
+      "w": 24
+    },
+    "msg_replace_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-left-right-line.svg",
+      "w": 24
+    },
+    "msg_reply_remix": {
+      "h": 24,
+      "svg": "Business/reply-line.svg",
+      "w": 24
+    },
+    "msg_reply_small_remix": {
+      "h": 14,
+      "svg": "Business/reply-fill.svg",
+      "w": 14
+    },
+    "msg_report_drugs_remix": {
+      "h": 24,
+      "svg": "Health & Medical/capsule-line.svg",
+      "w": 24
+    },
+    "msg_report_fake_remix": {
+      "h": 24,
+      "svg": "User & Faces/spy-line.svg",
+      "w": 24
+    },
+    "msg_report_other_remix": {
+      "h": 24,
+      "svg": "System/error-warning-line.svg",
+      "w": 24
+    },
+    "msg_report_personal_remix": {
+      "h": 24,
+      "svg": "Business/profile-line.svg",
+      "w": 24
+    },
+    "msg_report_violence_remix": {
+      "h": 24,
+      "svg": "Food/knife-blood-line.svg",
+      "w": 24
+    },
+    "msg_report_xxx_remix": {
+      "h": 24,
+      "svg": "System/forbid-line.svg",
+      "w": 24
+    },
+    "msg_reset_remix": {
+      "h": 24,
+      "svg": "System/reset-left-line.svg",
+      "w": 24
+    },
+    "msg_retry_remix": {
+      "h": 24,
+      "svg": "System/refresh-line.svg",
+      "w": 24
+    },
+    "msg_round_file_remix": {
+      "h": 24,
+      "svg": "Document/file-text-line.svg",
+      "w": 24
+    },
+    "msg_satellite_remix": {
+      "h": 24,
+      "svg": "Map/earth-line.svg",
+      "w": 24
+    },
+    "msg_saved_remix": {
+      "h": 24,
+      "svg": "Business/bookmark-2-line.svg",
+      "w": 24
+    },
+    "msg_screencast_off_remix": {
+      "h": 24,
+      "svg": "Device/cast-line.svg",
+      "w": 24
+    },
+    "msg_screencast_remix": {
+      "h": 24,
+      "svg": "Device/cast-line.svg",
+      "w": 24
+    },
+    "msg_search_remix": {
+      "h": 24,
+      "svg": "System/search-line.svg",
+      "w": 24
+    },
+    "msg_secret_remix": {
+      "h": 24,
+      "svg": "System/lock-line.svg",
+      "w": 24
+    },
+    "msg_select_between_remix": {
+      "h": 24,
+      "svg": "System/checkbox-multiple-line.svg",
+      "w": 24
+    },
+    "msg_select_remix": {
+      "h": 24,
+      "svg": "System/checkbox-circle-line.svg",
+      "w": 24
+    },
+    "msg_send_remix": {
+      "h": 24,
+      "svg": "Business/send-plane-2-line.svg",
+      "w": 24
+    },
+    "msg_sendfile_remix": {
+      "h": 24,
+      "svg": "Document/file-upload-line.svg",
+      "w": 24
+    },
+    "msg_settings_remix": {
+      "h": 24,
+      "svg": "System/settings-3-line.svg",
+      "w": 24
+    },
+    "msg_share_filled_remix": {
+      "h": 24,
+      "svg": "System/share-forward-fill.svg",
+      "w": 24
+    },
+    "msg_share_remix": {
+      "h": 24,
+      "svg": "System/share-forward-line.svg",
+      "w": 24
+    },
+    "msg_shareout_remix": {
+      "h": 24,
+      "svg": "System/share-line.svg",
+      "w": 24
+    },
+    "msg_silent_remix": {
+      "h": 24,
+      "svg": "Media/notification-off-line.svg",
+      "w": 24
+    },
+    "msg_speed_remix": {
+      "h": 24,
+      "svg": "Media/speed-up-line.svg",
+      "w": 24
+    },
+    "msg_stats_remix": {
+      "h": 24,
+      "svg": "Business/line-chart-line.svg",
+      "w": 24
+    },
+    "msg_sticker_remix": {
+      "h": 24,
+      "svg": "Communication/emoji-sticker-line.svg",
+      "w": 24
+    },
+    "msg_stories_add_remix": {
+      "h": 24,
+      "svg": "System/add-circle-line.svg",
+      "w": 24
+    },
+    "msg_stories_archive_remix": {
+      "h": 24,
+      "svg": "Business/inbox-archive-line.svg",
+      "w": 24
+    },
+    "msg_stories_closefriends_remix": {
+      "h": 24,
+      "svg": "System/star-fill.svg",
+      "w": 24
+    },
+    "msg_stories_saved_remix": {
+      "h": 24,
+      "svg": "Business/bookmark-line.svg",
+      "w": 24
+    },
+    "msg_stories_stealth_remix": {
+      "h": 24,
+      "svg": "User & Faces/spy-line.svg",
+      "w": 24
+    },
+    "msg_theme_remix": {
+      "h": 24,
+      "svg": "Design/palette-line.svg",
+      "w": 24
+    },
+    "msg_tone_add_remix": {
+      "h": 24,
+      "svg": "Media/music-2-line.svg",
+      "w": 24
+    },
+    "msg_tone_off_remix": {
+      "h": 24,
+      "svg": "Media/volume-mute-line.svg",
+      "w": 24
+    },
+    "msg_tone_on_remix": {
+      "h": 24,
+      "svg": "Media/volume-up-line.svg",
+      "w": 24
+    },
+    "msg_topic_create_remix": {
+      "h": 24,
+      "svg": "Editor/hashtag.svg",
+      "w": 24
+    },
+    "msg_topics_remix": {
+      "h": 24,
+      "svg": "Editor/list-check-2.svg",
+      "w": 24
+    },
+    "msg_translate_remix": {
+      "h": 24,
+      "svg": "Editor/translate-2.svg",
+      "w": 24
+    },
+    "msg_trending_remix": {
+      "h": 24,
+      "svg": "Weather/fire-line.svg",
+      "w": 24
+    },
+    "msg_unarchive_remix": {
+      "h": 24,
+      "svg": "Business/inbox-unarchive-line.svg",
+      "w": 24
+    },
+    "msg_unfave_remix": {
+      "h": 24,
+      "svg": "System/star-off-line.svg",
+      "w": 24
+    },
+    "msg_ungroup_remix": {
+      "h": 24,
+      "svg": "Design/layout-grid-line.svg",
+      "w": 24
+    },
+    "msg_unpin_remix": {
+      "h": 24,
+      "svg": "Map/unpin-line.svg",
+      "w": 24
+    },
+    "msg_unvote_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-go-back-line.svg",
+      "w": 24
+    },
+    "msg_user_remove_remix": {
+      "h": 24,
+      "svg": "User & Faces/user-forbid-line.svg",
+      "w": 24
+    },
+    "msg_user_search_remix": {
+      "h": 24,
+      "svg": "User & Faces/user-search-line.svg",
+      "w": 24
+    },
+    "msg_videocall_remix": {
+      "h": 24,
+      "svg": "Media/video-on-line.svg",
+      "w": 24
+    },
+    "msg_viewintopic_remix": {
+      "h": 24,
+      "svg": "Communication/chat-thread-line.svg",
+      "w": 24
+    },
+    "msg_viewreplies_remix": {
+      "h": 24,
+      "svg": "Communication/chat-history-line.svg",
+      "w": 24
+    },
+    "msg_views_remix": {
+      "h": 18,
+      "svg": "System/eye-fill.svg",
+      "w": 24
+    },
+    "msg_voice_bluetooth_remix": {
+      "h": 24,
+      "svg": "Device/bluetooth-line.svg",
+      "w": 24
+    },
+    "msg_voice_headphones_remix": {
+      "h": 24,
+      "svg": "Media/headphone-line.svg",
+      "w": 24
+    },
+    "msg_voice_phone_remix": {
+      "h": 24,
+      "svg": "Device/phone-line.svg",
+      "w": 24
+    },
+    "msg_voice_pip_remix": {
+      "h": 24,
+      "svg": "Media/picture-in-picture-2-line.svg",
+      "w": 24
+    },
+    "msg_voicechat2_remix": {
+      "h": 24,
+      "svg": "Communication/chat-voice-fill.svg",
+      "w": 24
+    },
+    "msg_voicechat_remix": {
+      "h": 24,
+      "svg": "Communication/chat-voice-line.svg",
+      "w": 24
+    },
+    "msg_work_remix": {
+      "h": 24,
+      "svg": "Buildings/building-2-line.svg",
+      "w": 24
+    },
+    "msg_zoomin_remix": {
+      "h": 24,
+      "svg": "System/zoom-in-line.svg",
+      "w": 24
+    },
+    "msg_zoomout_remix": {
+      "h": 24,
+      "svg": "System/zoom-out-line.svg",
+      "w": 24
+    },
+    "mute_remix": {
+      "h": 24,
+      "svg": "Media/notification-off-fill.svg",
+      "w": 24
+    },
+    "navbar_search_tag_remix": {
+      "h": 24,
+      "svg": "Finance/price-tag-3-line.svg",
+      "w": 24
+    },
+    "notifications_mute1h_remix": {
+      "h": 24,
+      "svg": "Media/notification-snooze-line.svg",
+      "w": 24
+    },
+    "notifications_mute2d_remix": {
+      "h": 24,
+      "svg": "Media/notification-off-line.svg",
+      "w": 24
+    },
+    "notifications_on_remix": {
+      "h": 24,
+      "svg": "Media/notification-3-line.svg",
+      "w": 24
+    },
+    "outline_add_account_remix": {
+      "h": 24,
+      "svg": "User & Faces/user-add-line.svg",
+      "w": 24
+    },
+    "outline_caption_remix": {
+      "h": 24,
+      "svg": "Media/closed-captioning-line.svg",
+      "w": 24
+    },
+    "outline_shield_plain_remix": {
+      "h": 24,
+      "svg": "System/shield-line.svg",
+      "w": 24
+    },
+    "permissions_camera1_remix": {
+      "h": 44,
+      "svg": "Media/camera-line.svg",
+      "w": 44
+    },
+    "permissions_camera2_remix": {
+      "h": 44,
+      "svg": "Media/camera-fill.svg",
+      "w": 44
+    },
+    "permissions_gallery1_remix": {
+      "h": 44,
+      "svg": "Media/image-line.svg",
+      "w": 44
+    },
+    "permissions_gallery2_remix": {
+      "h": 44,
+      "svg": "Media/image-fill.svg",
+      "w": 44
+    },
+    "photo_paint_brush_remix": {
+      "h": 24,
+      "svg": "Design/brush-line.svg",
+      "w": 24
+    },
+    "photo_undo_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-go-back-fill.svg",
+      "w": 24
+    },
+    "profile_discuss_remix": {
+      "h": 28,
+      "svg": "Communication/discuss-fill.svg",
+      "w": 28
+    },
+    "profile_newmsg_filled_remix": {
+      "h": 28,
+      "svg": "Communication/chat-new-fill.svg",
+      "w": 28
+    },
+    "profile_phone_remix": {
+      "h": 24,
+      "svg": "Device/phone-fill.svg",
+      "w": 24
+    },
+    "profile_video_remix": {
+      "h": 24,
+      "svg": "Media/video-on-fill.svg",
+      "w": 24
+    },
+    "qr_flashlight_remix": {
+      "h": 30,
+      "svg": "Weather/flashlight-line.svg",
+      "w": 30
+    },
+    "qr_gallery_remix": {
+      "h": 30,
+      "svg": "Media/image-line.svg",
+      "w": 30
+    },
+    "report_remix": {
+      "h": 24,
+      "svg": "System/error-warning-fill.svg",
+      "w": 24
+    },
+    "screencast_big_remix": {
+      "h": 120,
+      "svg": "Device/cast-line.svg",
+      "w": 120
+    },
+    "share_arrow_remix": {
+      "h": 14,
+      "svg": "System/share-forward-fill.svg",
+      "w": 16
+    },
+    "share_remix": {
+      "h": 24,
+      "svg": "System/share-forward-fill.svg",
+      "w": 24
+    },
+    "smiles_inputsearch_remix": {
+      "h": 16,
+      "svg": "System/search-line.svg",
+      "w": 16
+    },
+    "smiles_tab_clear_remix": {
+      "h": 24,
+      "svg": "System/delete-back-2-fill.svg",
+      "w": 24
+    },
+    "smiles_tab_settings_remix": {
+      "h": 20,
+      "svg": "System/settings-3-line.svg",
+      "w": 20
+    },
+    "stickers_empty_remix": {
+      "h": 50,
+      "svg": "Communication/emoji-sticker-line.svg",
+      "w": 50
+    },
+    "stickers_favorites_remix": {
+      "h": 24,
+      "svg": "System/star-line.svg",
+      "w": 24
+    },
+    "stickers_gifs_trending_remix": {
+      "h": 12,
+      "svg": "Weather/fire-line.svg",
+      "w": 12
+    },
+    "story_remix": {
+      "h": 24,
+      "svg": "Media/polaroid-2-fill.svg",
+      "w": 24
+    },
+    "tabs_calls_active_remix": {
+      "h": 24,
+      "svg": "Device/phone-fill.svg",
+      "w": 24
+    },
+    "tabs_chats_active_remix": {
+      "h": 24,
+      "svg": "Communication/chat-3-fill.svg",
+      "w": 24
+    },
+    "tabs_chats_remix": {
+      "h": 24,
+      "svg": "Communication/chat-3-line.svg",
+      "w": 24
+    },
+    "tabs_contacts_active_remix": {
+      "h": 24,
+      "svg": "User & Faces/contacts-fill.svg",
+      "w": 24
+    },
+    "tabs_reorder_remix": {
+      "h": 24,
+      "svg": "Arrows/arrow-turn-back-fill.svg",
+      "w": 24
+    },
+    "theme_picker_remix": {
+      "h": 36,
+      "svg": "Design/palette-line.svg",
+      "w": 36
+    },
+    "unmute_remix": {
+      "h": 24,
+      "svg": "Media/notification-3-fill.svg",
+      "w": 24
+    },
+    "video_remix": {
+      "h": 24,
+      "svg": "Media/video-on-fill.svg",
+      "w": 24
+    }
+  },
+  "solar": {
+    "ai_chat_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Magic Stick 3.svg",
+      "w": 24
+    },
+    "arrow_more_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Alt Arrow Down.svg",
+      "w": 24
+    },
+    "attach_send_solar": {
+      "h": 24,
+      "svg": "Bold/Messages, Conversation/Plain.svg",
+      "w": 24
+    },
+    "ayu_ghost_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Ghost Smile.svg",
+      "w": 24
+    },
+    "block_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Forbidden Circle.svg",
+      "w": 24
+    },
+    "boost_channel_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Bolt.svg",
+      "w": 24
+    },
+    "bot_location_solar": {
+      "h": 24,
+      "svg": "Outline/Map & Location/Map Point.svg",
+      "w": 24
+    },
+    "bug_solar": {
+      "h": 24,
+      "svg": "Outline/Network, IT, Programming/Bug.svg",
+      "w": 24
+    },
+    "burn_solar": {
+      "h": 24,
+      "svg": "Bold/Nature, Travel/Fire.svg",
+      "w": 24
+    },
+    "call_solar": {
+      "h": 24,
+      "svg": "Bold/Call/Phone Rounded.svg",
+      "w": 24
+    },
+    "calls_camera_mini_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Videocamera.svg",
+      "w": 24
+    },
+    "calls_decline_solar": {
+      "h": 24,
+      "svg": "Bold/Call/End Call Rounded.svg",
+      "w": 24
+    },
+    "calls_menu_bluetooth_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/Bluetooth.svg",
+      "w": 24
+    },
+    "calls_menu_headset_solar": {
+      "h": 24,
+      "svg": "Bold/Electronic, Devices/Headphones Round.svg",
+      "w": 24
+    },
+    "calls_menu_phone_solar": {
+      "h": 24,
+      "svg": "Bold/Call/Phone Rounded.svg",
+      "w": 24
+    },
+    "calls_menu_speaker_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Volume Loud.svg",
+      "w": 24
+    },
+    "calls_mute_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Muted.svg",
+      "w": 24
+    },
+    "camera_revert1_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Camera Rotate.svg",
+      "w": 24
+    },
+    "camera_revert2_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Camera Rotate.svg",
+      "w": 24
+    },
+    "camera_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Camera.svg",
+      "w": 24
+    },
+    "channel_label_solar": {
+      "h": 12,
+      "svg": "Bold/Video, Audio, Sound/Stream.svg",
+      "w": 12
+    },
+    "chats_archive_solar": {
+      "h": 24,
+      "svg": "Bold/Notes/Archive.svg",
+      "w": 24
+    },
+    "chats_replies_solar": {
+      "h": 30,
+      "svg": "Bold/Arrows Action/Reply 2.svg",
+      "w": 30
+    },
+    "chats_saved_solar": {
+      "h": 30,
+      "svg": "Bold/School/Bookmark.svg",
+      "w": 30
+    },
+    "emoji_tabs_faves_solar": {
+      "h": 12,
+      "svg": "Outline/Astronomy/Star.svg",
+      "w": 12
+    },
+    "emoji_tabs_new1_solar": {
+      "h": 12,
+      "svg": "Outline/Time/Clock Circle.svg",
+      "w": 12
+    },
+    "emoji_tabs_new2_solar": {
+      "h": 12,
+      "svg": "Outline/Faces, Emotions, Stickers/Smile Circle.svg",
+      "w": 12
+    },
+    "emoji_tabs_new3_solar": {
+      "h": 12,
+      "svg": "Outline/Faces, Emotions, Stickers/Sticker Smile Circle 2.svg",
+      "w": 12
+    },
+    "export_solar": {
+      "h": 28,
+      "svg": "Outline/Arrows Action/Export.svg",
+      "w": 28
+    },
+    "files_folder_solar": {
+      "h": 24,
+      "svg": "Bold/Folders/Folder.svg",
+      "w": 24
+    },
+    "files_gallery_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Gallery.svg",
+      "w": 24
+    },
+    "files_internal_solar": {
+      "h": 24,
+      "svg": "Bold/Electronic, Devices/Smartphone.svg",
+      "w": 24
+    },
+    "files_storage_solar": {
+      "h": 24,
+      "svg": "Bold/Electronic, Devices/SD Card.svg",
+      "w": 24
+    },
+    "filled_add_photo_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Gallery Add.svg",
+      "w": 24
+    },
+    "filled_button_share_solar": {
+      "h": 24,
+      "svg": "Bold/Arrows Action/Forward.svg",
+      "w": 24
+    },
+    "filled_chatlist_mention_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Mention Circle.svg",
+      "w": 24
+    },
+    "filled_chatlist_poll_solar": {
+      "h": 24,
+      "svg": "Bold/Business, Statistic/Chart 2.svg",
+      "w": 24
+    },
+    "filled_forward_solar": {
+      "h": 24,
+      "svg": "Bold/Arrows Action/Forward.svg",
+      "w": 24
+    },
+    "filled_link_solar": {
+      "h": 24,
+      "svg": "Outline/Text Formatting/Link.svg",
+      "w": 24
+    },
+    "filled_open_message_solar": {
+      "h": 24,
+      "svg": "Bold/Messages, Conversation/Chat Round.svg",
+      "w": 24
+    },
+    "filled_profile_settings_solar": {
+      "h": 24,
+      "svg": "Bold/Settings, Fine Tuning/Settings.svg",
+      "w": 24
+    },
+    "filled_reply_quote_solar": {
+      "h": 24,
+      "svg": "Bold/Messages, Conversation/Chat Square Arrow.svg",
+      "w": 24
+    },
+    "filled_reply_settings_solar": {
+      "h": 24,
+      "svg": "Bold/Design, Tools/Palette.svg",
+      "w": 24
+    },
+    "filter_airplane_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Plain.svg",
+      "w": 24
+    },
+    "filter_all_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Round.svg",
+      "w": 24
+    },
+    "filter_book_solar": {
+      "h": 24,
+      "svg": "Outline/School/Book 2.svg",
+      "w": 24
+    },
+    "filter_bots_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/CPU.svg",
+      "w": 24
+    },
+    "filter_cat_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Cat.svg",
+      "w": 24
+    },
+    "filter_channels_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Stream.svg",
+      "w": 24
+    },
+    "filter_crown_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Crown.svg",
+      "w": 24
+    },
+    "filter_custom_solar": {
+      "h": 24,
+      "svg": "Outline/Folders/Folder.svg",
+      "w": 24
+    },
+    "filter_favorite_solar": {
+      "h": 24,
+      "svg": "Outline/Astronomy/Star.svg",
+      "w": 24
+    },
+    "filter_flower_solar": {
+      "h": 24,
+      "svg": "Outline/Nature, Travel/Leaf.svg",
+      "w": 24
+    },
+    "filter_game_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/Gamepad.svg",
+      "w": 24
+    },
+    "filter_group_solar": {
+      "h": 24,
+      "svg": "Outline/Users/Users Group Rounded.svg",
+      "w": 24
+    },
+    "filter_home_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Home 2.svg",
+      "w": 24
+    },
+    "filter_light_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/Lightbulb.svg",
+      "w": 24
+    },
+    "filter_like_solar": {
+      "h": 24,
+      "svg": "Outline/Like/Like.svg",
+      "w": 24
+    },
+    "filter_love_solar": {
+      "h": 24,
+      "svg": "Outline/Like/Heart.svg",
+      "w": 24
+    },
+    "filter_mask_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Masks.svg",
+      "w": 24
+    },
+    "filter_money_solar": {
+      "h": 24,
+      "svg": "Outline/Money/Dollar.svg",
+      "w": 24
+    },
+    "filter_note_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Music Note 2.svg",
+      "w": 24
+    },
+    "filter_palette_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Palette.svg",
+      "w": 24
+    },
+    "filter_party_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Confetti.svg",
+      "w": 24
+    },
+    "filter_private_solar": {
+      "h": 24,
+      "svg": "Outline/Users/User Rounded.svg",
+      "w": 24
+    },
+    "filter_setup_solar": {
+      "h": 24,
+      "svg": "Outline/Settings, Fine Tuning/Tuning 2.svg",
+      "w": 24
+    },
+    "filter_sport_solar": {
+      "h": 24,
+      "svg": "Outline/Sports/Basketball.svg",
+      "w": 24
+    },
+    "filter_study_solar": {
+      "h": 24,
+      "svg": "Outline/School/Square Academic Cap.svg",
+      "w": 24
+    },
+    "filter_trade_solar": {
+      "h": 24,
+      "svg": "Outline/Business, Statistic/Graph Up.svg",
+      "w": 24
+    },
+    "filter_travel_solar": {
+      "h": 24,
+      "svg": "Outline/Nature, Travel/Suitcase.svg",
+      "w": 24
+    },
+    "filter_unmuted_solar": {
+      "h": 24,
+      "svg": "Outline/Notifications/Bell.svg",
+      "w": 24
+    },
+    "filter_unread_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Round Unread.svg",
+      "w": 24
+    },
+    "filter_work_solar": {
+      "h": 24,
+      "svg": "Outline/School/Case.svg",
+      "w": 24
+    },
+    "fingerprint_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Eye Scan.svg",
+      "w": 24
+    },
+    "flash_auto_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Bolt Circle.svg",
+      "w": 24
+    },
+    "flash_off_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Bolt.svg",
+      "w": 24
+    },
+    "flash_on_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Bolt.svg",
+      "w": 24
+    },
+    "forwards_solar": {
+      "h": 12,
+      "svg": "Bold/Arrows Action/Forward.svg",
+      "w": 12
+    },
+    "ghost_solar": {
+      "h": 30,
+      "svg": "Bold/Essentional, UI/Ghost Smile.svg",
+      "w": 30
+    },
+    "gift_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Gift.svg",
+      "w": 24
+    },
+    "group_edit_profile_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Pen.svg",
+      "w": 24
+    },
+    "groups_create_solar": {
+      "h": 24,
+      "svg": "Outline/Users/Users Group Rounded.svg",
+      "w": 29
+    },
+    "ic_ab_back_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Arrow Left.svg",
+      "w": 24
+    },
+    "ic_ab_search_solar": {
+      "h": 24,
+      "svg": "Outline/Search/Magnifer.svg",
+      "w": 24
+    },
+    "ic_arrow_drop_down_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Alt Arrow Down.svg",
+      "w": 24
+    },
+    "ic_chatlist_add_2_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Add Circle.svg",
+      "w": 24
+    },
+    "ic_colorpicker_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Pipette.svg",
+      "w": 24
+    },
+    "ic_feed_filled_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Feed.svg",
+      "w": 24
+    },
+    "ic_feed_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Feed.svg",
+      "w": 24
+    },
+    "ic_goinline_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Arrow Right Up.svg",
+      "w": 24
+    },
+    "ic_masks_msk1_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Masks.svg",
+      "w": 24
+    },
+    "ic_outinline_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Arrow Left Up.svg",
+      "w": 24
+    },
+    "ic_send_solar": {
+      "h": 24,
+      "svg": "Bold/Messages, Conversation/Plain.svg",
+      "w": 24
+    },
+    "ic_upward_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Arrow Up.svg",
+      "w": 24
+    },
+    "import_solar": {
+      "h": 28,
+      "svg": "Outline/Arrows Action/Import.svg",
+      "w": 28
+    },
+    "input_attach_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Paperclip.svg",
+      "w": 24
+    },
+    "input_bot1_solar": {
+      "h": 24,
+      "svg": "Outline/Network, IT, Programming/Command.svg",
+      "w": 24
+    },
+    "input_bot2_solar": {
+      "h": 24,
+      "svg": "Outline/Settings, Fine Tuning/Widget 2.svg",
+      "w": 24
+    },
+    "input_calendar1_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Calendar.svg",
+      "w": 24
+    },
+    "input_calendar2_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Calendar Date.svg",
+      "w": 24
+    },
+    "input_forward_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Forward.svg",
+      "w": 24
+    },
+    "input_keyboard_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/Keyboard.svg",
+      "w": 24
+    },
+    "input_mic_pressed_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Microphone 3.svg",
+      "w": 24
+    },
+    "input_mic_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Microphone 3.svg",
+      "w": 24
+    },
+    "input_reply_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Reply.svg",
+      "w": 24
+    },
+    "input_schedule_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Calendar Mark.svg",
+      "w": 24
+    },
+    "input_smile_solar": {
+      "h": 24,
+      "svg": "Outline/Faces, Emotions, Stickers/Smile Circle.svg",
+      "w": 24
+    },
+    "input_suggest_paid_solar": {
+      "h": 24,
+      "svg": "Outline/Money/Dollar.svg",
+      "w": 24
+    },
+    "input_video_pressed_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Videocamera.svg",
+      "w": 24
+    },
+    "input_video_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Videocamera.svg",
+      "w": 24
+    },
+    "join_solar": {
+      "h": 24,
+      "svg": "Bold/Users/User Plus Rounded.svg",
+      "w": 24
+    },
+    "leave_solar": {
+      "h": 24,
+      "svg": "Bold/Arrows Action/Logout 2.svg",
+      "w": 24
+    },
+    "list_mute_solar": {
+      "h": 12,
+      "svg": "Bold/Video, Audio, Sound/Volume Cross.svg",
+      "w": 12
+    },
+    "list_reorder_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Reorder.svg",
+      "w": 24
+    },
+    "list_secret_solar": {
+      "h": 14,
+      "svg": "Bold/Security/Lock Keyhole Minimalistic.svg",
+      "w": 12
+    },
+    "live_stream_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Play Stream.svg",
+      "w": 24
+    },
+    "magic_stick_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Magic Stick 3.svg",
+      "w": 24
+    },
+    "media_like_active_solar": {
+      "h": 24,
+      "svg": "Bold/Like/Heart.svg",
+      "w": 24
+    },
+    "media_photo_flash_auto2_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Bolt Circle.svg",
+      "w": 24
+    },
+    "media_photo_flash_off2_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Bolt.svg",
+      "w": 24
+    },
+    "media_photo_flash_on2_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Bolt.svg",
+      "w": 24
+    },
+    "menu_2sv_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Shield Keyhole.svg",
+      "w": 24
+    },
+    "menu_add_tab_solar": {
+      "h": 24,
+      "svg": "Outline/Folders/Add Folder.svg",
+      "w": 24
+    },
+    "menu_birthday_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Gift.svg",
+      "w": 24
+    },
+    "menu_clear_cache_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Database.svg",
+      "w": 24
+    },
+    "menu_day_mode_solar": {
+      "h": 24,
+      "svg": "Outline/Weather/Sun 2.svg",
+      "w": 24
+    },
+    "menu_edit_appearance_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Palette.svg",
+      "w": 24
+    },
+    "menu_edit_price_solar": {
+      "h": 24,
+      "svg": "Outline/Money/Tag Price.svg",
+      "w": 24
+    },
+    "menu_feature_paid_solar": {
+      "h": 24,
+      "svg": "Outline/Money/Dollar.svg",
+      "w": 24
+    },
+    "menu_feature_reactions_solar": {
+      "h": 24,
+      "svg": "Outline/Like/Heart Shine.svg",
+      "w": 24
+    },
+    "menu_folder_add_solar": {
+      "h": 24,
+      "svg": "Outline/Folders/Add Folder.svg",
+      "w": 24
+    },
+    "menu_instant_view_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Bolt.svg",
+      "w": 24
+    },
+    "menu_intro_solar": {
+      "h": 24,
+      "svg": "Outline/School/Book 2.svg",
+      "w": 24
+    },
+    "menu_invite_telegram_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Letter Opened.svg",
+      "w": 24
+    },
+    "menu_night_mode_24_solar": {
+      "h": 24,
+      "svg": "Outline/Weather/Moon.svg",
+      "w": 24
+    },
+    "menu_passkey_add_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Key Minimalistic.svg",
+      "w": 24
+    },
+    "menu_premium_clock_add_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Alarm Add.svg",
+      "w": 24
+    },
+    "menu_premium_clock_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Clock Circle.svg",
+      "w": 24
+    },
+    "menu_profile_colors_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Palette.svg",
+      "w": 24
+    },
+    "menu_quality_hd_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/High Definition.svg",
+      "w": 24
+    },
+    "menu_quality_sd_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Video Frame.svg",
+      "w": 24
+    },
+    "menu_quote_delete_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Trash Bin Minimalistic.svg",
+      "w": 24
+    },
+    "menu_quote_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Square Arrow.svg",
+      "w": 24
+    },
+    "menu_select_quote_solar": {
+      "h": 24,
+      "svg": "Outline/Text Formatting/Text Selection.svg",
+      "w": 24
+    },
+    "menu_share_off_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Forward.svg",
+      "w": 24
+    },
+    "menu_shop_solar": {
+      "h": 24,
+      "svg": "Outline/Shopping, Ecommerce/Bag 4.svg",
+      "w": 24
+    },
+    "menu_sticker_add_solar": {
+      "h": 24,
+      "svg": "Outline/Faces, Emotions, Stickers/Sticker Smile Square.svg",
+      "w": 24
+    },
+    "menu_storage_path_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/SSD Square.svg",
+      "w": 24
+    },
+    "menu_tag_delete_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Trash Bin Minimalistic.svg",
+      "w": 24
+    },
+    "menu_tag_edit_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Pen.svg",
+      "w": 24
+    },
+    "menu_tag_filter_solar": {
+      "h": 24,
+      "svg": "Outline/Money/Tag.svg",
+      "w": 24
+    },
+    "menu_tag_plus_solar": {
+      "h": 24,
+      "svg": "Outline/Money/Tag.svg",
+      "w": 24
+    },
+    "menu_tag_rename_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Pen 2.svg",
+      "w": 24
+    },
+    "menu_unsave_story_solar": {
+      "h": 24,
+      "svg": "Outline/School/Bookmark.svg",
+      "w": 24
+    },
+    "menu_username_set_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Mention Square.svg",
+      "w": 24
+    },
+    "menu_username_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Mention Circle.svg",
+      "w": 24
+    },
+    "message_solar": {
+      "h": 24,
+      "svg": "Bold/Messages, Conversation/Chat Round.svg",
+      "w": 24
+    },
+    "mini_quote_solar": {
+      "h": 16,
+      "svg": "Bold/Messages, Conversation/Chat Square Arrow.svg",
+      "w": 16
+    },
+    "msg2_battery_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Battery Charge.svg",
+      "w": 24
+    },
+    "msg_add_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Add Circle.svg",
+      "w": 24
+    },
+    "msg_addbio_solar": {
+      "h": 24,
+      "svg": "Outline/Notes/Document Text.svg",
+      "w": 24
+    },
+    "msg_addbot_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/CPU Bolt.svg",
+      "w": 24
+    },
+    "msg_addfolder_solar": {
+      "h": 24,
+      "svg": "Outline/Folders/Add Folder.svg",
+      "w": 24
+    },
+    "msg_addphoto_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Gallery Add.svg",
+      "w": 24
+    },
+    "msg_admin_add_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Shield User.svg",
+      "w": 24
+    },
+    "msg_admins_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Shield Star.svg",
+      "w": 24
+    },
+    "msg_allowspeak_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Microphone 3.svg",
+      "w": 24
+    },
+    "msg_archive_hide_solar": {
+      "h": 24,
+      "svg": "Outline/Notes/Archive Up.svg",
+      "w": 24
+    },
+    "msg_archive_solar": {
+      "h": 24,
+      "svg": "Outline/Notes/Archive.svg",
+      "w": 24
+    },
+    "msg_ask_question_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Question Circle.svg",
+      "w": 24
+    },
+    "msg_autodelete_1d_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Stopwatch.svg",
+      "w": 24
+    },
+    "msg_autodelete_1m_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Calendar.svg",
+      "w": 24
+    },
+    "msg_autodelete_1w_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Calendar Date.svg",
+      "w": 24
+    },
+    "msg_autodelete_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Stopwatch.svg",
+      "w": 24
+    },
+    "msg_background_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Wallpaper.svg",
+      "w": 24
+    },
+    "msg_bell_mute_solar": {
+      "h": 24,
+      "svg": "Outline/Notifications/Bell Off.svg",
+      "w": 24
+    },
+    "msg_block2_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Danger Triangle.svg",
+      "w": 24
+    },
+    "msg_block_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Forbidden Circle.svg",
+      "w": 24
+    },
+    "msg_bots_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/CPU.svg",
+      "w": 24
+    },
+    "msg_brightness_high_solar": {
+      "h": 24,
+      "svg": "Outline/Weather/Sun 2.svg",
+      "w": 24
+    },
+    "msg_brightness_low_solar": {
+      "h": 24,
+      "svg": "Outline/Weather/Sun.svg",
+      "w": 24
+    },
+    "msg_calendar2_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Calendar Date.svg",
+      "w": 24
+    },
+    "msg_calendar_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Calendar.svg",
+      "w": 24
+    },
+    "msg_calls_regular_solar": {
+      "h": 24,
+      "svg": "Outline/Call/Phone Rounded.svg",
+      "w": 24
+    },
+    "msg_calls_solar": {
+      "h": 24,
+      "svg": "Outline/Call/Phone Calling Rounded.svg",
+      "w": 24
+    },
+    "msg_camera_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Camera.svg",
+      "w": 24
+    },
+    "msg_cancel_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Close Circle.svg",
+      "w": 24
+    },
+    "msg_channel_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Stream.svg",
+      "w": 24
+    },
+    "msg_chats_add_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Round.svg",
+      "w": 24
+    },
+    "msg_chats_remove_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Round.svg",
+      "w": 24
+    },
+    "msg_clear_recent_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Trash Bin 2.svg",
+      "w": 24
+    },
+    "msg_clear_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Broom.svg",
+      "w": 24
+    },
+    "msg_colors_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Paint Roller.svg",
+      "w": 24
+    },
+    "msg_contact_add_solar": {
+      "h": 24,
+      "svg": "Outline/Users/User Plus Rounded.svg",
+      "w": 24
+    },
+    "msg_contacts_name_solar": {
+      "h": 24,
+      "svg": "Outline/List/Sort By Alphabet.svg",
+      "w": 24
+    },
+    "msg_contacts_solar": {
+      "h": 24,
+      "svg": "Outline/Users/User Rounded.svg",
+      "w": 24
+    },
+    "msg_contacts_time_solar": {
+      "h": 24,
+      "svg": "Outline/List/Sort By Time.svg",
+      "w": 24
+    },
+    "msg_copy_filled_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Copy.svg",
+      "w": 24
+    },
+    "msg_copy_photo_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Gallery.svg",
+      "w": 24
+    },
+    "msg_copy_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Copy.svg",
+      "w": 24
+    },
+    "msg_current_location_solar": {
+      "h": 24,
+      "svg": "Outline/Map & Location/GPS.svg",
+      "w": 24
+    },
+    "msg_data_solar": {
+      "h": 24,
+      "svg": "Outline/Business, Statistic/Pie Chart 2.svg",
+      "w": 24
+    },
+    "msg_delete_24_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Trash Bin Minimalistic.svg",
+      "w": 24
+    },
+    "msg_delete_auto_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Stopwatch.svg",
+      "w": 24
+    },
+    "msg_delete_filled_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Trash Bin Minimalistic.svg",
+      "w": 24
+    },
+    "msg_delete_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Trash Bin Minimalistic.svg",
+      "w": 24
+    },
+    "msg_delete_solar_12": {
+      "h": 12,
+      "svg": "Outline/Essentional, UI/Trash Bin Minimalistic.svg",
+      "w": 12
+    },
+    "msg_devices_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/Devices.svg",
+      "w": 24
+    },
+    "msg_discuss_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Dialog 2.svg",
+      "w": 24
+    },
+    "msg_discussion_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Dialog.svg",
+      "w": 24
+    },
+    "msg_download_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Download Minimalistic.svg",
+      "w": 24
+    },
+    "msg_edit_24_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Pen.svg",
+      "w": 24
+    },
+    "msg_edit_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Pen.svg",
+      "w": 24
+    },
+    "msg_edit_solar_12": {
+      "h": 12,
+      "svg": "Outline/Messages, Conversation/Pen.svg",
+      "w": 12
+    },
+    "msg_email_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Letter.svg",
+      "w": 24
+    },
+    "msg_emoji_activities_solar": {
+      "h": 12,
+      "svg": "Outline/Sports/Basketball.svg",
+      "w": 12
+    },
+    "msg_emoji_cat_solar": {
+      "h": 12,
+      "svg": "Outline/Essentional, UI/Cat.svg",
+      "w": 12
+    },
+    "msg_emoji_flags_solar": {
+      "h": 12,
+      "svg": "Outline/Essentional, UI/Flag.svg",
+      "w": 12
+    },
+    "msg_emoji_food_solar": {
+      "h": 12,
+      "svg": "Outline/Food, Kitchen/Cup Hot.svg",
+      "w": 12
+    },
+    "msg_emoji_objects_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/Lightbulb.svg",
+      "w": 24
+    },
+    "msg_emoji_other_solar": {
+      "h": 12,
+      "svg": "Outline/Astronomy/Star.svg",
+      "w": 12
+    },
+    "msg_emoji_recent_solar": {
+      "h": 12,
+      "svg": "Outline/Time/Clock Circle.svg",
+      "w": 12
+    },
+    "msg_emoji_travel_solar": {
+      "h": 12,
+      "svg": "Outline/Map & Location/Compass.svg",
+      "w": 12
+    },
+    "msg_endcall_solar": {
+      "h": 24,
+      "svg": "Outline/Call/End Call Rounded.svg",
+      "w": 24
+    },
+    "msg_fave_solar": {
+      "h": 24,
+      "svg": "Outline/Astronomy/Star.svg",
+      "w": 24
+    },
+    "msg_fave_solar_12": {
+      "h": 12,
+      "svg": "Outline/Astronomy/Star.svg",
+      "w": 12
+    },
+    "msg_filehq_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/High Quality.svg",
+      "w": 24
+    },
+    "msg_filled_blocked_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Forbidden Circle.svg",
+      "w": 24
+    },
+    "msg_filled_data_calls_solar": {
+      "h": 24,
+      "svg": "Bold/Call/Phone Rounded.svg",
+      "w": 24
+    },
+    "msg_filled_data_files_solar": {
+      "h": 24,
+      "svg": "Bold/Files/File.svg",
+      "w": 24
+    },
+    "msg_filled_data_messages_solar": {
+      "h": 24,
+      "svg": "Bold/Messages, Conversation/Chat Round.svg",
+      "w": 24
+    },
+    "msg_filled_data_music_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Music Note 2.svg",
+      "w": 24
+    },
+    "msg_filled_data_photos_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Gallery.svg",
+      "w": 24
+    },
+    "msg_filled_data_received_solar": {
+      "h": 24,
+      "svg": "Bold/Arrows Action/Download Minimalistic.svg",
+      "w": 24
+    },
+    "msg_filled_data_sent_solar": {
+      "h": 24,
+      "svg": "Bold/Arrows Action/Upload Minimalistic.svg",
+      "w": 24
+    },
+    "msg_filled_data_videos_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Videocamera.svg",
+      "w": 24
+    },
+    "msg_filled_data_voice_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Microphone 3.svg",
+      "w": 24
+    },
+    "msg_filled_datausage_solar": {
+      "h": 24,
+      "svg": "Bold/Business, Statistic/Pie Chart 2.svg",
+      "w": 24
+    },
+    "msg_filled_menu_channels_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Stream.svg",
+      "w": 24
+    },
+    "msg_filled_menu_groups_solar": {
+      "h": 24,
+      "svg": "Bold/Users/Users Group Rounded.svg",
+      "w": 24
+    },
+    "msg_filled_menu_users_solar": {
+      "h": 24,
+      "svg": "Bold/Users/User Rounded.svg",
+      "w": 24
+    },
+    "msg_filled_sdcard_solar": {
+      "h": 24,
+      "svg": "Bold/Electronic, Devices/SD Card.svg",
+      "w": 24
+    },
+    "msg_filled_shareout_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Share.svg",
+      "w": 24
+    },
+    "msg_filled_storageusage_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Database.svg",
+      "w": 24
+    },
+    "msg_folder_solar": {
+      "h": 24,
+      "svg": "Outline/Folders/Folder.svg",
+      "w": 24
+    },
+    "msg_folders_archive_solar": {
+      "h": 24,
+      "svg": "Bold/Notes/Archive.svg",
+      "w": 24
+    },
+    "msg_folders_bots_solar": {
+      "h": 24,
+      "svg": "Bold/Electronic, Devices/CPU.svg",
+      "w": 24
+    },
+    "msg_folders_channels_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Stream.svg",
+      "w": 24
+    },
+    "msg_folders_groups_solar": {
+      "h": 24,
+      "svg": "Bold/Users/Users Group Rounded.svg",
+      "w": 24
+    },
+    "msg_folders_muted_solar": {
+      "h": 24,
+      "svg": "Bold/Notifications/Bell Off.svg",
+      "w": 24
+    },
+    "msg_folders_private_solar": {
+      "h": 24,
+      "svg": "Bold/Users/User Rounded.svg",
+      "w": 24
+    },
+    "msg_folders_read_solar": {
+      "h": 24,
+      "svg": "Bold/Messages, Conversation/Check Read.svg",
+      "w": 24
+    },
+    "msg_folders_requests_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Question Circle.svg",
+      "w": 24
+    },
+    "msg_forward_replace_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Transfer Horizontal.svg",
+      "w": 24
+    },
+    "msg_gallery_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Gallery.svg",
+      "w": 24
+    },
+    "msg_gif_add_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Gallery Add.svg",
+      "w": 24
+    },
+    "msg_gif_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Clapperboard.svg",
+      "w": 24
+    },
+    "msg_gift_premium_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Gift.svg",
+      "w": 24
+    },
+    "msg_groups_solar": {
+      "h": 24,
+      "svg": "Outline/Users/Users Group Rounded.svg",
+      "w": 24
+    },
+    "msg_header_draw_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Pen 2.svg",
+      "w": 24
+    },
+    "msg_header_share_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Forward.svg",
+      "w": 24
+    },
+    "msg_home_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Home 2.svg",
+      "w": 24
+    },
+    "msg_hybrid_solar": {
+      "h": 24,
+      "svg": "Outline/Map & Location/Map.svg",
+      "w": 24
+    },
+    "msg_info_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Info Circle.svg",
+      "w": 24
+    },
+    "msg_instant_link_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Square Top Down.svg",
+      "w": 24
+    },
+    "msg_instant_solar": {
+      "h": 14,
+      "svg": "Bold/Essentional, UI/Bolt.svg",
+      "w": 12
+    },
+    "msg_invited_solar": {
+      "h": 24,
+      "svg": "Outline/Users/User Check Rounded.svg",
+      "w": 24
+    },
+    "msg_jobtitle_solar": {
+      "h": 24,
+      "svg": "Outline/School/Case.svg",
+      "w": 24
+    },
+    "msg_language_solar": {
+      "h": 24,
+      "svg": "Outline/Map & Location/Global.svg",
+      "w": 24
+    },
+    "msg_leave_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Logout 2.svg",
+      "w": 24
+    },
+    "msg_link2_solar": {
+      "h": 24,
+      "svg": "Outline/Text Formatting/Link.svg",
+      "w": 24
+    },
+    "msg_link_1_solar": {
+      "h": 24,
+      "svg": "Outline/Text Formatting/Link Minimalistic 2.svg",
+      "w": 24
+    },
+    "msg_link_2_solar": {
+      "h": 24,
+      "svg": "Outline/Text Formatting/Link Round.svg",
+      "w": 24
+    },
+    "msg_list_solar": {
+      "h": 24,
+      "svg": "Outline/List/List.svg",
+      "w": 24
+    },
+    "msg_location_alert_solar": {
+      "h": 24,
+      "svg": "Outline/Map & Location/Map Point Wave.svg",
+      "w": 24
+    },
+    "msg_location_solar": {
+      "h": 24,
+      "svg": "Outline/Map & Location/Map Point.svg",
+      "w": 24
+    },
+    "msg_log_solar": {
+      "h": 24,
+      "svg": "Outline/Notes/Clipboard Text.svg",
+      "w": 24
+    },
+    "msg_map_solar": {
+      "h": 24,
+      "svg": "Outline/Map & Location/Map.svg",
+      "w": 24
+    },
+    "msg_map_type_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Layers Minimalistic.svg",
+      "w": 24
+    },
+    "msg_markread_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Check Read.svg",
+      "w": 24
+    },
+    "msg_markunread_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Round Unread.svg",
+      "w": 24
+    },
+    "msg_mask_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Masks.svg",
+      "w": 24
+    },
+    "msg_media_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Gallery.svg",
+      "w": 24
+    },
+    "msg_menu_stories_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Gallery Circle.svg",
+      "w": 24
+    },
+    "msg_message_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Eye.svg",
+      "w": 24
+    },
+    "msg_mini_autodelete_empty_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Stopwatch.svg",
+      "w": 24
+    },
+    "msg_mini_autodelete_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Stopwatch.svg",
+      "w": 24
+    },
+    "msg_mini_customize_solar": {
+      "h": 24,
+      "svg": "Outline/Settings, Fine Tuning/Tuning 2.svg",
+      "w": 24
+    },
+    "msg_mini_qr_solar": {
+      "h": 16,
+      "svg": "Outline/Security/QR Code.svg",
+      "w": 16
+    },
+    "msg_mini_replystory_solar": {
+      "h": 16,
+      "svg": "Outline/Arrows Action/Reply.svg",
+      "w": 16
+    },
+    "msg_msgbubble2_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Round Line.svg",
+      "w": 24
+    },
+    "msg_msgbubble3_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Round Dots.svg",
+      "w": 24
+    },
+    "msg_mute_1h_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Alarm Sleep.svg",
+      "w": 24
+    },
+    "msg_mute_period_solar": {
+      "h": 24,
+      "svg": "Outline/Notifications/Bell Off.svg",
+      "w": 24
+    },
+    "msg_mute_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Volume Cross.svg",
+      "w": 24
+    },
+    "msg_newphone_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/Smartphone.svg",
+      "w": 24
+    },
+    "msg_noise_off_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Soundwave.svg",
+      "w": 24
+    },
+    "msg_noise_on_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Soundwave Circle.svg",
+      "w": 24
+    },
+    "msg_notifications_solar": {
+      "h": 24,
+      "svg": "Outline/Notifications/Bell.svg",
+      "w": 24
+    },
+    "msg_notspam_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Shield Check.svg",
+      "w": 24
+    },
+    "msg_online_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Eye.svg",
+      "w": 24
+    },
+    "msg_openprofile_solar": {
+      "h": 24,
+      "svg": "Outline/Users/User Circle.svg",
+      "w": 24
+    },
+    "msg_panel_reply_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Reply.svg",
+      "w": 24
+    },
+    "msg_payment_card_solar": {
+      "h": 24,
+      "svg": "Outline/Money/Card.svg",
+      "w": 24
+    },
+    "msg_payment_delivery_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Delivery.svg",
+      "w": 24
+    },
+    "msg_payment_provider_solar": {
+      "h": 24,
+      "svg": "Outline/Money/Bill List.svg",
+      "w": 24
+    },
+    "msg_permissions_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Key Minimalistic.svg",
+      "w": 24
+    },
+    "msg_photo_blur_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Radial Blur.svg",
+      "w": 24
+    },
+    "msg_photo_crop_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Crop Minimalistic.svg",
+      "w": 24
+    },
+    "msg_photo_curve_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Colour Tuneing.svg",
+      "w": 24
+    },
+    "msg_photo_draw_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Pen 2.svg",
+      "w": 24
+    },
+    "msg_photo_flip_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Flip Horizontal.svg",
+      "w": 24
+    },
+    "msg_photo_rotate_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Restart.svg",
+      "w": 24
+    },
+    "msg_photo_settings_solar": {
+      "h": 24,
+      "svg": "Outline/Settings, Fine Tuning/Tuning 2.svg",
+      "w": 24
+    },
+    "msg_photo_text2_solar": {
+      "h": 24,
+      "svg": "Outline/Text Formatting/Text Square.svg",
+      "w": 24
+    },
+    "msg_photos_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Gallery.svg",
+      "w": 24
+    },
+    "msg_pin_code_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Lock Password.svg",
+      "w": 24
+    },
+    "msg_pin_mini_solar": {
+      "h": 14,
+      "svg": "Bold/Essentional, UI/Pin.svg",
+      "w": 14
+    },
+    "msg_pin_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Pin.svg",
+      "w": 24
+    },
+    "msg_pinnedlist_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Pin List.svg",
+      "w": 24
+    },
+    "msg_played_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Play Circle.svg",
+      "w": 24
+    },
+    "msg_plugins_solar": {
+      "h": 24,
+      "svg": "Outline/Settings, Fine Tuning/Widget 2.svg",
+      "w": 24
+    },
+    "msg_policy_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Shield.svg",
+      "w": 24
+    },
+    "msg_pollstop_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Stop Circle.svg",
+      "w": 24
+    },
+    "msg_psa_solar": {
+      "h": 24,
+      "svg": "Outline/Notifications/Bell Bing.svg",
+      "w": 24
+    },
+    "msg_qrcode_mini_solar": {
+      "h": 24,
+      "svg": "Outline/Security/QR Code.svg",
+      "w": 24
+    },
+    "msg_qrcode_solar": {
+      "h": 24,
+      "svg": "Outline/Security/QR Code.svg",
+      "w": 24
+    },
+    "msg_rate_down_solar": {
+      "h": 24,
+      "svg": "Outline/Like/Dislike.svg",
+      "w": 24
+    },
+    "msg_rate_up_solar": {
+      "h": 24,
+      "svg": "Outline/Like/Like.svg",
+      "w": 24
+    },
+    "msg_reactions_filled_solar": {
+      "h": 24,
+      "svg": "Bold/Like/Heart.svg",
+      "w": 24
+    },
+    "msg_reactions_solar": {
+      "h": 24,
+      "svg": "Outline/Like/Heart.svg",
+      "w": 24
+    },
+    "msg_rear_camera_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Camera Rotate.svg",
+      "w": 24
+    },
+    "msg_recent_solar": {
+      "h": 24,
+      "svg": "Outline/Time/History.svg",
+      "w": 24
+    },
+    "msg_remove_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Trash Bin Minimalistic.svg",
+      "w": 24
+    },
+    "msg_removefolder_solar": {
+      "h": 24,
+      "svg": "Outline/Folders/Remove Folder.svg",
+      "w": 24
+    },
+    "msg_repeat_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Repeat.svg",
+      "w": 24
+    },
+    "msg_replace_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Transfer Horizontal.svg",
+      "w": 24
+    },
+    "msg_reply_small_solar": {
+      "h": 14,
+      "svg": "Bold/Arrows Action/Reply.svg",
+      "w": 14
+    },
+    "msg_reply_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Reply.svg",
+      "w": 24
+    },
+    "msg_report_drugs_solar": {
+      "h": 24,
+      "svg": "Outline/Medicine/Pill.svg",
+      "w": 24
+    },
+    "msg_report_fake_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Mask Sad.svg",
+      "w": 24
+    },
+    "msg_report_other_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Danger Circle.svg",
+      "w": 24
+    },
+    "msg_report_personal_solar": {
+      "h": 24,
+      "svg": "Outline/Users/User Id.svg",
+      "w": 24
+    },
+    "msg_report_violence_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Danger Triangle.svg",
+      "w": 24
+    },
+    "msg_report_xxx_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/XXX.svg",
+      "w": 24
+    },
+    "msg_reset_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Restart.svg",
+      "w": 24
+    },
+    "msg_retry_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows/Refresh.svg",
+      "w": 24
+    },
+    "msg_round_file_solar": {
+      "h": 24,
+      "svg": "Outline/Files/File.svg",
+      "w": 24
+    },
+    "msg_satellite_solar": {
+      "h": 24,
+      "svg": "Outline/Astronomy/Satellite.svg",
+      "w": 24
+    },
+    "msg_saved_solar": {
+      "h": 24,
+      "svg": "Outline/School/Bookmark.svg",
+      "w": 24
+    },
+    "msg_screencast_off_solar": {
+      "h": 24,
+      "svg": "Outline/Network, IT, Programming/Screencast.svg",
+      "w": 24
+    },
+    "msg_screencast_solar": {
+      "h": 24,
+      "svg": "Outline/Network, IT, Programming/Screencast 2.svg",
+      "w": 24
+    },
+    "msg_search_solar": {
+      "h": 24,
+      "svg": "Outline/Search/Magnifer.svg",
+      "w": 24
+    },
+    "msg_secret_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Lock Keyhole.svg",
+      "w": 24
+    },
+    "msg_select_between_solar": {
+      "h": 24,
+      "svg": "Outline/List/Checklist.svg",
+      "w": 24
+    },
+    "msg_select_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Check Circle.svg",
+      "w": 24
+    },
+    "msg_send_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Plain.svg",
+      "w": 24
+    },
+    "msg_sendfile_solar": {
+      "h": 24,
+      "svg": "Outline/Files/File Send.svg",
+      "w": 24
+    },
+    "msg_settings_solar": {
+      "h": 24,
+      "svg": "Outline/Settings, Fine Tuning/Settings.svg",
+      "w": 24
+    },
+    "msg_share_filled_solar": {
+      "h": 24,
+      "svg": "Bold/Arrows Action/Forward.svg",
+      "w": 24
+    },
+    "msg_share_quote_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Square Arrow.svg",
+      "w": 24
+    },
+    "msg_share_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Forward.svg",
+      "w": 24
+    },
+    "msg_shareout_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Share.svg",
+      "w": 24
+    },
+    "msg_silent_solar": {
+      "h": 24,
+      "svg": "Outline/Notifications/Bell Off.svg",
+      "w": 24
+    },
+    "msg_speed_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Playback Speed.svg",
+      "w": 24
+    },
+    "msg_stats_solar": {
+      "h": 24,
+      "svg": "Outline/Business, Statistic/Graph Up.svg",
+      "w": 24
+    },
+    "msg_sticker_solar": {
+      "h": 24,
+      "svg": "Outline/Faces, Emotions, Stickers/Sticker Smile Circle 2.svg",
+      "w": 24
+    },
+    "msg_stories_add_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Add Circle.svg",
+      "w": 24
+    },
+    "msg_stories_archive_solar": {
+      "h": 24,
+      "svg": "Outline/Notes/Archive.svg",
+      "w": 24
+    },
+    "msg_stories_closefriends_solar": {
+      "h": 24,
+      "svg": "Bold/Astronomy/Star.svg",
+      "w": 24
+    },
+    "msg_stories_saved_solar": {
+      "h": 24,
+      "svg": "Outline/School/Bookmark.svg",
+      "w": 24
+    },
+    "msg_stories_stealth_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Incognito.svg",
+      "w": 24
+    },
+    "msg_theme_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Palette.svg",
+      "w": 24
+    },
+    "msg_tone_add_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Music Note 2.svg",
+      "w": 24
+    },
+    "msg_tone_off_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Volume Cross.svg",
+      "w": 24
+    },
+    "msg_tone_on_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Volume Loud.svg",
+      "w": 24
+    },
+    "msg_topic_create_solar": {
+      "h": 24,
+      "svg": "Outline/Network, IT, Programming/Hashtag Chat.svg",
+      "w": 24
+    },
+    "msg_topics_solar": {
+      "h": 24,
+      "svg": "Outline/Network, IT, Programming/Hashtag Square.svg",
+      "w": 24
+    },
+    "msg_translate_solar": {
+      "h": 24,
+      "svg": "Outline/Network, IT, Programming/Translation.svg",
+      "w": 24
+    },
+    "msg_translate_solar_12": {
+      "h": 12,
+      "svg": "Outline/Network, IT, Programming/Translation.svg",
+      "w": 12
+    },
+    "msg_trending_solar": {
+      "h": 24,
+      "svg": "Outline/Nature, Travel/Flame.svg",
+      "w": 24
+    },
+    "msg_unarchive_solar": {
+      "h": 24,
+      "svg": "Outline/Notes/Archive Up.svg",
+      "w": 24
+    },
+    "msg_unfave_solar": {
+      "h": 24,
+      "svg": "Outline/Astronomy/Star.svg",
+      "w": 24
+    },
+    "msg_ungroup_solar": {
+      "h": 24,
+      "svg": "Outline/Design, Tools/Three Squares.svg",
+      "w": 24
+    },
+    "msg_unpin_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Pin.svg",
+      "w": 24
+    },
+    "msg_unvote_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Revote.svg",
+      "w": 24
+    },
+    "msg_user_remove_solar": {
+      "h": 24,
+      "svg": "Outline/Users/User Cross Rounded.svg",
+      "w": 24
+    },
+    "msg_user_search_solar": {
+      "h": 24,
+      "svg": "Outline/Users/User Rounded.svg",
+      "w": 24
+    },
+    "msg_videocall_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Videocamera.svg",
+      "w": 24
+    },
+    "msg_viewintopic_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Square.svg",
+      "w": 24
+    },
+    "msg_viewreplies_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Dialog.svg",
+      "w": 24
+    },
+    "msg_views_solar": {
+      "h": 18,
+      "svg": "Bold/Security/Eye.svg",
+      "w": 24
+    },
+    "msg_voice_bluetooth_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/Bluetooth.svg",
+      "w": 24
+    },
+    "msg_voice_headphones_solar": {
+      "h": 24,
+      "svg": "Outline/Electronic, Devices/Headphones Round.svg",
+      "w": 24
+    },
+    "msg_voice_phone_solar": {
+      "h": 24,
+      "svg": "Outline/Call/Phone Rounded.svg",
+      "w": 24
+    },
+    "msg_voice_pip_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/PIP.svg",
+      "w": 24
+    },
+    "msg_voicechat2_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Soundwave.svg",
+      "w": 24
+    },
+    "msg_voicechat_solar": {
+      "h": 24,
+      "svg": "Outline/Video, Audio, Sound/Soundwave.svg",
+      "w": 24
+    },
+    "msg_work_solar": {
+      "h": 24,
+      "svg": "Outline/School/Case.svg",
+      "w": 24
+    },
+    "msg_zoomin_solar": {
+      "h": 24,
+      "svg": "Outline/Search/Magnifer Zoom In.svg",
+      "w": 24
+    },
+    "msg_zoomout_solar": {
+      "h": 24,
+      "svg": "Outline/Search/Magnifer Zoom Out.svg",
+      "w": 24
+    },
+    "mute_solar": {
+      "h": 24,
+      "svg": "Bold/Notifications/Bell Off.svg",
+      "w": 24
+    },
+    "navbar_search_tag_solar": {
+      "h": 24,
+      "svg": "Outline/Money/Tag.svg",
+      "w": 24
+    },
+    "notifications_mute1h_solar": {
+      "h": 24,
+      "svg": "Outline/Time/Alarm Sleep.svg",
+      "w": 24
+    },
+    "notifications_mute2d_solar": {
+      "h": 24,
+      "svg": "Outline/Notifications/Bell Off.svg",
+      "w": 24
+    },
+    "notifications_on_solar": {
+      "h": 24,
+      "svg": "Outline/Notifications/Bell.svg",
+      "w": 24
+    },
+    "outline_add_account_solar": {
+      "h": 24,
+      "svg": "Outline/Users/User Plus Rounded.svg",
+      "w": 24
+    },
+    "outline_caption_solar": {
+      "h": 24,
+      "svg": "Outline/Essentional, UI/Subtitles.svg",
+      "w": 24
+    },
+    "outline_shield_plain_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Shield.svg",
+      "w": 24
+    },
+    "permissions_camera1_solar": {
+      "h": 44,
+      "svg": "Outline/Video, Audio, Sound/Camera.svg",
+      "w": 44
+    },
+    "permissions_camera2_solar": {
+      "h": 44,
+      "svg": "Bold/Video, Audio, Sound/Camera.svg",
+      "w": 44
+    },
+    "permissions_gallery1_solar": {
+      "h": 44,
+      "svg": "Outline/Video, Audio, Sound/Gallery.svg",
+      "w": 44
+    },
+    "permissions_gallery2_solar": {
+      "h": 44,
+      "svg": "Bold/Video, Audio, Sound/Gallery.svg",
+      "w": 44
+    },
+    "photo_paint_brush_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Pen 2.svg",
+      "w": 24
+    },
+    "photo_undo_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Undo Left Round.svg",
+      "w": 24
+    },
+    "profile_discuss_solar": {
+      "h": 28,
+      "svg": "Bold/Messages, Conversation/Dialog 2.svg",
+      "w": 28
+    },
+    "profile_newmsg_filled_solar": {
+      "h": 28,
+      "svg": "Bold/Messages, Conversation/Chat Round.svg",
+      "w": 28
+    },
+    "profile_phone_solar": {
+      "h": 24,
+      "svg": "Bold/Call/Phone Rounded.svg",
+      "w": 24
+    },
+    "profile_video_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Videocamera.svg",
+      "w": 24
+    },
+    "proxy_off_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Shield Cross.svg",
+      "w": 24
+    },
+    "proxy_on_solar": {
+      "h": 24,
+      "svg": "Outline/Security/Shield Check.svg",
+      "w": 24
+    },
+    "qr_flashlight_solar": {
+      "h": 30,
+      "svg": "Outline/Essentional, UI/Flashlight.svg",
+      "w": 30
+    },
+    "qr_gallery_solar": {
+      "h": 30,
+      "svg": "Outline/Video, Audio, Sound/Gallery.svg",
+      "w": 30
+    },
+    "report_solar": {
+      "h": 24,
+      "svg": "Bold/Essentional, UI/Danger Circle.svg",
+      "w": 24
+    },
+    "screencast_big_solar": {
+      "h": 120,
+      "svg": "Outline/Network, IT, Programming/Screencast 2.svg",
+      "w": 120
+    },
+    "share_arrow_solar": {
+      "h": 14,
+      "svg": "Bold/Arrows Action/Forward.svg",
+      "w": 16
+    },
+    "share_solar": {
+      "h": 24,
+      "svg": "Bold/Arrows Action/Forward.svg",
+      "w": 24
+    },
+    "smiles_inputsearch_solar": {
+      "h": 16,
+      "svg": "Outline/Search/Magnifer.svg",
+      "w": 16
+    },
+    "smiles_tab_clear_solar": {
+      "h": 24,
+      "svg": "Bold/Text Formatting/Backspace.svg",
+      "w": 24
+    },
+    "smiles_tab_settings_solar": {
+      "h": 20,
+      "svg": "Outline/Settings, Fine Tuning/Settings.svg",
+      "w": 20
+    },
+    "stickers_empty_solar": {
+      "h": 50,
+      "svg": "Outline/Faces, Emotions, Stickers/Sticker Smile Circle 2.svg",
+      "w": 50
+    },
+    "stickers_favorites_solar": {
+      "h": 24,
+      "svg": "Outline/Astronomy/Star.svg",
+      "w": 24
+    },
+    "stickers_gifs_trending_solar": {
+      "h": 12,
+      "svg": "Outline/Nature, Travel/Flame.svg",
+      "w": 12
+    },
+    "story_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Gallery Circle.svg",
+      "w": 24
+    },
+    "tabs_calls_active_solar": {
+      "h": 24,
+      "svg": "Bold/Call/Phone Rounded.svg",
+      "w": 24
+    },
+    "tabs_chats_active_solar": {
+      "h": 24,
+      "svg": "Bold/Messages, Conversation/Chat Round.svg",
+      "w": 24
+    },
+    "tabs_chats_solar": {
+      "h": 24,
+      "svg": "Outline/Messages, Conversation/Chat Round.svg",
+      "w": 24
+    },
+    "tabs_contacts_active_solar": {
+      "h": 24,
+      "svg": "Bold/Users/User Rounded.svg",
+      "w": 24
+    },
+    "tabs_reorder_solar": {
+      "h": 24,
+      "svg": "Outline/Arrows Action/Reorder.svg",
+      "w": 24
+    },
+    "theme_picker_solar": {
+      "h": 36,
+      "svg": "Outline/Design, Tools/Palette.svg",
+      "w": 36
+    },
+    "unmute_solar": {
+      "h": 24,
+      "svg": "Bold/Notifications/Bell.svg",
+      "w": 24
+    },
+    "video_solar": {
+      "h": 24,
+      "svg": "Bold/Video, Audio, Sound/Videocamera.svg",
+      "w": 24
+    }
+  },
+  "standalone": {
+    "ai_chat": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Communication/chat-ai-line.svg",
+      "w": 24
+    },
+    "drawer_proxy_off": {
+      "h": 24,
+      "source": "remix",
+      "svg": "System/shield-line.svg",
+      "w": 24
+    },
+    "drawer_proxy_on": {
+      "h": 24,
+      "source": "remix",
+      "svg": "System/shield-check-fill.svg",
+      "w": 24
+    },
+    "ic_feed": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Document/newspaper-line.svg",
+      "w": 24
+    },
+    "ic_feed_filled": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Document/newspaper-fill.svg",
+      "w": 24
+    },
+    "msg_photo_crop": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Design/crop-line.svg",
+      "w": 24
+    },
+    "msg_plugins": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Development/puzzle-2-line.svg",
+      "w": 24
+    },
+    "pillstack_btc": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Finance/bit-coin-fill.svg",
+      "w": 24
+    },
+    "pillstack_btc_settings": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Finance/btc-line.svg",
+      "w": 24
+    },
+    "pillstack_usd": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Finance/money-dollar-circle-fill.svg",
+      "w": 24
+    },
+    "pillstack_usd_settings": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Finance/money-dollar-circle-line.svg",
+      "w": 24
+    },
+    "tabs_calls_24": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Device/phone-line.svg",
+      "w": 24
+    },
+    "tabs_calls_active_24": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Device/phone-fill.svg",
+      "w": 24
+    },
+    "tabs_chats_24": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Communication/chat-3-line.svg",
+      "w": 24
+    },
+    "tabs_chats_active_24": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Communication/chat-3-fill.svg",
+      "w": 24
+    },
+    "tabs_contact_active_24": {
+      "h": 24,
+      "source": "remix",
+      "svg": "User & Faces/contacts-fill.svg",
+      "w": 24
+    },
+    "tabs_contacts_24": {
+      "h": 24,
+      "source": "remix",
+      "svg": "User & Faces/contacts-line.svg",
+      "w": 24
+    },
+    "weather_cloudy": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Weather/cloudy-2-fill.svg",
+      "w": 24
+    },
+    "weather_foggy": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Weather/foggy-fill.svg",
+      "w": 24
+    },
+    "weather_night": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Weather/moon-clear-fill.svg",
+      "w": 24
+    },
+    "weather_partly_cloudy": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Weather/sun-cloudy-fill.svg",
+      "w": 24
+    },
+    "weather_rainy": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Weather/rainy-fill.svg",
+      "w": 24
+    },
+    "weather_snowy": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Weather/snowy-fill.svg",
+      "w": 24
+    },
+    "weather_sunny": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Weather/sun-fill.svg",
+      "w": 24
+    },
+    "weather_thunderstorm": {
+      "h": 24,
+      "source": "remix",
+      "svg": "Weather/thunderstorms-fill.svg",
+      "w": 24
+    }
+  }
+}

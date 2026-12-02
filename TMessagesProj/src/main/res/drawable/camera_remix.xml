@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Media/camera-fill.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M9 2.75h6l2 1.98h4c0.55 0 1 0.44 1 0.98v13.83c0 0.55-0.45 0.99-1 0.99H3c-0.55 0-1-0.44-1-0.99V5.71c0-0.54 0.45-0.98 1-0.98h4l2-1.98Zm3 15.8c3.31 0 6-2.65 6-5.92 0-3.28-2.69-5.93-6-5.93s-6 2.65-6 5.93c0 3.27 2.69 5.92 6 5.92Zm0-1.97c-2.2 0-4-1.77-4-3.95 0-2.19 1.8-3.95 4-3.95s4 1.76 4 3.95c0 2.18-1.8 3.95-4 3.95Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9 3H15L17 5H21C21.5523 5 22 5.44772 22 6V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V6C2 5.44772 2.44772 5 3 5H7L9 3ZM12 19C15.3137 19 18 16.3137 18 13C18 9.68629 15.3137 7 12 7C8.68629 7 6 9.68629 6 13C6 16.3137 8.68629 19 12 19ZM12 17C9.79086 17 8 15.2091 8 13C8 10.7909 9.79086 9 12 9C14.2091 9 16 10.7909 16 13C16 15.2091 14.2091 17 12 17Z" />
 </vector>

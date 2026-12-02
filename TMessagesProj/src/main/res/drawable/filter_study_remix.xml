@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Others/graduation-cap-line.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="12dp"
-    android:width="12dp"
-    android:viewportWidth="12"
-    android:viewportHeight="12">
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M6 1.83325L1 4.74992L6 7.66659L10.1667 5.23604V8.29159H11V4.74992L6 1.83325ZM2.66626 6.62096V8.49996C3.42643 9.512 4.63672 10.1666 5.99992 10.1666C7.36308 10.1666 8.57337 9.512 9.33354 8.49996L9.33337 6.62129L6.00012 8.56571L2.66626 6.62096Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4 11.3333L0 9L12 2L24 9V17.5H22V10.1667L20 11.3333V18.0113L19.7774 18.2864C17.9457 20.5499 15.1418 22 12 22C8.85817 22 6.05429 20.5499 4.22263 18.2864L4 18.0113V11.3333ZM6 12.5V17.2917C7.46721 18.954 9.61112 20 12 20C14.3889 20 16.5328 18.954 18 17.2917V12.5L12 16L6 12.5ZM3.96927 9L12 13.6846L20.0307 9L12 4.31541L3.96927 9Z" />
 </vector>

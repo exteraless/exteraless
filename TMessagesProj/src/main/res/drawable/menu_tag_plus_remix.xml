@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Finance/price-tag-3-line.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M23 12L17 4.00001L13.0001 4.00001V6L16 6L20.5001 12.0001L16 18L5.00002 18L5.00004 13H3.00002L3.00004 19C3.00004 19.5524 3.44771 20 4.00003 20L17 20L23 12ZM15.0001 10.0001C13.8955 10 13 10.8955 13.0001 12C13 13.1046 13.8954 14 15.0001 14C16.1046 14 17 13.1046 17 12C17 10.8954 16.1046 10 15.0001 10.0001Z"
-        android:fillType="evenOdd"/>
-    <path
-        android:fillColor="#ffffff"
-        android:pathData="M7 12C4.23857 12 2 9.7614 2 7C2 4.23857 4.23857 2 7 2C9.7614 2 12 4.23857 12 7C12 9.7614 9.7614 12 7 12ZM6.5 6.5H4.5V7.5H6.5V9.5H7.5V7.5H9.5V6.5H7.5V4.5H6.5V6.5Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.9042 2.10025L20.8037 3.51446L22.2179 13.414L13.0255 22.6063C12.635 22.9969 12.0019 22.9969 11.6113 22.6063L1.71184 12.7069C1.32131 12.3163 1.32131 11.6832 1.71184 11.2926L10.9042 2.10025ZM11.6113 4.22157L3.83316 11.9997L12.3184 20.485L20.0966 12.7069L19.036 5.28223L11.6113 4.22157ZM13.7327 10.5855C12.9516 9.80448 12.9516 8.53815 13.7327 7.7571C14.5137 6.97606 15.78 6.97606 16.5611 7.7571C17.3421 8.53815 17.3421 9.80448 16.5611 10.5855C15.78 11.3666 14.5137 11.3666 13.7327 10.5855Z" />
 </vector>

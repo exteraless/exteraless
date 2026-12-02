@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Weather/fire-line.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="12dp"
     android:width="12dp"
-    android:viewportWidth="12"
-    android:viewportHeight="12">
+    android:height="12dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M6 11C3.23857 11 1 8.7614 1 6C1 3.23857 3.23857 1 6 1C6.7111 1 7.38754 1.14845 8 1.41605V2.53513C7.41165 2.19479 6.72858 2 6 2C3.79086 2 2 3.79086 2 6C2 8.20915 3.79086 10 6 10C7.86385 10 9.42994 8.72523 9.87398 7H10.9C10.4367 9.28223 8.41893 11 6 11Z"
-        android:fillType="evenOdd"/>
-    <path
-        android:fillColor="#ffffff"
-        android:pathData="M10.1465 3.14645L10.8535 3.85355L8 6.7071L6.5 5.2075L4.35356 7.35355L3.64645 6.64645L6.5 3.7929L8 5.2925L10.1465 3.14645Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12 23C16.1421 23 19.5 19.6421 19.5 15.5C19.5 14.6345 19.2697 13.8032 19 13.0296C17.3333 14.6765 16.0667 15.5 15.2 15.5C19.1954 8.5 17 5.5 11 1.5C11.5 6.49951 8.20403 8.77375 6.86179 10.0366C5.40786 11.4045 4.5 13.3462 4.5 15.5C4.5 19.6421 7.85786 23 12 23ZM12.7094 5.23498C15.9511 7.98528 15.9666 10.1223 13.463 14.5086C12.702 15.8419 13.6648 17.5 15.2 17.5C15.8884 17.5 16.5841 17.2992 17.3189 16.9051C16.6979 19.262 14.5519 21 12 21C8.96243 21 6.5 18.5376 6.5 15.5C6.5 13.9608 7.13279 12.5276 8.23225 11.4932C8.35826 11.3747 8.99749 10.8081 9.02477 10.7836C9.44862 10.4021 9.7978 10.0663 10.1429 9.69677C11.3733 8.37932 12.2571 6.91631 12.7094 5.23498Z" />
 </vector>

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (User & Faces/group-fill.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M12 10.4c1.77 0 3.2-1.43 3.2-3.2C15.2 5.43 13.77 4 12 4c-1.77 0-3.2 1.43-3.2 3.2 0 1.77 1.43 3.2 3.2 3.2Zm-5.2 2.4c1.1 0 2-0.9 2-2s-0.9-2-2-2-2 0.9-2 2 0.9 2 2 2Zm12.4-2c0 1.1-0.9 2-2 2s-2-0.9-2-2 0.9-2 2-2 2 0.9 2 2ZM12 11.2c2.2 0 4 1.8 4 4V20H8v-4.8c0-2.2 1.8-4 4-4Zm-5.6 4c0-0.55 0.08-1.09 0.23-1.6L6.5 13.62C5.1 13.77 4 14.96 4 16.4V20h2.4v-4.8ZM20 20v-3.6c0-1.49-1.16-2.7-2.63-2.8 0.15 0.51 0.23 1.05 0.23 1.6V20H20Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2 22C2 17.5817 5.58172 14 10 14C14.4183 14 18 17.5817 18 22H2ZM10 13C6.685 13 4 10.315 4 7C4 3.685 6.685 1 10 1C13.315 1 16 3.685 16 7C16 10.315 13.315 13 10 13ZM17.3628 15.2332C20.4482 16.0217 22.7679 18.7235 22.9836 22H20C20 19.3902 19.0002 17.0139 17.3628 15.2332ZM15.3401 12.9569C16.9728 11.4922 18 9.36607 18 7C18 5.58266 17.6314 4.25141 16.9849 3.09687C19.2753 3.55397 21 5.57465 21 8C21 10.7625 18.7625 13 16 13C15.7763 13 15.556 12.9853 15.3401 12.9569Z" />
 </vector>

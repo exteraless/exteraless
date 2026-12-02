@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Business/megaphone-line.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="12dp"
-    android:width="12dp"
-    android:viewportWidth="12"
-    android:viewportHeight="12">
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
-        android:fillColor="#ffffff"
-        android:pathData="M9.75 5.19292V2.66667C9.75 2.43655 9.56346 2.25 9.33333 2.25H8.91667C8.09225 3.07443 6.54279 3.53637 5.58333 3.75534V8.24467C6.54279 8.46362 8.09225 8.92558 8.91667 9.75H9.33333C9.56346 9.75 9.75 9.56346 9.75 9.33333V6.80708C10.1094 6.71458 10.375 6.38829 10.375 6C10.375 5.61171 10.1094 5.28542 9.75 5.19292ZM3.08333 3.91667C2.6231 3.91667 2.25 4.28976 2.25 4.75V7.25C2.25 7.71025 2.6231 8.08333 3.08333 8.08333H3.5L3.91667 10.1667H4.75V3.91667H3.08333Z"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9 17C9 17 16 18 19 21H20C20.5523 21 21 20.5523 21 20V13.937C21.8626 13.715 22.5 12.9319 22.5 12C22.5 11.0681 21.8626 10.285 21 10.063V4C21 3.44772 20.5523 3 20 3H19C16 6 9 7 9 7H5C3.89543 7 3 7.89543 3 9V15C3 16.1046 3.89543 17 5 17H6L7 22H9V17ZM11 8.6612C11.6833 8.5146 12.5275 8.31193 13.4393 8.04373C15.1175 7.55014 17.25 6.77262 19 5.57458V18.4254C17.25 17.2274 15.1175 16.4499 13.4393 15.9563C12.5275 15.6881 11.6833 15.4854 11 15.3388V8.6612ZM5 9H9V15H5V9Z" />
 </vector>

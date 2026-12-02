@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remix Icon (Communication/chat-3-fill.svg), Remix-Design, Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#ffffffff"
-        android:pathData="M12.16 2.97c-4.9 0-8.87 3.97-8.87 8.87 0 1.46 0.35 2.9 1.04 4.18l0.17 0.32-0.9 4.06 4.06-0.9 0.32 0.17c1.28 0.69 2.72 1.05 4.18 1.05l0.45-0.02c4.7-0.23 8.42-4.1 8.42-8.86 0-4.9-3.97-8.87-8.87-8.87ZM12.86 16L17 11.84 12.85 7.7l-1.39 1.39 1.77 1.77H8.2v1.97h5.02l-1.77 1.77 1.4 1.4Z"
-        android:fillType="evenOdd"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.29117 20.8242L2 22L3.17581 16.7088C2.42544 15.3056 2 13.7025 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C10.2975 22 8.6944 21.5746 7.29117 20.8242Z" />
 </vector>

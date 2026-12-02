@@ -1,10 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solar Icon Set (Outline/Arrows/Alt Arrow Down.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFF"
+        android:fillColor="#FFFFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M4.43 8.51C4.7 8.2 5.17 8.16 5.5 8.43L12 14.01l6.51-5.58c0.32-0.27 0.79-0.23 1.06 0.08 0.27 0.32 0.23 0.79-0.08 1.06l-7 6c-0.28 0.24-0.7 0.24-0.98 0l-7-6C4.2 9.3 4.16 8.83 4.43 8.5Z"/>
+        android:pathData="M4.43056 8.51192C4.70012 8.19743 5.1736 8.161 5.48809 8.43057L12 14.0122L18.5119 8.43057C18.8264 8.16101 19.2999 8.19743 19.5694 8.51192C19.839 8.82642 19.8026 9.29989 19.4881 9.56946L12.4881 15.5695C12.2072 15.8102 11.7928 15.8102 11.5119 15.5695L4.5119 9.56946C4.19741 9.29989 4.16099 8.82641 4.43056 8.51192Z" />
 </vector>

@@ -1,26 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Solar Icon Set (Outline/Money/Dollar.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
     android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12c0 1.6 0.38 3.11 1.04 4.45 0.18 0.36 0.24 0.77 0.14 1.15l-0.6 2.23c-0.26 0.96 0.63 1.85 1.6 1.59l2.22-0.6c0.38-0.1 0.8-0.04 1.15 0.14C8.89 21.62 10.4 22 12 22Z"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1.67"/>
-    <path
-        android:pathData="M12 17v0.5 0.5"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1.67"
-        android:strokeLineCap="round"/>
-    <path
-        android:pathData="M12 6v0.5V7"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1.67"
-        android:strokeLineCap="round"/>
-    <path
-        android:pathData="M15 9.5C15 8.12 13.66 7 12 7S9 8.12 9 9.5s1.34 2.5 3 2.5 3 1.12 3 2.5-1.34 2.5-3 2.5-3-1.12-3-2.5"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="1.67"
-        android:strokeLineCap="round"/>
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12 2.75C6.89137 2.75 2.75 6.89137 2.75 12C2.75 17.1086 6.89137 21.25 12 21.25C17.1086 21.25 21.25 17.1086 21.25 12C21.25 6.89137 17.1086 2.75 12 2.75ZM1.25 12C1.25 6.06294 6.06294 1.25 12 1.25C17.9371 1.25 22.75 6.06294 22.75 12C22.75 17.9371 17.9371 22.75 12 22.75C6.06294 22.75 1.25 17.9371 1.25 12ZM12 5.25C12.4142 5.25 12.75 5.58579 12.75 6V6.31673C14.3804 6.60867 15.75 7.83361 15.75 9.5C15.75 9.91421 15.4142 10.25 15 10.25C14.5858 10.25 14.25 9.91421 14.25 9.5C14.25 8.82154 13.6859 8.10339 12.75 7.84748V11.3167C14.3804 11.6087 15.75 12.8336 15.75 14.5C15.75 16.1664 14.3804 17.3913 12.75 17.6833V18C12.75 18.4142 12.4142 18.75 12 18.75C11.5858 18.75 11.25 18.4142 11.25 18V17.6833C9.61957 17.3913 8.25 16.1664 8.25 14.5C8.25 14.0858 8.58579 13.75 9 13.75C9.41421 13.75 9.75 14.0858 9.75 14.5C9.75 15.1785 10.3141 15.8966 11.25 16.1525V12.6833C9.61957 12.3913 8.25 11.1664 8.25 9.5C8.25 7.83361 9.61957 6.60867 11.25 6.31673V6C11.25 5.58579 11.5858 5.25 12 5.25ZM11.25 7.84748C10.3141 8.10339 9.75 8.82154 9.75 9.5C9.75 10.1785 10.3141 10.8966 11.25 11.1525V7.84748ZM12.75 12.8475V16.1525C13.6859 15.8966 14.25 15.1785 14.25 14.5C14.25 13.8215 13.6859 13.1034 12.75 12.8475Z" />
 </vector>
