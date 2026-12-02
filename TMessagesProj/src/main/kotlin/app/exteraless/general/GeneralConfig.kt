@@ -86,6 +86,26 @@ object GeneralConfig {
         return crashReports.Bool()
     }
 
+    /**
+     * «Не блюрить фото/видео»: фото и видео, отправленные со спойлером, рисуются
+     * сразу — без размытия и без первого нажатия, которое только раскрывает
+     * спойлер.
+     *
+     * Флаг проверяет [org.telegram.messenger.MessageObject.hasMediaSpoilers], а через
+     * него — чат, сетка «Общих медиа», превью в списке чатов и уведомления, так что
+     * одного переключателя достаточно для всех мест.
+     */
+    @JvmField
+    val noBlurMedia = addConfig("OEGeneralNoBlurMedia", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun noBlurMedia(): Boolean {
+        // Без loadConfig: метод вызывается из MessageObject.hasMediaSpoilers на
+        // каждой отрисовке каждого медиа-пузыря. Значение загружает init() из
+        // ApplicationLoader, а переключатель пишет его напрямую — как NekoConfig.
+        return noBlurMedia.Bool()
+    }
+
     private fun addConfig(key: String, type: Int, defaultValue: Any?): ConfigItem {
         val item = ConfigItem(key, type, defaultValue)
         configs.add(item)

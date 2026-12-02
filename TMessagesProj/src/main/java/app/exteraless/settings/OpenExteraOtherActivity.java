@@ -77,6 +77,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
     private int experimentalHeaderRow;
     private int localPremiumRow;
+    private int noBlurMediaRow;
     private int unlimitedPinnedDialogsRow;
     private int voiceEnhancementsRow;
     private int enhancedVideoBitrateRow;
@@ -140,6 +141,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
         experimentalHeaderRow = addRow("experimentalHeader");
         localPremiumRow = addRow("localPremium");
+        noBlurMediaRow = addRow("noBlurMedia");
         unlimitedPinnedDialogsRow = -1;
         voiceEnhancementsRow = -1;
         enhancedVideoBitrateRow = -1;
@@ -219,6 +221,11 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
             toggleCheck(view, NekoConfig.localPremium);
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+        } else if (position == noBlurMediaRow) {
+            // Размытие решается при каждой отрисовке (hasMediaSpoilers), поэтому
+            // достаточно сохранить флаг: открытый чат и сетка медиа подхватят его
+            // на следующем кадре, а пересобранные экраны — при следующем бинде.
+            toggleCheck(view, GeneralConfig.noBlurMedia);
         } else if (position == unlimitedPinnedDialogsRow) {
             toggleCheck(view, NekoConfig.unlimitedPinnedDialogs);
         } else if (position == voiceEnhancementsRow) {
@@ -533,6 +540,11 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                         if (position == localPremiumRow) {
                             cell.setTextAndValueAndCheck(getString(R.string.localPremium),
                                     getString(R.string.OELocalPremiumInfo), NekoConfig.localPremium.Bool(), true, true);
+                        } else if (position == noBlurMediaRow) {
+                            cell.setTextAndValueAndCheck(getString(R.string.OEGeneralNoBlurMedia),
+                                    getString(R.string.OEGeneralNoBlurMediaInfo),
+                                    GeneralConfig.noBlurMedia(), true, false);
+                            cell.setIcon(R.drawable.formatting_spoiler);
                         } else if (position == unlimitedPinnedDialogsRow) {
                             cell.setTextAndValueAndCheck(getString(R.string.UnlimitedPinnedDialogs),
                                     getString(R.string.UnlimitedPinnedDialogsAbout),
