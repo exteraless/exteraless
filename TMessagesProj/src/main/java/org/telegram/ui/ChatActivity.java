@@ -14794,7 +14794,7 @@ public class ChatActivity extends BaseFragment implements
                 SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(getUserConfig().getCurrentUser(), dialog_id, messageObject, getThreadMessage(), null, null, true, 0, 0);
                 params.sendMessageChatArguments = getMessageChatSendParams();
                 SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                if (chatMode == 0) {
+                if (chatMode == 0 && !NekoConfig.dontScrollOnSend.Bool()) {
                     moveScrollToLastMessage(false);
                 }
                 hideFieldPanel(false);
@@ -28893,7 +28893,7 @@ public class ChatActivity extends BaseFragment implements
                     diff = 0;
                 }
                 if (!isAd && (!hasAyuDeleted || wasAtBottom)) {
-                    boolean shouldScrollToBottom = lastVisible == 0 && diff <= AndroidUtilities.dp(5) && !hasDraftsReplaces || hasFromMe;
+                    boolean shouldScrollToBottom = lastVisible == 0 && diff <= AndroidUtilities.dp(5) && !hasDraftsReplaces || hasFromMe && !NekoConfig.dontScrollOnSend.Bool();
                     if (hasAyuDeleted) {
                         shouldScrollToBottom = wasAtBottom;
                     }
@@ -39136,7 +39136,7 @@ public class ChatActivity extends BaseFragment implements
         params.monoForumPeer = getSendMonoForumPeerId();
         params.suggestionParams = messageSuggestionParams;
         getSendMessagesHelper().sendMessage(params);
-        if (chatMode == 0) {
+        if (chatMode == 0 && !NekoConfig.dontScrollOnSend.Bool()) {
             moveScrollToLastMessage(false);
         }
         if (locationType == LocationActivity.LOCATION_TYPE_SEND || locationType == LocationActivity.LOCATION_TYPE_SEND_WITH_LIVE) {

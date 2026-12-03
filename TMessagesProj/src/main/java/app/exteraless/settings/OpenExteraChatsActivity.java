@@ -215,6 +215,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private int dateOfForwardedMsgRow = -1;
     private int showTimeHintRow = -1;
     private int rememberAllRepliesRow = -1;
+    private int dontScrollOnSendRow = -1;
     private int chatMenuGroupRow = -1;
     private int chatMenuAdminsRow = -1;
     private int chatMenuRecentActionsRow = -1;
@@ -518,6 +519,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         dateOfForwardedMsgRow = addRow("dateOfForwardedMsg", "DateOfForwardedMsg");
         showTimeHintRow = addRow("showTimeHint", "ShowTimeHint");
         rememberAllRepliesRow = addRow("rememberAllBackMessages", "rememberAllBackMessages");
+        dontScrollOnSendRow = addRow("dontScrollOnSend", "DontScrollOnSend");
         messagesDividerRow = addRow();
 
         linkConfirmationsHeaderRow = addRow("linkConfirmationsHeader");
@@ -2248,6 +2250,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         if (position == dateOfForwardedMsgRow) return NaConfig.INSTANCE.getDateOfForwardedMsg();
         if (position == showTimeHintRow) return NaConfig.INSTANCE.getShowTimeHint();
         if (position == rememberAllRepliesRow) return NekoConfig.rememberAllBackMessages;
+        if (position == dontScrollOnSendRow) return NekoConfig.dontScrollOnSend;
         if (position == premiumEmojiStatusRow) return NaConfig.INSTANCE.getPremiumItemEmojiStatus();
         if (position == premiumVideoAvatarsRow) return NaConfig.INSTANCE.getPremiumItemVideoAvatar();
         if (position == premiumStarReactionsRow) return NaConfig.INSTANCE.getPremiumItemStarInReactions();
@@ -2958,7 +2961,9 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             } else if (position == showTimeHintRow) {
                 cell.setTextAndCheck(getString(R.string.ShowTimeHint), NaConfig.INSTANCE.getShowTimeHint().Bool(), true);
             } else if (position == rememberAllRepliesRow) {
-                cell.setTextAndCheck(getString(R.string.rememberAllBackMessages), NekoConfig.rememberAllBackMessages.Bool(), false);
+                cell.setTextAndCheck(getString(R.string.rememberAllBackMessages), NekoConfig.rememberAllBackMessages.Bool(), true);
+            } else if (position == dontScrollOnSendRow) {
+                cell.setTextAndCheck(getString(R.string.DontScrollOnSend), NekoConfig.dontScrollOnSend.Bool(), false);
             } else if (position == fixLinkPreviewRow) {
                 cell.setTextAndValueAndCheck(getString(R.string.FixLinkPreview), "x.com → fixupx.com",
                         NaConfig.INSTANCE.getFixLinkPreview().Bool(), false, true);
