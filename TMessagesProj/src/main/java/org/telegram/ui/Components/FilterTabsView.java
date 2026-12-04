@@ -1297,7 +1297,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             }
         });
         listView.setAdaptiveOverScroll();
-        addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, TABS_HEIGHT_DP, Gravity.TOP));
+        addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP));
     }
 
     // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
@@ -1928,8 +1928,27 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             updateTabsWidths();
             invalidated = false;
         }
-        final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
+        final int bannerHeight = (int) getUnreadOnlyBannerHeight();
+        final int tabsHeight = getTabsHeight(heightMeasureSpec);
+        setVerticalMargins(listView, 0, bannerHeight);
+        setVerticalMargins(unreadOnlyBanner, tabsHeight, 0);
+        final int height = getPaddingTop() + tabsHeight + getPaddingBottom() + bannerHeight;
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+    }
+
+    private int getTabsHeight(int heightMeasureSpec) {
+        if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
+            return Math.max(0, MeasureSpec.getSize(heightMeasureSpec) - getPaddingTop() - getPaddingBottom());
+        }
+        return dp(TABS_HEIGHT_DP);
+    }
+
+    private static void setVerticalMargins(View view, int top, int bottom) {
+        if (view != null && view.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+            params.topMargin = top;
+            params.bottomMargin = bottom;
+        }
     }
 
     public Tab findDefaultTab() {
