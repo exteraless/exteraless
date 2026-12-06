@@ -328,6 +328,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private int alwaysSendHdRow = -1;
     private int hdrPhotosRow = -1;
     private int disableInstantCameraRow = -1;
+    private int saveCameraToGalleryRow = -1;
     private int hideCameraTileRow = -1;
     private int photoDividerRow = -1;
 
@@ -695,6 +696,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         alwaysSendHdRow = addRow("alwaysSendInHD");
         hdrPhotosRow = addRow("hdrPhotos");
         disableInstantCameraRow = addRow("disableInstantCamera", "DisableInstantCamera");
+        saveCameraToGalleryRow = addRow("saveCameraToGallery", "SaveCameraToGallery");
         photoDividerRow = addRow();
 
         videosHeaderRow = addRow("videosHeader");
@@ -2266,6 +2268,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         if (position == repeatConfirmRow) return NekoConfig.repeatConfirm;
         if (position == disableClickCommandToSendRow) return NaConfig.INSTANCE.getDisableClickCommandToSend();
         if (position == disableInstantCameraRow) return NekoConfig.disableInstantCamera;
+        if (position == saveCameraToGalleryRow) return NekoConfig.saveCameraToGallery;
         if (position == showSmallGifRow) return NaConfig.INSTANCE.getShowSmallGIF();
         if (position == dontAutoPlayNextVoiceRow) return NaConfig.INSTANCE.getDontAutoPlayNextVoice();
         if (position == disableProximityEventsRow) return NekoConfig.disableProximityEvents;
@@ -2965,7 +2968,9 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             } else if (position == disableLinkPreviewRow) {
                 cell.setTextAndCheck(getString(R.string.DisableLinkPreviewByDefault), NekoConfig.disableLinkPreviewByDefault.Bool(), true);
             } else if (position == disableInstantCameraRow) {
-                cell.setTextAndCheck(getString(R.string.DisableInstantCamera), NekoConfig.disableInstantCamera.Bool(), false);
+                cell.setTextAndCheck(getString(R.string.DisableInstantCamera), NekoConfig.disableInstantCamera.Bool(), true);
+            } else if (position == saveCameraToGalleryRow) {
+                cell.setTextAndCheck(getString(R.string.SaveCameraToGallery), NekoConfig.saveCameraToGallery.Bool(), false);
             } else if (position == showSmallGifRow) {
                 cell.setTextAndCheck(getString(R.string.ShowSmallGIF), NaConfig.INSTANCE.getShowSmallGIF().Bool(), false);
             } else if (position == dontAutoPlayNextVoiceRow) {
