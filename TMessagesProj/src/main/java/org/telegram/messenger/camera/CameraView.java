@@ -492,6 +492,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
 
     private int lastWidth = -1, lastHeight = -1;
     public boolean fit;
+    public int forcedAspect;
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec),
@@ -662,6 +663,16 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
 
     public void resetCamera() {
         if (cameraSession[0] != null) {
+            if (firstFrameRendered) {
+                Bitmap bitmap = textureView.getBitmap(100, 100);
+                if (bitmap != null) {
+                    Utilities.blurBitmap(bitmap, 3);
+                    blurredStubView.setBackground(new BitmapDrawable(bitmap));
+                }
+                blurredStubView.animate().setListener(null).cancel();
+                blurredStubView.setAlpha(1f);
+                blurredStubView.setVisibility(View.VISIBLE);
+            }
             if (cameraSessionRecording == cameraSession[0]) {
                 cameraSessionRecording = null;
             }
@@ -678,6 +689,36 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
                 cameraThread.reinitForNewCamera();
             });
             cameraSession[0] = null;
+        }
+    }
+
+    public float[] getCamera1ZoomRatios() {
+        try {
+            CameraSessionWrapper wrapper = cameraSession[0];
+            Object session = wrapper != null ? wrapper.getObject() : null;
+            if (!(session instanceof CameraSession)) {
+                return null;
+            }
+            CameraInfo cameraInfo = ((CameraSession) session).cameraInfo;
+            Camera camera = cameraInfo != null ? cameraInfo.getCamera() : null;
+            if (camera == null) {
+                return null;
+            }
+            Camera.Parameters parameters = camera.getParameters();
+            if (parameters == null || !parameters.isZoomSupported()) {
+                return null;
+            }
+            java.util.List<Integer> ratios = parameters.getZoomRatios();
+            if (ratios == null || ratios.size() < 2) {
+                return null;
+            }
+            float[] result = new float[ratios.size()];
+            for (int i = 0; i < result.length; i++) {
+                result[i] = Math.max(1f, ratios.get(i) / 100f);
+            }
+            return result;
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -749,6 +790,19 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
 //            photoMaxWidth = wantedWidth = AndroidUtilities.displaySize.x;
 //            photoMaxHeight = wantedHeight = AndroidUtilities.displaySize.y;
 //            aspectRatio = new Size(wantedWidth, wantedHeight);
+        } else if (forcedAspect == 1) {
+            aspectRatio = new Size(4, 3);
+            wantedWidth = 1280;
+            wantedHeight = 960;
+            boolean lowClass = SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW;
+            photoMaxWidth = lowClass ? 1280 : 1920;
+            photoMaxHeight = lowClass ? 960 : 1440;
+        } else if (forcedAspect == 2) {
+            aspectRatio = new Size(16, 9);
+            wantedWidth = 1280;
+            wantedHeight = 720;
+            photoMaxWidth = 1920;
+            photoMaxHeight = 1080;
         } else if (initialFrontface) {
             aspectRatio = new Size(16, 9);
             photoMaxWidth = wantedWidth = 1280;
