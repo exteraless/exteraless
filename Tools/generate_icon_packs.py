@@ -188,10 +188,16 @@ def main() -> int:
         emit(res_name, remix_icons_dir, rel, spec["w"], spec["h"], comment)
         counts["remix"] += 1
 
+    custom_svg_dir = os.path.join(repo_root, "Tools", "icons_custom")
     for res_name, spec in sorted(manifest["solar"].items()):
         rel = spec["svg"]
-        comment = f"Solar Icon Set ({rel}), 480 Design, CC BY 4.0"
-        emit(res_name, solar_svg_dir, rel, spec["w"], spec["h"], comment)
+        if rel.startswith("custom/"):
+            rel = rel[len("custom/"):]
+            comment = f"exteraless icon ({rel}) in Solar style, based on Solar Icon Set by 480 Design, CC BY 4.0"
+            emit(res_name, custom_svg_dir, rel, spec["w"], spec["h"], comment)
+        else:
+            comment = f"Solar Icon Set ({rel}), 480 Design, CC BY 4.0"
+            emit(res_name, solar_svg_dir, rel, spec["w"], spec["h"], comment)
         counts["solar"] += 1
 
     print(

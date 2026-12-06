@@ -141,6 +141,8 @@ exteraGram реализованы с открытым исходным кодо�
 
 - [Solar Icon Set](https://github.com/480-Design/Solar-Icon-Set) от **480 Design** —
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (сконвертированы из SVG в Android VectorDrawable)
+  — недостающие в наборе иконки (зачёркнутые варианты, рупор, кавычки, перевод, SD) дорисованы в его стиле
+  в [`Tools/icons_custom`](Tools/icons_custom) скриптом [`Tools/build_custom_icons.py`](Tools/build_custom_icons.py), на тех же условиях CC BY 4.0
 - [Remix Icon](https://github.com/Remix-Design/RemixIcon) от **Remix-Design** —
   [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 - [Material Icons / Symbols](https://github.com/google/material-design-icons) — Apache License 2.0
@@ -232,6 +234,8 @@ and [`Tools/icon_packs_manifest.json`](Tools/icon_packs_manifest.json):
 
 - [Solar Icon Set](https://github.com/480-Design/Solar-Icon-Set) by **480 Design** —
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (converted from SVG to Android VectorDrawable)
+  — icons the set lacks (slashed variants, megaphone, quote, translate, SD) are drawn in its style
+  in [`Tools/icons_custom`](Tools/icons_custom) by [`Tools/build_custom_icons.py`](Tools/build_custom_icons.py), under the same CC BY 4.0 terms
 - [Remix Icon](https://github.com/Remix-Design/RemixIcon) by **Remix-Design** —
   [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 - [Material Icons / Symbols](https://github.com/google/material-design-icons) — Apache License 2.0

@@ -2197,7 +2197,7 @@
     },
     "calls_camera_mini_solar": {
       "h": 24,
-      "svg": "Bold/Video, Audio, Sound/Videocamera.svg",
+      "svg": "custom/Videocamera Slash.svg",
       "w": 24
     },
     "calls_decline_solar": {
@@ -2227,7 +2227,7 @@
     },
     "calls_mute_solar": {
       "h": 24,
-      "svg": "Bold/Video, Audio, Sound/Muted.svg",
+      "svg": "custom/Microphone Slash.svg",
       "w": 24
     },
     "camera_revert1_solar": {
@@ -2247,7 +2247,7 @@
     },
     "channel_label_solar": {
       "h": 12,
-      "svg": "Bold/Video, Audio, Sound/Stream.svg",
+      "svg": "custom/Megaphone Bold.svg",
       "w": 12
     },
     "chats_archive_solar": {
@@ -2267,7 +2267,7 @@
     },
     "emoji_tabs_faves_solar": {
       "h": 12,
-      "svg": "Outline/Astronomy/Star.svg",
+      "svg": "Outline/Like/Star.svg",
       "w": 12
     },
     "emoji_tabs_new1_solar": {
@@ -2342,7 +2342,7 @@
     },
     "filled_open_message_solar": {
       "h": 24,
-      "svg": "Bold/Messages, Conversation/Chat Round.svg",
+      "svg": "custom/Chat Round Arrow Bold.svg",
       "w": 24
     },
     "filled_profile_settings_solar": {
@@ -2352,12 +2352,12 @@
     },
     "filled_reply_quote_solar": {
       "h": 24,
-      "svg": "Bold/Messages, Conversation/Chat Square Arrow.svg",
+      "svg": "custom/Reply Quote.svg",
       "w": 24
     },
     "filled_reply_settings_solar": {
       "h": 24,
-      "svg": "Bold/Design, Tools/Palette.svg",
+      "svg": "Bold/Settings, Fine Tuning/Tuning 2.svg",
       "w": 24
     },
     "filter_airplane_solar": {
@@ -2387,7 +2387,7 @@
     },
     "filter_channels_solar": {
       "h": 24,
-      "svg": "Outline/Video, Audio, Sound/Stream.svg",
+      "svg": "custom/Megaphone.svg",
       "w": 24
     },
     "filter_crown_solar": {
@@ -2402,7 +2402,7 @@
     },
     "filter_favorite_solar": {
       "h": 24,
-      "svg": "Outline/Astronomy/Star.svg",
+      "svg": "Outline/Like/Star.svg",
       "w": 24
     },
     "filter_flower_solar": {
@@ -2517,12 +2517,12 @@
     },
     "flash_auto_solar": {
       "h": 24,
-      "svg": "Outline/Essentional, UI/Bolt Circle.svg",
+      "svg": "custom/Bolt Auto.svg",
       "w": 24
     },
     "flash_off_solar": {
       "h": 24,
-      "svg": "Outline/Essentional, UI/Bolt.svg",
+      "svg": "custom/Bolt Slash.svg",
       "w": 24
     },
     "flash_on_solar": {
@@ -2592,7 +2592,7 @@
     },
     "ic_goinline_solar": {
       "h": 24,
-      "svg": "Outline/Arrows/Arrow Right Up.svg",
+      "svg": "Outline/Video, Audio, Sound/To PIP.svg",
       "w": 24
     },
     "ic_masks_msk1_solar": {
@@ -2602,7 +2602,7 @@
     },
     "ic_outinline_solar": {
       "h": 24,
-      "svg": "Outline/Arrows/Arrow Left Up.svg",
+      "svg": "Outline/Video, Audio, Sound/Quit PIP.svg",
       "w": 24
     },
     "ic_send_solar": {
@@ -2627,7 +2627,7 @@
     },
     "input_bot1_solar": {
       "h": 24,
-      "svg": "Outline/Network, IT, Programming/Command.svg",
+      "svg": "custom/Command Slash.svg",
       "w": 24
     },
     "input_bot2_solar": {
@@ -2712,7 +2712,7 @@
     },
     "list_reorder_solar": {
       "h": 24,
-      "svg": "Outline/Arrows Action/Reorder.svg",
+      "svg": "Outline/Essentional, UI/Reorder.svg",
       "w": 24
     },
     "list_secret_solar": {
@@ -2737,12 +2737,12 @@
     },
     "media_photo_flash_auto2_solar": {
       "h": 24,
-      "svg": "Outline/Essentional, UI/Bolt Circle.svg",
+      "svg": "custom/Bolt Auto.svg",
       "w": 24
     },
     "media_photo_flash_off2_solar": {
       "h": 24,
-      "svg": "Outline/Essentional, UI/Bolt.svg",
+      "svg": "custom/Bolt Slash.svg",
       "w": 24
     },
     "media_photo_flash_on2_solar": {
@@ -2802,7 +2802,7 @@
     },
     "menu_instant_view_solar": {
       "h": 24,
-      "svg": "Outline/Essentional, UI/Bolt.svg",
+      "svg": "custom/Eye Bolt.svg",
       "w": 24
     },
     "menu_intro_solar": {
@@ -2847,17 +2847,17 @@
     },
     "menu_quality_sd_solar": {
       "h": 24,
-      "svg": "Outline/Video, Audio, Sound/Video Frame.svg",
+      "svg": "custom/Standard Definition.svg",
       "w": 24
     },
     "menu_quote_delete_solar": {
       "h": 24,
-      "svg": "Outline/Essentional, UI/Trash Bin Minimalistic.svg",
+      "svg": "custom/Quote Slash.svg",
       "w": 24
     },
     "menu_quote_solar": {
       "h": 24,
-      "svg": "Outline/Messages, Conversation/Chat Square Arrow.svg",
+      "svg": "custom/Quote.svg",
       "w": 24
     },
     "menu_select_quote_solar": {
@@ -2867,7 +2867,7 @@
     },
     "menu_share_off_solar": {
       "h": 24,
-      "svg": "Outline/Arrows Action/Forward.svg",
+      "svg": "custom/Forward Slash.svg",
       "w": 24
     },
     "menu_shop_solar": {
@@ -2887,7 +2887,7 @@
     },
     "menu_tag_delete_solar": {
       "h": 24,
-      "svg": "Outline/Essentional, UI/Trash Bin Minimalistic.svg",
+      "svg": "custom/Tag Slash.svg",
       "w": 24
     },
     "menu_tag_edit_solar": {
@@ -2897,12 +2897,12 @@
     },
     "menu_tag_filter_solar": {
       "h": 24,
-      "svg": "Outline/Money/Tag.svg",
+      "svg": "custom/Tag Filter.svg",
       "w": 24
     },
     "menu_tag_plus_solar": {
       "h": 24,
-      "svg": "Outline/Money/Tag.svg",
+      "svg": "custom/Tag Add.svg",
       "w": 24
     },
     "menu_tag_rename_solar": {
@@ -2912,7 +2912,7 @@
     },
     "menu_unsave_story_solar": {
       "h": 24,
-      "svg": "Outline/School/Bookmark.svg",
+      "svg": "custom/Bookmark Slash.svg",
       "w": 24
     },
     "menu_username_set_solar": {
@@ -2932,7 +2932,7 @@
     },
     "mini_quote_solar": {
       "h": 16,
-      "svg": "Bold/Messages, Conversation/Chat Square Arrow.svg",
+      "svg": "custom/Quote.svg",
       "w": 16
     },
     "msg2_battery_solar": {
@@ -2947,7 +2947,7 @@
     },
     "msg_addbio_solar": {
       "h": 24,
-      "svg": "Outline/Notes/Document Text.svg",
+      "svg": "custom/Info Circle Add.svg",
       "w": 24
     },
     "msg_addbot_solar": {
@@ -2967,7 +2967,7 @@
     },
     "msg_admin_add_solar": {
       "h": 24,
-      "svg": "Outline/Security/Shield User.svg",
+      "svg": "custom/Shield Star Add.svg",
       "w": 24
     },
     "msg_admins_solar": {
@@ -2982,7 +2982,7 @@
     },
     "msg_archive_hide_solar": {
       "h": 24,
-      "svg": "Outline/Notes/Archive Up.svg",
+      "svg": "Outline/Security/Eye Closed.svg",
       "w": 24
     },
     "msg_archive_solar": {
@@ -2997,17 +2997,17 @@
     },
     "msg_autodelete_1d_solar": {
       "h": 24,
-      "svg": "Outline/Time/Stopwatch.svg",
+      "svg": "custom/Timer 1D.svg",
       "w": 24
     },
     "msg_autodelete_1m_solar": {
       "h": 24,
-      "svg": "Outline/Time/Calendar.svg",
+      "svg": "custom/Timer 1M.svg",
       "w": 24
     },
     "msg_autodelete_1w_solar": {
       "h": 24,
-      "svg": "Outline/Time/Calendar Date.svg",
+      "svg": "custom/Timer 1W.svg",
       "w": 24
     },
     "msg_autodelete_solar": {
@@ -3082,17 +3082,17 @@
     },
     "msg_channel_solar": {
       "h": 24,
-      "svg": "Outline/Video, Audio, Sound/Stream.svg",
+      "svg": "custom/Megaphone.svg",
       "w": 24
     },
     "msg_chats_add_solar": {
       "h": 24,
-      "svg": "Outline/Messages, Conversation/Chat Round.svg",
+      "svg": "custom/Chat Round Add.svg",
       "w": 24
     },
     "msg_chats_remove_solar": {
       "h": 24,
-      "svg": "Outline/Messages, Conversation/Chat Round.svg",
+      "svg": "custom/Chat Round Remove.svg",
       "w": 24
     },
     "msg_clear_recent_solar": {
@@ -3162,7 +3162,7 @@
     },
     "msg_delete_auto_solar": {
       "h": 24,
-      "svg": "Outline/Time/Stopwatch.svg",
+      "svg": "custom/Trash Bin Timer.svg",
       "w": 24
     },
     "msg_delete_filled_solar": {
@@ -3247,7 +3247,7 @@
     },
     "msg_emoji_other_solar": {
       "h": 12,
-      "svg": "Outline/Astronomy/Star.svg",
+      "svg": "Outline/School/Calculator Minimalistic.svg",
       "w": 12
     },
     "msg_emoji_recent_solar": {
@@ -3267,12 +3267,12 @@
     },
     "msg_fave_solar": {
       "h": 24,
-      "svg": "Outline/Astronomy/Star.svg",
+      "svg": "Outline/Like/Star.svg",
       "w": 24
     },
     "msg_fave_solar_12": {
       "h": 12,
-      "svg": "Outline/Astronomy/Star.svg",
+      "svg": "Bold/Like/Star.svg",
       "w": 12
     },
     "msg_filehq_solar": {
@@ -3337,7 +3337,7 @@
     },
     "msg_filled_menu_channels_solar": {
       "h": 24,
-      "svg": "Bold/Video, Audio, Sound/Stream.svg",
+      "svg": "custom/Megaphone Bold.svg",
       "w": 24
     },
     "msg_filled_menu_groups_solar": {
@@ -3382,7 +3382,7 @@
     },
     "msg_folders_channels_solar": {
       "h": 24,
-      "svg": "Bold/Video, Audio, Sound/Stream.svg",
+      "svg": "custom/Megaphone Bold.svg",
       "w": 24
     },
     "msg_folders_groups_solar": {
@@ -3422,12 +3422,12 @@
     },
     "msg_gif_add_solar": {
       "h": 24,
-      "svg": "Outline/Video, Audio, Sound/Gallery Add.svg",
+      "svg": "custom/GIF Add.svg",
       "w": 24
     },
     "msg_gif_solar": {
       "h": 24,
-      "svg": "Outline/Video, Audio, Sound/Clapperboard.svg",
+      "svg": "custom/GIF.svg",
       "w": 24
     },
     "msg_gift_premium_solar": {
@@ -3562,7 +3562,7 @@
     },
     "msg_menu_stories_solar": {
       "h": 24,
-      "svg": "Outline/Video, Audio, Sound/Gallery Circle.svg",
+      "svg": "Outline/Video, Audio, Sound/Playback Speed.svg",
       "w": 24
     },
     "msg_message_solar": {
@@ -3592,7 +3592,7 @@
     },
     "msg_mini_replystory_solar": {
       "h": 16,
-      "svg": "Outline/Arrows Action/Reply.svg",
+      "svg": "custom/Story Reply.svg",
       "w": 16
     },
     "msg_msgbubble2_solar": {
@@ -3607,7 +3607,7 @@
     },
     "msg_mute_1h_solar": {
       "h": 24,
-      "svg": "Outline/Time/Alarm Sleep.svg",
+      "svg": "custom/Alarm 1H.svg",
       "w": 24
     },
     "msg_mute_period_solar": {
@@ -3627,7 +3627,7 @@
     },
     "msg_noise_off_solar": {
       "h": 24,
-      "svg": "Outline/Video, Audio, Sound/Soundwave.svg",
+      "svg": "custom/Soundwave Slash.svg",
       "w": 24
     },
     "msg_noise_on_solar": {
@@ -3647,7 +3647,7 @@
     },
     "msg_online_solar": {
       "h": 24,
-      "svg": "Outline/Security/Eye.svg",
+      "svg": "custom/User Online.svg",
       "w": 24
     },
     "msg_openprofile_solar": {
@@ -3897,7 +3897,7 @@
     },
     "msg_screencast_off_solar": {
       "h": 24,
-      "svg": "Outline/Network, IT, Programming/Screencast.svg",
+      "svg": "custom/Screencast Slash.svg",
       "w": 24
     },
     "msg_screencast_solar": {
@@ -3947,7 +3947,7 @@
     },
     "msg_share_quote_solar": {
       "h": 24,
-      "svg": "Outline/Messages, Conversation/Chat Square Arrow.svg",
+      "svg": "custom/Forward Quote.svg",
       "w": 24
     },
     "msg_share_solar": {
@@ -3982,22 +3982,22 @@
     },
     "msg_stories_add_solar": {
       "h": 24,
-      "svg": "Outline/Essentional, UI/Add Circle.svg",
+      "svg": "custom/Story Add.svg",
       "w": 24
     },
     "msg_stories_archive_solar": {
       "h": 24,
-      "svg": "Outline/Notes/Archive.svg",
+      "svg": "custom/Story Archive.svg",
       "w": 24
     },
     "msg_stories_closefriends_solar": {
       "h": 24,
-      "svg": "Bold/Astronomy/Star.svg",
+      "svg": "Bold/Like/Star.svg",
       "w": 24
     },
     "msg_stories_saved_solar": {
       "h": 24,
-      "svg": "Outline/School/Bookmark.svg",
+      "svg": "custom/Story Saved.svg",
       "w": 24
     },
     "msg_stories_stealth_solar": {
@@ -4027,7 +4027,7 @@
     },
     "msg_topic_create_solar": {
       "h": 24,
-      "svg": "Outline/Network, IT, Programming/Hashtag Chat.svg",
+      "svg": "custom/Chat Round Line Add.svg",
       "w": 24
     },
     "msg_topics_solar": {
@@ -4037,12 +4037,12 @@
     },
     "msg_translate_solar": {
       "h": 24,
-      "svg": "Outline/Network, IT, Programming/Translation.svg",
+      "svg": "custom/Translate.svg",
       "w": 24
     },
     "msg_translate_solar_12": {
       "h": 12,
-      "svg": "Outline/Network, IT, Programming/Translation.svg",
+      "svg": "custom/Translate.svg",
       "w": 12
     },
     "msg_trending_solar": {
@@ -4057,7 +4057,7 @@
     },
     "msg_unfave_solar": {
       "h": 24,
-      "svg": "Outline/Astronomy/Star.svg",
+      "svg": "custom/Star Slash.svg",
       "w": 24
     },
     "msg_ungroup_solar": {
@@ -4067,7 +4067,7 @@
     },
     "msg_unpin_solar": {
       "h": 24,
-      "svg": "Outline/Essentional, UI/Pin.svg",
+      "svg": "custom/Pin Slash.svg",
       "w": 24
     },
     "msg_unvote_solar": {
@@ -4082,7 +4082,7 @@
     },
     "msg_user_search_solar": {
       "h": 24,
-      "svg": "Outline/Users/User Rounded.svg",
+      "svg": "custom/User Search.svg",
       "w": 24
     },
     "msg_videocall_solar": {
@@ -4092,7 +4092,7 @@
     },
     "msg_viewintopic_solar": {
       "h": 24,
-      "svg": "Outline/Messages, Conversation/Chat Square.svg",
+      "svg": "custom/Chat Round Arrow.svg",
       "w": 24
     },
     "msg_viewreplies_solar": {
@@ -4162,12 +4162,12 @@
     },
     "notifications_mute1h_solar": {
       "h": 24,
-      "svg": "Outline/Time/Alarm Sleep.svg",
+      "svg": "custom/Alarm 1H.svg",
       "w": 24
     },
     "notifications_mute2d_solar": {
       "h": 24,
-      "svg": "Outline/Notifications/Bell Off.svg",
+      "svg": "custom/Alarm 2D.svg",
       "w": 24
     },
     "notifications_on_solar": {
@@ -4302,7 +4302,7 @@
     },
     "stickers_favorites_solar": {
       "h": 24,
-      "svg": "Outline/Astronomy/Star.svg",
+      "svg": "Outline/Like/Star.svg",
       "w": 24
     },
     "stickers_gifs_trending_solar": {
@@ -4312,7 +4312,7 @@
     },
     "story_solar": {
       "h": 24,
-      "svg": "Bold/Video, Audio, Sound/Gallery Circle.svg",
+      "svg": "Bold/Essentional, UI/Add Circle.svg",
       "w": 24
     },
     "tabs_calls_active_solar": {
