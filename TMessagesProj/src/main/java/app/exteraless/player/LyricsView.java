@@ -270,6 +270,12 @@ public class LyricsView extends FrameLayout {
         positionAt = SystemClock.elapsedRealtime();
         int index = lyrics.indexAt(ms);
         if (index == active) {
+            for (int i = 0; i < list.getChildCount(); i++) {
+                View child = list.getChildAt(i);
+                if (child instanceof LineView && list.getChildAdapterPosition(child) == active) {
+                    child.invalidate();
+                }
+            }
             return;
         }
         int old = active;

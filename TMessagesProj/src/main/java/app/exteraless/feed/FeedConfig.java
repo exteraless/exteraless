@@ -383,6 +383,19 @@ public final class FeedConfig {
         preferences.edit().putString(KEY_SCROLL_POSITION + getSelectedCategoryId(), value).apply();
     }
 
+    public synchronized void reset() {
+        preferences.edit().clear().apply();
+        includeArchived = false;
+        addNewChannels = true;
+        excludedChannels = Collections.emptySet();
+        knownChannels = Collections.emptySet();
+        categories = Collections.emptyList();
+        selectedCategory = null;
+        nextCategoryId = FIRST_CATEGORY_ID;
+        categoriesVersion++;
+        generation.incrementAndGet();
+    }
+
     public synchronized boolean selectCategory(int id) {
         Category category = id != 0 ? getCategory(id) : null;
         if (id != 0 && (category == null || category.hidden)) {

@@ -19,6 +19,14 @@ if _SRC_DIR not in sys.path:
 from android_utils import safe_call
 
 
+def _owned(listener):
+    try:
+        from extera_utils import lifecycle
+        return lifecycle.owned(listener)
+    except Exception:
+        return listener
+
+
 def _jclass(name: str):
     from java import jclass
     return jclass(name)
@@ -248,6 +256,7 @@ class AlertDialogBuilder:
         if listener is not None:
             from java import dynamic_proxy
 
+            listener = _owned(listener)
             OnClickListener = _jclass("android.content.DialogInterface$OnClickListener")
             builder_self = self
 
@@ -273,6 +282,7 @@ class AlertDialogBuilder:
     def _set_button(self, method_name, text, listener):
         from java import dynamic_proxy
 
+        listener = _owned(listener)
         OnButtonClickListener = _jclass(
             "org.telegram.ui.ActionBar.AlertDialog$OnButtonClickListener")
         builder_self = self
@@ -410,6 +420,7 @@ class AlertDialogBuilder:
     def set_on_dismiss_listener(self, listener):
         from java import dynamic_proxy
 
+        listener = _owned(listener)
         OnDismissListener = _jclass("android.content.DialogInterface$OnDismissListener")
         builder_self = self
 
@@ -425,6 +436,7 @@ class AlertDialogBuilder:
     def set_on_cancel_listener(self, listener):
         from java import dynamic_proxy
 
+        listener = _owned(listener)
         OnCancelListener = _jclass("android.content.DialogInterface$OnCancelListener")
         builder_self = self
 
@@ -449,6 +461,7 @@ class AlertDialogBuilder:
         builder_self = self
         arity = _positional_arity(listener)
         pass_which = arity is None or arity >= 2
+        listener = _owned(listener)
 
         class _Listener(dynamic_proxy(OnButtonClickListener)):
             def onClick(self, dialog, which):

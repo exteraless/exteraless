@@ -733,6 +733,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                 AndroidUtil.setPushService(false);
             } else {
                 NaConfig.INSTANCE.getPushServiceTypeInAppDialog().setConfigBool(false);
+                AndroidUtil.clearInAppPush();
             }
             updateRows();
             if (listAdapter != null) {

@@ -496,6 +496,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
                 editor.putBoolean("proxy_enabled", useProxySettings);
                 editor.commit();
+                tw.nekomimi.nekogram.utils.ProxyUtil.clearProxyAutoDisabled();
 
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
                 NotificationCenter.getGlobalInstance().removeObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
@@ -1098,11 +1099,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                             new app.exteraless.proxy.ProxyDisableChipsView(mContext, getResourceProvider());
                     // Колбэк сети поднимает LaunchActivity по hasProxyDisableConditions(),
                     // поэтому первое включённое здесь условие надо зарегистрировать самим.
-                    chips.setOnChanged(() -> {
-                        if (app.exteraless.OpenExteraConfig.hasProxyDisableConditions()) {
-                            tw.nekomimi.nekogram.utils.ProxyUtil.registerNetworkCallback();
-                        }
-                    });
+                    chips.setOnChanged(tw.nekomimi.nekogram.utils.ProxyUtil::onProxyDisableConditionsChanged);
                     chips.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                     view = chips;
                     break;

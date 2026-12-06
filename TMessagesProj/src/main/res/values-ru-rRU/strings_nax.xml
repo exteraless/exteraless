@@ -75,6 +75,15 @@
     <string name="ShadowBanRemoved">Удалено из **пользовательских фильтров**.</string>
     <string name="ShadowBanChannelAdded">Добавлено в **фильтры каналов**.</string>
     <string name="ShadowBanChannelRemoved">Удалено из **фильтров каналов**.</string>
+    <string name="RegexFiltersExclusions">Исключения</string>
+    <string name="RegexFiltersExclusionsAdd">Добавить чат</string>
+    <string name="RegexFiltersExclusionsEmpty">Исключённых чатов пока нет</string>
+    <string name="RegexFiltersExclusionsInfo">В этих чатах не действуют фильтры сообщений, теневой бан и скрытие заблокированных пользователей. Нажмите на чат, чтобы убрать его из списка.</string>
+    <string name="RegexFiltersExclusionsRemove">Убрать из исключений</string>
+    <string name="RegexFiltersExclusionsRemoveText">Фильтры снова начнут действовать в чате **%1$s**.</string>
+    <string name="RegexFiltersExclusionsUnknownChat">Неизвестный чат</string>
+    <string name="RegexFiltersExclusionsSecretChat">Секретный чат</string>
+    <string name="RegexFiltersExclusionsPopupInfo">В исключённых чатах не действуют фильтры сообщений и теневой бан.</string>
     <string name="botCommandConfirmTitle">Отправить команду</string>
     <string name="botCommandConfirmText">Вы хотите отправить эту команду?\n\n%s</string>
     <string name="MessageSavingSaveMedia">Сохранять медиа</string>

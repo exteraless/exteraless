@@ -329,6 +329,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean lastIsSelected;
     private int lastIconAnimationRaw;
     private long lastBotIconId;
+    /**
+     * The attach strip's tabs (views that are rebound and re-attached): a state set without an animation shows its
+     * final frame at once and never plays, also when the view is attached again.
+     */
+    private boolean iconJumpsWithoutAnimation;
+    /** The icon rests at the final frame of the selected state {@code restingSelected} (see showIconStateNow). */
+    private boolean iconAtRest;
+    private boolean restingSelected;
 
     private void checkPlayAnimation(boolean animated) {
         final boolean isSelected = isSelectedAnimator.getValue();
@@ -380,6 +388,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             applyColors();
             return;
         }
+
+        if (!animated && iconJumpsWithoutAnimation) {
+            showIconStateNow(isSelected);
+            return;
+        }
+        iconAtRest = false;
 
         final int animationToSet = isSelected ?
             tabAnimation.iconToFilled : tabAnimation.iconToOutline;
@@ -462,6 +476,46 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
     }
 
+    /**
+     * The icon at the final frame of {@code selected}'s state, at once: a running animation stops, nothing plays (also
+     * not when the view is attached again). Only the state shown decides the frame, never what the view showed before.
+     */
+    private void showIconStateNow(boolean selected) {
+        final RLottieDrawable shown = imageView.getAnimatedDrawable();
+        if (iconAtRest && restingSelected == selected && shown != null && !shown.isRunning()) {
+            imageView.stopAnimation();
+            return;
+        }
+        final int res = selected ? tabAnimation.iconToFilled : tabAnimation.iconToOutline;
+        // a new drawable: no frame of an animation that ran on the old one can land after this
+        imageView.clearAnimationDrawable();
+        imageView.setAnimation(res, 24, 24);
+        imageView.stopAnimation();
+        final RLottieDrawable drawable = imageView.getAnimatedDrawable();
+        if (drawable != null) {
+            final int end = (int) (drawable.getFramesCount() * 0.99f);
+            final int frame;
+            if (tabAnimation.endFrameMid != -1) {
+                frame = selected ? tabAnimation.endFrameMid : 0;
+            } else if (tabAnimation.iconToFilled != tabAnimation.iconToOutline) {
+                // each file ends at its state
+                frame = end;
+            } else {
+                frame = selected ? end : 0;
+            }
+            drawable.setPlayInDirectionOfCustomEndFrame(false);
+            drawable.setCustomEndFrame(frame);
+            if (frame > 0) {
+                drawable.setCurrentFrame(frame, false);
+            }
+        }
+        lastIconAnimationRaw = res;
+        lastIsSelected = selected;
+        iconAtRest = true;
+        restingSelected = selected;
+        applyColors();
+    }
+
     public static GlassTabView createMainTab(Context context, Theme.ResourcesProvider resourcesProvider, TabAnimation tabAnimation, @StringRes int stringRes) {
         GlassTabView tab = new GlassTabView(context);
         tab.resourcesProvider = resourcesProvider;
@@ -512,6 +566,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public static GlassTabView createAttachTab(Context context, Theme.ResourcesProvider resourcesProvider) {
         GlassTabView tab = new GlassTabView(context);
         tab.resourcesProvider = resourcesProvider;
+        tab.iconJumpsWithoutAnimation = true;
         tab.selfMeasure = true;
         tab.textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         tab.textView.setPadding(dp(8), 0, dp(8), 0);
@@ -618,6 +673,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     public enum TabAnimation {
         CONTACTS(R.raw.tab_contacts, R.drawable.tabs_contact_active_24, R.drawable.tabs_contacts_24, -1, -1),
+        NEWS(R.raw.tab_news),
         CALLS(R.raw.tab_calls, R.drawable.tabs_calls_active_24, R.drawable.tabs_calls_24, -1, -1),
         CHATS(R.raw.tab_chats, R.drawable.tabs_chats_active_24, R.drawable.tabs_chats_24, -1, -1),
         SETTINGS(R.raw.tab_settings, R.drawable.filled_profile_settings, R.drawable.outline_profile_settings, -1, -1),
@@ -715,6 +771,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tabAnimationBot = null;
         lastIconAnimationRaw = 0;
         lastBotIconId = 0;
+        iconAtRest = false;
         imageView.clearAnimationDrawable();
         checkPlayAnimation(false);
     }

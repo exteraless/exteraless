@@ -532,6 +532,10 @@ void Datacenter::replaceAddresses(std::vector<TcpAddress> &newAddresses, uint32_
             }
         }
     }
+    ConnectionsManager &manager = ConnectionsManager::getInstance(instanceNum);
+    if (manager.engineMode) {
+        manager.engineApplyAddresses(datacenterId);
+    }
 }
 
 void Datacenter::serializeToStream(NativeByteBuffer *stream) {
@@ -770,6 +774,24 @@ void Datacenter::suspendConnections(bool suspendPush) {
     for (auto & a : downloadConnection) {
         if (a != nullptr) {
             a->suspendConnection();
+        }
+    }
+}
+
+void Datacenter::restartConnectsStartedWhilePaused() {
+    for (Connection *connection : {genericConnection, genericMediaConnection, tempConnection, pushConnection}) {
+        if (connection != nullptr) {
+            connection->restartConnectStartedWhilePaused();
+        }
+    }
+    for (auto & a : uploadConnection) {
+        if (a != nullptr) {
+            a->restartConnectStartedWhilePaused();
+        }
+    }
+    for (auto & a : downloadConnection) {
+        if (a != nullptr) {
+            a->restartConnectStartedWhilePaused();
         }
     }
 }

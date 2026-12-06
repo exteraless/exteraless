@@ -338,6 +338,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                     AndroidUtil.setPushService(false);
                 } else {
                     NaConfig.INSTANCE.getPushServiceTypeInAppDialog().setConfigBool(false);
+                    AndroidUtil.clearInAppPush();
                 }
                 checkPushServiceTypeRows();
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);

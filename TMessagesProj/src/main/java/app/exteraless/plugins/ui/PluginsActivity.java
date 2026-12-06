@@ -90,6 +90,7 @@ public class PluginsActivity extends BaseFragment {
     private String searchQuery;
     private final Map<PluginSortMode, ActionBarMenuSubItem> sortItems = new EnumMap<>(PluginSortMode.class);
     private ActionBarMenuSubItem reverseOrderItem;
+    private final Set<String> deletingPlugins = new HashSet<>();
 
     @Override
     public View createView(Context context) {
@@ -533,7 +534,7 @@ public class PluginsActivity extends BaseFragment {
      */
     private void togglePlugin(Plugin plugin) {
         PluginsController controller = PluginsController.getInstance();
-        if (!controller.isEngineEnabled()) {
+        if (!controller.isEngineEnabled() || deletingPlugins.contains(plugin.id)) {
             return;
         }
         controller.setPluginEnabled(plugin.id, !plugin.enabled, failedId -> {
@@ -689,7 +690,7 @@ public class PluginsActivity extends BaseFragment {
 
     private void showDeleteDialog(Plugin plugin) {
         Activity activity = getParentActivity();
-        if (activity == null) {
+        if (activity == null || deletingPlugins.contains(plugin.id)) {
             return;
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(activity);
@@ -697,9 +698,14 @@ public class PluginsActivity extends BaseFragment {
         builder.setMessage(LocaleController.formatString(R.string.PluginsDeleteConfirm,
                 plugin.getDisplayName()));
         builder.setPositiveButton(getString(R.string.Delete), (dialog, which) -> {
-            PluginsController.getInstance().uninstallPlugin(plugin.id);
-            refreshPlugins(false);
-            updateRows();
+            if (!deletingPlugins.add(plugin.id)) {
+                return;
+            }
+            PluginsController.getInstance().uninstallPlugin(plugin.id, () -> {
+                deletingPlugins.remove(plugin.id);
+                refreshPlugins(false);
+                updateRows();
+            });
         });
         builder.setNegativeButton(getString(R.string.Cancel), null);
         AlertDialog dialog = builder.create();
@@ -736,16 +742,20 @@ public class PluginsActivity extends BaseFragment {
             }
             return;
         }
+        onPluginPicked(this, requestCode, resultCode, data);
+    }
+
+    static void onPluginPicked(BaseFragment fragment, int requestCode, int resultCode, Intent data) {
         if (requestCode != REQUEST_CODE_PICK_PLUGIN || resultCode != Activity.RESULT_OK
                 || data == null || data.getData() == null) {
             return;
         }
-        installFromUri(data.getData());
+        installFromUri(fragment, data.getData());
     }
 
     /** content:// из системного пикера копируем в кэш — движку нужен обычный читаемый файл. */
-    private void installFromUri(Uri uri) {
-        Activity activity = getParentActivity();
+    private static void installFromUri(BaseFragment fragment, Uri uri) {
+        Activity activity = fragment.getParentActivity();
         if (activity == null) {
             return;
         }
@@ -773,7 +783,7 @@ public class PluginsActivity extends BaseFragment {
             FileLog.e("PluginsActivity: cannot read picked file", e);
         }
         if (!copied) {
-            showDialog(new AlertDialog.Builder(activity)
+            fragment.showDialog(new AlertDialog.Builder(activity)
                     .setTitle(getString(R.string.PluginsInstallError))
                     .setMessage(getString(R.string.PluginsInstallReadError))
                     .setPositiveButton(getString(R.string.OK), null)
@@ -783,7 +793,7 @@ public class PluginsActivity extends BaseFragment {
         // Через диалог согласия, а не installPlugin напрямую: иначе выбор файла
         // на этом экране выдавал бы плагину все объявленные разрешения молча,
         // в обход единственного места, где пользователь их видит.
-        PluginsController.getInstance().showInstallDialog(this, tmp.getAbsolutePath(), false);
+        PluginsController.getInstance().showInstallDialog(fragment, tmp.getAbsolutePath(), false);
     }
 
     /** Имя файла за content://-ссылкой; нужно только ради расширения. */

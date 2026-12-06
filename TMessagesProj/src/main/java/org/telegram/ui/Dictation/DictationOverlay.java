@@ -273,6 +273,7 @@ public class DictationOverlay extends FrameLayout {
         }
         if (sv > 0f && bubbleKnown) {
             drawSettings(canvas, sv);
+            drawDetected(canvas, Math.max(0f, Math.min(1f, sv * 1.5f)));
         } else {
             settings.setEmpty();
         }
@@ -444,6 +445,53 @@ public class DictationOverlay extends FrameLayout {
         invalidate();
     }
 
+    // debugging (betas, "Show Detected Languages"): tinylid's last verdict as a plain pill above the row
+    private String[] detected;
+
+    /** tinylid's verdict, a line each (the speech heard, then the languages); null: no pill. */
+    public void setDetected(String[] lines) {
+        detected = lines;
+        invalidate();
+    }
+
+    private void drawDetected(Canvas canvas, float alpha) {
+        drawDetectedPill(canvas, detected, bubble.left + dp(2), bubble.top - dp(8) - dp(36) - dp(8), textColor, dark, alpha);
+    }
+
+    private static TextPaint detectedText;
+    private static Paint detectedFill;
+    private static final RectF detectedBox = new RectF();
+
+    /** The debugging pill (also over the voice recording's transcript): {@code lines} in monospace on a plain rounded
+     *  plate with its left bottom corner at ({@code left}, {@code bottom}). */
+    public static void drawDetectedPill(Canvas canvas, String[] lines, float left, float bottom, int textColor, boolean dark, float alpha) {
+        if (lines == null || lines.length == 0 || alpha <= 0f) return;
+        if (detectedText == null) {
+            detectedText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            detectedText.setTypeface(Typeface.MONOSPACE);
+            detectedFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        detectedText.setTextSize(dp(12));
+        detectedText.setColor(textColor);
+        detectedText.setAlpha((int) (255 * alpha));
+        float w = 0;
+        for (String line : lines) w = Math.max(w, detectedText.measureText(line));
+        final float lineH = dp(16), padH = dp(12), padV = dp(8), rad = dp(14);
+        detectedBox.set(left, bottom - padV * 2 - lineH * lines.length, left + padH * 2 + w, bottom);
+        detectedFill.setStyle(Paint.Style.FILL);
+        detectedFill.setColor(dark ? 0xF0262A31 : 0xF5FFFFFF);
+        detectedFill.setAlpha((int) (detectedFill.getAlpha() * alpha));
+        canvas.drawRoundRect(detectedBox, rad, rad, detectedFill);
+        detectedFill.setStyle(Paint.Style.STROKE);
+        detectedFill.setStrokeWidth(dpf2(.66f));
+        detectedFill.setColor(dark ? 0x26FFFFFF : 0x14000000);
+        detectedFill.setAlpha((int) (detectedFill.getAlpha() * alpha));
+        canvas.drawRoundRect(detectedBox, rad, rad, detectedFill);
+        for (int i = 0; i < lines.length; i++) {
+            canvas.drawText(lines[i], detectedBox.left + padH, detectedBox.top + padV + lineH * i + dp(12), detectedText);
+        }
+    }
+
     /** The language's name, or null: "Detecting…". */
     public void setLanguage(CharSequence name) {
         final boolean known = name != null;
@@ -596,7 +644,7 @@ public class DictationOverlay extends FrameLayout {
             invalidate();
             if (hit(ev.getX(), ev.getY()) == p) {
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    tw.nekomimi.nekogram.utils.AndroidUtil.hapticTap(this, HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignore) {}
                 if (p == 0) delegate.onIslandMain();
                 else if (p == 1) delegate.onIslandMenu(anchorView);

@@ -87,6 +87,15 @@ def test_overlay_window_offers_hooks(scanner, tmp_path):
     assert "hooks" in found
 
 
+def test_message_database_file_offers_message_access(scanner, tmp_path):
+    found = _scan(scanner, tmp_path, (
+        "import os, sqlite3\n"
+        "def rows(files_dir):\n"
+        "    return sqlite3.connect(os.path.join(files_dir, 'cache4.db'))\n"
+    ))
+    assert "messages.read" in found
+
+
 def test_own_plugin_dir_is_offered_nothing(scanner, tmp_path):
     found = _scan(scanner, tmp_path, (
         "from file_utils import get_plugin_dir, get_plugin_cache_dir\n"

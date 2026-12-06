@@ -180,9 +180,25 @@ public final class SettingsBackupHelper {
                 () -> importSettingsConfirmed(context, settingsFile));
     }
 
+    public static void importSettings(Context context, JsonObject configJson) {
+        AlertUtil.showConfirm(context,
+                getString(R.string.ImportSettingsAlert),
+                R.drawable.msg_photo_settings_solar,
+                getString(R.string.Import),
+                true,
+                () -> importSettingsConfirmed(context, configJson));
+    }
+
     public static void importSettingsConfirmed(Context context, File settingsFile) {
         try {
-            JsonObject configJson = GsonUtil.toJsonObject(FileUtil.readUtf8String(settingsFile));
+            importSettingsConfirmed(context, GsonUtil.toJsonObject(FileUtil.readUtf8String(settingsFile)));
+        } catch (Exception e) {
+            AlertUtil.showSimpleAlert(context, e);
+        }
+    }
+
+    public static void importSettingsConfirmed(Context context, JsonObject configJson) {
+        try {
             importSettings(configJson);
 
             AlertDialog restart = new AlertDialog(context, 0);

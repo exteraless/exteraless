@@ -75,6 +75,7 @@
     <string name="MainTabsHideCallsSettings">Hide Calls tab</string>
     <string name="MainTabsHideProfile">Hide Profile tab</string>
     <string name="OEBotWebViewUpdate">Update WebView</string>
+    <string name="OEBotWebViewInitFailed">WebView failed to start. Try restarting the app.\n\n%1$s\n%2$s</string>
     <string name="OEProfilerStart">Start jank profiler</string>
     <string name="OEProfilerStop">Stop profiler and share report</string>
     <string name="OEProfilerStarted">Profiler is running. Use the app as usual, then stop it here.</string>

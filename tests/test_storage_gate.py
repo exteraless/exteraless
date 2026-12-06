@@ -329,3 +329,61 @@ def test_sqlite_extensions_need_native(gate):
     gate.granted.add("native")
     check(gate, "sqlite3.load_extension", object(), "/sdcard/evil.so")
 
+
+
+def test_message_database_needs_messages_read(gate):
+    gate.granted.add("files")
+    for target in (gate.root / "files" / "cache4.db", gate.root / "files" / "account2" / "cache4.db-wal"):
+        with pytest.raises(PermissionError):
+            check(gate, "sqlite3.connect", str(target))
+        with pytest.raises(PermissionError):
+            check(gate, "open", str(target), "rb", os.O_RDONLY)
+        with pytest.raises(PermissionError):
+            check(gate, "shutil.copyfile", str(target), str(gate.plugins / ".data" / "p" / "copy.db"))
+    gate.granted.add("messages.read")
+    check(gate, "sqlite3.connect", str(gate.root / "files" / "cache4.db"))
+    check(gate, "open", str(gate.root / "files" / "account2" / "cache4.db-wal"), "rb", os.O_RDONLY)
+
+
+def test_message_database_does_not_need_files(gate):
+    gate.granted.add("messages.read")
+    check(gate, "sqlite3.connect", str(gate.root / "files" / "cache4.db"))
+    with pytest.raises(PermissionError):
+        check(gate, "sqlite3.connect", str(gate.root / "files" / "smart_folders.db"))
+    check(gate, "sqlite3.connect", str(gate.plugins / ".data" / "p" / "own.db"))
+
+
+def test_sqlite_uri_filenames_are_classified_by_their_path(gate):
+    cache = str(gate.root / "files" / "cache4.db")
+    gate.granted.add("files")
+    for uri in ("file:" + cache + "?mode=ro", "file://" + cache, "file://localhost" + cache,
+                "file:" + cache.replace("cache4.db", "cache4%2Edb") + "#x"):
+        with pytest.raises(PermissionError):
+            check(gate, "sqlite3.connect", uri)
+    gate.granted.add("messages.read")
+    check(gate, "sqlite3.connect", "file:" + cache + "?mode=ro")
+    with pytest.raises(PermissionError):
+        check(gate, "sqlite3.connect", "file:" + str(gate.root / "databases" / "x.db") + "?mode=rwc")
+    gate.granted.clear()
+    check(gate, "sqlite3.connect", "file:" + str(gate.plugins / ".data" / "p" / "own.db") + "?mode=ro")
+
+
+def test_sqlite_on_session_files_needs_hooks(gate):
+    gate.granted.update({"files", "messages.read"})
+    session = str(gate.root / "files" / "tgnet.dat")
+    with pytest.raises(PermissionError):
+        check(gate, "sqlite3.connect", session)
+    gate.granted.add("hooks")
+    check(gate, "sqlite3.connect", session)
+
+
+def test_message_database_name_outside_the_app_files_is_an_ordinary_file(gate):
+    other = str(gate.root / "cache" / "cache4.db")
+    assert gate.module.protected_permission(other) is None
+    assert gate.module.protected_permission(str(gate.root / "files" / "malformed_database" / "cache4.db")) \
+        == "messages.read"
+    assert gate.module.protected_permission(str(gate.root / "files" / "tgnet.dat")) == "hooks"
+    with pytest.raises(PermissionError):
+        check(gate, "sqlite3.connect", other)
+    gate.granted.add("files")
+    check(gate, "sqlite3.connect", other)

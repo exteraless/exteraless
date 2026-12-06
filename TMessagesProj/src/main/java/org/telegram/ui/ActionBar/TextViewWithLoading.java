@@ -15,17 +15,19 @@ public class TextViewWithLoading extends TextView {
     private boolean loading = false;
     private final AnimatedFloat animatedLoading = new AnimatedFloat(this, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
     private CircularProgressDrawable spinner;
+    private int spinnerColor = 0xffffffff;
 
     public TextViewWithLoading(Context context) {
         super(context);
-
-        spinner = new CircularProgressDrawable();
     }
 
     @Override
     public void setTextColor(int color) {
         super.setTextColor(color);
-        spinner.setColor(color);
+        spinnerColor = color;
+        if (spinner != null) {
+            spinner.setColor(color);
+        }
     }
 
     public void setLoading(boolean loading, boolean animated) {
@@ -59,6 +61,9 @@ public class TextViewWithLoading extends TextView {
         }
 
         if (loading > 0) {
+            if (spinner == null) {
+                spinner = new CircularProgressDrawable(spinnerColor);
+            }
             int cx = getWidth() / 2, cy = getHeight() / 2;
             cx -= (int) (dp(6) * (1.0f - loading));
             spinner.setAlpha((int) (0xFF * loading));

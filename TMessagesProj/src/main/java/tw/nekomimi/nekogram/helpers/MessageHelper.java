@@ -198,7 +198,7 @@ public class MessageHelper extends BaseController {
         SQLiteCursor cursor = null;
         NativeByteBuffer data = null;
         try {
-            boolean ignoreBlocked = AyuFilter.shouldHideSenders();
+            boolean ignoreBlocked = AyuFilter.shouldHideSenders() && !AyuFilter.isDialogExcluded(dialogId);
             long currentUserId = UserConfig.getInstance(currentAccount).clientUserId;
             HashMap<Long, HashMap<Long, TLRPC.Message>> replyMessageCache = ignoreBlocked ? new HashMap<>() : null;
             String query = ignoreBlocked
@@ -1057,7 +1057,7 @@ public class MessageHelper extends BaseController {
             return false;
         }
         long fromId = message.getFromChatId();
-        boolean blocked = isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId);
+        boolean blocked = !AyuFilter.isDialogExcluded(message.getDialogId()) && (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId));
         return blocked || AyuFilter.isFiltered(message, null);
     }
 

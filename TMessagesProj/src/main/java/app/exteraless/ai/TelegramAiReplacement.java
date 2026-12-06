@@ -114,6 +114,9 @@ public final class TelegramAiReplacement {
             if (req.proofread) {
                 task.append("Proofread the text: fix spelling, grammar and punctuation. Change as little as possible, keep its meaning, "
                         + "tone, line breaks and emojis, and keep links and @mentions exactly as written. ");
+            } else if (req.tone instanceof TL_aicompose.inputAiComposeToneDefault && "voice".equals(((TL_aicompose.inputAiComposeToneDefault) req.tone).tone)) {
+                task.append("The text was dictated. Clean it up: remove filler words, false starts and repetitions, and fix punctuation. "
+                        + "Change as little as possible otherwise, keep its meaning, line breaks and emojis, and keep links and @mentions exactly as written. ");
             } else if (style != null) {
                 task.append("Rewrite the whole text ").append(style).append(". Rephrase every sentence in that style instead of only "
                         + "adding words at the start or end. Keep its meaning, and keep links and @mentions exactly as written. ");
@@ -141,7 +144,9 @@ public final class TelegramAiReplacement {
             }
             return describeDefaultTone(tone, title);
         }
-        if (input instanceof TL_aicompose.inputAiComposeToneID && selected instanceof TL_aicompose.TL_aiComposeTone) {
+        if (selected instanceof TL_aicompose.TL_aiComposeTone && (
+                input instanceof TL_aicompose.inputAiComposeToneID && ((TL_aicompose.inputAiComposeToneID) input).id == ((TL_aicompose.TL_aiComposeTone) selected).id
+                        || input instanceof TL_aicompose.inputAiComposeToneSlug && TextUtils.equals(((TL_aicompose.inputAiComposeToneSlug) input).slug, ((TL_aicompose.TL_aiComposeTone) selected).slug))) {
             TL_aicompose.TL_aiComposeTone tone = (TL_aicompose.TL_aiComposeTone) selected;
             if (!TextUtils.isEmpty(tone.prompt)) {
                 return "following this style: " + tone.prompt;
@@ -171,6 +176,7 @@ public final class TelegramAiReplacement {
                 case "biblical":
                     return "in archaic biblical language like the King James Bible, with words such as \"thee\", \"thou\" and \"verily\"";
                 case "neutral":
+                case "voice":
                     return null;
             }
         }

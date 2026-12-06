@@ -9,6 +9,7 @@
 #include <openssl/rand.h>
 #include <stdlib.h>
 #include <cstring>
+#include <cerrno>
 #include <openssl/sha.h>
 #include <algorithm>
 #include "Connection.h"
@@ -274,6 +275,12 @@ void Connection::onReceivedData(NativeByteBuffer *buffer) {
 }
 
 void Connection::connect() {
+    if (ConnectionsManager::getInstance(currentDatacenter->instanceNum).engineMode) {
+        // Engine mode carries every session in the engine (ConnectionsManagerEngine.cpp): a tgnet socket here is a
+        // path that missed its engineMode guard.
+        if (LOGS_ENABLED) DEBUG_E("connection(%p, account%u, dc%u, type %d) not opened in engine mode", this, currentDatacenter->instanceNum, currentDatacenter->getDatacenterId(), connectionType);
+        return;
+    }
     if (waitForReconnectTimer) {
         return;
     }
@@ -286,6 +293,7 @@ void Connection::connect() {
     }
     connectionInProcess = true;
     connectionState = TcpConnectionStageConnecting;
+    connectStartedWhilePaused = ConnectionsManager::getInstance(currentDatacenter->instanceNum).lastPauseTime != 0;
     isMediaConnection = false;
     uint8_t strategy = ConnectionsManager::getInstance(currentDatacenter->instanceNum).getIpStratagy();
     uint32_t ipv6;
@@ -409,6 +417,15 @@ bool Connection::hasUsefullData() {
 
 bool Connection::isSuspended() {
     return connectionState == TcpConnectionStageSuspended;
+}
+
+void Connection::restartConnectStartedWhilePaused() {
+    if (connectionState != TcpConnectionStageConnecting || !connectStartedWhilePaused) {
+        return;
+    }
+    if (LOGS_ENABLED) DEBUG_D("connection(%p, account%u, dc%u, type %d) restart connect started while paused", this, currentDatacenter->instanceNum, currentDatacenter->getDatacenterId(), connectionType);
+    suspendConnection(false);
+    connect();
 }
 
 bool Connection::isMediaConnectionType(ConnectionType type) {
@@ -673,7 +690,9 @@ void Connection::onDisconnectedInternal(int32_t reason, int32_t error) {
     receivedDataAmount = 0;
     wasConnected = false;
     if (connectionState != TcpConnectionStageSuspended && connectionState != TcpConnectionStageIdle) {
-        connectionState = TcpConnectionStageIdle;
+        // Android aborts the sockets of a backgrounded app and drops its packets until it is resumed
+        bool abortedWhilePaused = reason == 1 && error == ECONNABORTED && ConnectionsManager::getInstance(currentDatacenter->instanceNum).lastPauseTime != 0;
+        connectionState = abortedWhilePaused ? TcpConnectionStageSuspended : TcpConnectionStageIdle;
     }
     ConnectionsManager::getInstance(currentDatacenter->instanceNum).onConnectionClosed(this, reason);
     connectionToken = 0;

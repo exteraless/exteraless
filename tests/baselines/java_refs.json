@@ -96,6 +96,7 @@
     "org.telegram.ui.Cells.UItem",
     "org.telegram.ui.Components",
     "org.telegram.ui.Components.MessageTextView",
+    "org.telegram.ui.Components.PipRoundVideoView",
     "org.telegram.ui.Components.ReactionsLayoutInBubble",
     "org.telegram.ui.Components.SnowflakesEffect$BatchParticlesBuffer",
     "org.telegram.ui.DevicesActivity",

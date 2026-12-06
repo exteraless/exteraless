@@ -275,9 +275,10 @@ def run_on_queue(fn, queue_name: str = PLUGINS_QUEUE, delay: int = 0, *,
     java_runtime_mark = _module.java_runtime_mark
     plugin_frame_owner = _module.plugin_frame_owner
     owner = plugin_frame_owner()
+    owner_mark = _internal("lifecycle").owner_mark
 
     def _run():
-        with java_runtime_mark(owner):
+        with java_runtime_mark(owner), owner_mark(fn, owner):
             if account is None:
                 fn()
             else:
@@ -386,9 +387,12 @@ def send_request(request, fn, account=None) -> int:
         return int(get_connections_manager(resolved).sendRequest(request, fn))
     services = _plugin_services()
     if services is not None:
+        owner = _internal("plugin_loader").plugin_frame_owner()
+        owner_mark = _internal("lifecycle").owner_mark
+
         def _run(response, error):
             from android_utils import safe_call
-            with hook_scope(resolved):
+            with hook_scope(resolved), owner_mark(fn, owner):
                 safe_call(fn, response, error)
         try:
             return int(services.sendRequest(resolved, request, _run))

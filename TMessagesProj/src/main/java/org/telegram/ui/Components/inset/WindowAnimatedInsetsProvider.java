@@ -83,11 +83,25 @@ public class WindowAnimatedInsetsProvider extends WindowInsetsAnimationCompat.Ca
             restoreWindowInsetsAnimationCount(root, startedAnimations);
             return;
         }
+        if (activeAnimationsCounter == 0) {
+            // forgotten by resetActiveAnimations()
+            return;
+        }
         startedAnimations = Math.max(0, startedAnimations - 1);
-        activeAnimationsCounter = Math.max(0, activeAnimationsCounter - 1);
+        activeAnimationsCounter--;
         if (activeAnimationsCounter == 0) {
             dispatchWindowInsetsAnimationFinish();
         }
+    }
+
+    /**
+     * Forgets the running animations (a window removed while one ran may never get its end): the next animation starts
+     * from none.
+     */
+    public void resetActiveAnimations() {
+        activeAnimationsCounter = 0;
+        startedAnimations = 0;
+        unstartedAnimations.clear();
     }
 
     private static Field windowInsetsAnimationCountField;

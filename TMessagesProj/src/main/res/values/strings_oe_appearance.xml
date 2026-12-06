@@ -23,6 +23,8 @@
     <string name="OEAppearanceHideFloatingButton">Hide Floating Button</string>
     <string name="OEAppearanceHideSearchBar">Hide Search Bar</string>
     <string name="OEAppearanceSenderMiniAvatars">Sender Mini Avatars</string>
+    <string name="OEAppearanceSavedButton">Saved Messages Button</string>
+    <string name="OEAppearanceSavedButtonInfo">Show a Saved Messages button next to search in the chat list header.</string>
     <string name="OEAppearanceForceSnowInfo">Falling snowflakes will appear in the action bar, side menu, and chat backgrounds.</string>
     <string name="OEAppearanceTitleText">Title Text</string>
     <string name="OEAppearanceTitleTextApp">@string/AppName</string>
@@ -151,11 +153,11 @@
     <string name="OEAppearanceHidingInChats">In Chats</string>
     <string name="OEAppearanceHidingAiPremium">AI and Premium</string>
     <string name="OEKillApp">Close App</string>
-    <string name="OEStartupFolder">Startup Folder</string>
+    <string name="OEStartupFolder">Default Folder</string>
     <string name="OEStartupFolderFirst">First Folder</string>
     <string name="OEStartupFolderLast">Last Opened</string>
-    <string name="OEStartupFolderOpen">Open at Startup</string>
-    <string name="OEStartupFolderDontOpen">Don\'t Open at Startup</string>
-    <string name="OEStartupFolderSet">**%1$s** will open at startup</string>
-    <string name="OEStartupFolderReset">The first folder will open at startup</string>
+    <string name="OEStartupFolderOpen">Open by Default</string>
+    <string name="OEStartupFolderDontOpen">Don\'t Open by Default</string>
+    <string name="OEStartupFolderSet">**%1$s** will open at startup and on account switch</string>
+    <string name="OEStartupFolderReset">The first folder will open at startup and on account switch</string>
 </resources>

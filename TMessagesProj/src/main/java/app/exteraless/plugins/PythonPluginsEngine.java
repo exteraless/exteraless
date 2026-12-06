@@ -100,11 +100,15 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
     }
 
     public String pathPermission(String pluginId, String path) {
+        return pathPermission(pluginId, path, false);
+    }
+
+    public String pathPermission(String pluginId, String path, boolean write) {
         if (!started || loader == null) {
             return null;
         }
         try {
-            PyObject permission = loader.callAttr("java_path_permission", pluginId, path);
+            PyObject permission = loader.callAttr("java_path_permission", pluginId, path, write);
             return permission == null ? null : permission.toJava(String.class);
         } catch (Throwable t) {
             return PluginPermissions.FILES;

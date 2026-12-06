@@ -131,8 +131,18 @@ def _runnable(fn):
         return R(fn)
 
 
+def _owned(fn):
+    try:
+        from extera_utils import lifecycle
+        return lifecycle.owned(fn)
+    except Exception:
+        return fn
+
+
 def _safe(fn):
     """Wrap a user callback so exceptions never escape into Java."""
+    fn = _owned(fn)
+
     def _wrapped(*args):
         try:
             return fn(*args)

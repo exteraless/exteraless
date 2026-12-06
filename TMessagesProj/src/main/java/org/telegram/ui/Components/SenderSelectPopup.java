@@ -273,12 +273,12 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
                             contentXY[1] += popupY;
                             int[] viewXY = new int[2];
                             getLocationInWindow(viewXY);
-                            if (event.getAction() == MotionEvent.ACTION_DOWN && event.getX() <= contentXY[0] ||
+                            if (dismissed || isDismissingByBulletin) {
+                                return true;
+                            }
+                            if (event.getAction() == MotionEvent.ACTION_DOWN && (event.getX() <= contentXY[0] ||
                                     event.getX() >= contentXY[0] + contentView.getWidth() || event.getY() <= contentXY[1] ||
-                                    event.getY() >= contentXY[1] + contentView.getHeight()) {
-                                if (dismissed || isDismissingByBulletin) {
-                                    return true;
-                                }
+                                    event.getY() >= contentXY[1] + contentView.getHeight())) {
                                 isDismissingByBulletin = true;
 
                                 startDismissAnimation();
@@ -299,6 +299,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
                     params.width = params.height = WindowManager.LayoutParams.MATCH_PARENT;
                     params.format = PixelFormat.TRANSLUCENT;
                     params.type = WindowManager.LayoutParams.LAST_APPLICATION_WINDOW;
+                    params.flags |= WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         params.flags |= WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
                     }

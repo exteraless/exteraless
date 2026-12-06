@@ -436,8 +436,8 @@ public class DrawerAccountPickerView extends FrameLayout {
 
     /**
      * exteraGram: {@code freeAccountsForAdd()} — без премиума доступна лишь половина слотов.
-     * У exteraGram {@code MAX_ACCOUNT_COUNT} = 16 и вычитается 8; у нас константа 10,
-     * поэтому вычитается её половина.
+     * У exteraGram {@code MAX_ACCOUNT_COUNT} = 16 и вычитается 8; у нас, как в MainTabsActivity,
+     * вычитается {@code MAX_ACCOUNT_COUNT - MAX_ACCOUNT_DEFAULT_COUNT}.
      */
     private int freeAccountsForAdd() {
         int free = 0;
@@ -446,7 +446,7 @@ public class DrawerAccountPickerView extends FrameLayout {
                 free++;
             }
         }
-        return UserConfig.hasPremiumOnAccounts() ? free : free - UserConfig.MAX_ACCOUNT_COUNT / 2;
+        return UserConfig.hasPremiumOnAccounts() ? free : free - (UserConfig.MAX_ACCOUNT_COUNT - UserConfig.MAX_ACCOUNT_DEFAULT_COUNT);
     }
 
     private Integer getAvailableAccountForAdd() {

@@ -10,13 +10,15 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+    includeBuild('TMessagesProj_Modules/media/build-logic-settings')
 }
 plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    id 'gradlebuild.media3-settings-logic'
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     repositories {
         google()
         mavenCentral()
@@ -28,9 +30,24 @@ dependencyResolutionManagement {
 rootProject.name = "exteraless"
 include ':TMessagesProj'
 
-gradle.ext.androidxMediaModulePrefix = 'TMessagesProj_Modules:media3:media-'
-apply from: file("TMessagesProj_Modules/media/core_settings.gradle")
-project(':TMessagesProj_Modules:media3:media-lib-common-ktx').projectDir = file("TMessagesProj_Modules/media3/common-ktx")
-project(':TMessagesProj_Modules:media3:media-lib-effect').projectDir = file("TMessagesProj_Modules/media3/effect")
-project(':TMessagesProj_Modules:media3:media-test-utils').projectDir = file("TMessagesProj_Modules/media3/test-utils")
-project(':TMessagesProj_Modules:media3:media-lib-exoplayer').buildFileName = '../../../media3/exoplayer.gradle'
+include ':TMessagesProj_Modules:webrtc'
+include ':TMessagesProj_Modules:jlatexmath'
+project(':TMessagesProj_Modules:jlatexmath').projectDir = file('TMessagesProj_Modules/jlatexmath/jlatexmath')
+
+def media3Dir = file('TMessagesProj_Modules/media')
+
+def rootLocalProperties = file('local.properties')
+if (rootLocalProperties.exists()) {
+    def props = new Properties()
+    rootLocalProperties.withInputStream { props.load(it) }
+    def sdkDir = props.getProperty('sdk.dir')
+    if (sdkDir) {
+        def media3LocalProperties = new File(media3Dir, 'local.properties')
+        def content = "sdk.dir=" + sdkDir.replace('\\', '\\\\') + "\n"
+        if (!media3LocalProperties.exists() || media3LocalProperties.text != content) {
+            media3LocalProperties.text = content
+        }
+    }
+}
+
+includeMedia3.execute(media3Dir)

@@ -2,6 +2,7 @@ package app.exteraless.pillstack.pills;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
@@ -17,6 +18,7 @@ import android.widget.LinearLayout;
 import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -43,6 +45,8 @@ import app.exteraless.pillstack.PillType;
 public class CachePill extends BasePill implements PillStackEvents.Listener {
 
     private static final AtomicLong lastKnownCacheSize = new AtomicLong(-1);
+    private static final long RECOUNT_INTERVAL = 30 * 60 * 1000L;
+    private static final long STORED_SIZE_MAX_AGE = 6 * 60 * 60 * 1000L;
     private static float lastKnownProgress = -1f;
 
     private final AtomicBoolean calculating = new AtomicBoolean(false);
@@ -187,20 +191,54 @@ public class CachePill extends BasePill implements PillStackEvents.Listener {
         if (!(force || never || isRefreshDue()) || !calculating.compareAndSet(false, true)) {
             return;
         }
-        if (force || never) {
-            CacheControlActivity.resetCalculatedTotalSIze();
+        if (!force && !never) {
+            Long cached = CacheControlActivity.getCalculatedTotalSize(RECOUNT_INTERVAL);
+            if (cached != null) {
+                applyCacheSize(cached);
+                return;
+            }
         }
+        if (!force && never) {
+            SharedPreferences preferences = getStoredSizePreferences();
+            long storedSize = preferences.getLong("size", -1);
+            long storedAge = System.currentTimeMillis() - preferences.getLong("time", 0);
+            if (storedSize >= 0 && storedAge >= 0 && storedAge < STORED_SIZE_MAX_AGE) {
+                applyCacheSize(storedSize);
+                return;
+            }
+        }
+        CacheControlActivity.resetCalculatedTotalSIze();
         startLoading();
-        ImageLoader.getInstance().checkMediaPaths(() ->
-                CacheControlActivity.calculateTotalSize(cacheSize -> {
-                    lastKnownCacheSize.set(cacheSize);
-                    CacheControlActivity.getDeviceTotalSize((totalSize, freeSize) -> {
-                        float progress = totalSize > 0 ? (totalSize - freeSize) / (float) totalSize : 0f;
-                        lastKnownProgress = progress;
-                        calculating.set(false);
-                        setData(cacheSize, progress, true);
-                    });
-                }));
+        if (force || never) {
+            ImageLoader.getInstance().checkMediaPaths(() ->
+                    CacheControlActivity.calculateTotalSize(this::applyCalculatedCacheSize));
+        } else {
+            CacheControlActivity.calculateTotalSize(this::applyCalculatedCacheSize);
+        }
+    }
+
+    public static void invalidateStoredSize() {
+        lastKnownCacheSize.set(-1);
+        getStoredSizePreferences().edit().clear().apply();
+    }
+
+    private static SharedPreferences getStoredSizePreferences() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("pillstack_cache", Context.MODE_PRIVATE);
+    }
+
+    private void applyCalculatedCacheSize(long cacheSize) {
+        getStoredSizePreferences().edit().putLong("size", cacheSize).putLong("time", System.currentTimeMillis()).apply();
+        applyCacheSize(cacheSize);
+    }
+
+    private void applyCacheSize(long cacheSize) {
+        lastKnownCacheSize.set(cacheSize);
+        CacheControlActivity.getDeviceTotalSize((totalSize, freeSize) -> {
+            float progress = totalSize > 0 ? (totalSize - freeSize) / (float) totalSize : 0f;
+            lastKnownProgress = progress;
+            calculating.set(false);
+            setData(cacheSize, progress, true);
+        });
     }
 
     private void setData(long cacheSize, float progress, boolean animated) {

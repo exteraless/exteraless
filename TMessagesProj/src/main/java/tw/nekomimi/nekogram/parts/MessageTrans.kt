@@ -133,6 +133,10 @@ object RichMessageTransHelper {
         if (block == null) return
         when (block) {
             is TL_iv.pageBlockPreformatted -> return
+            is TL_iv.pageBlockGroup -> {
+                block.blocks.forEach { collectBlock(it, out) }
+                return
+            }
             is TL_iv.pageBlockBlockquote -> {
                 collectRichText(block.text, out)
                 return

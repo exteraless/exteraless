@@ -111,6 +111,36 @@ public class TranscribeHelper {
                 (!UserConfig.getInstance(account).isPremium() && provider == TRANSCRIBE_AUTO);
     }
 
+    public static boolean hasConfiguredProvider() {
+        switch (NaConfig.INSTANCE.getTranscribeProvider().Int()) {
+            case TRANSCRIBE_WORKERSAI:
+            case TRANSCRIBE_GEMINI:
+            case TRANSCRIBE_OPENAI:
+            case TRANSCRIBE_VOSK:
+            case TRANSCRIBE_SYSTEM:
+                return true;
+            case TRANSCRIBE_AUTO:
+                return !TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderGeminiApiKey().String()) ||
+                        !TextUtils.isEmpty(NaConfig.INSTANCE.getLlmProviderGeminiKey().String()) ||
+                        !TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderOpenAiApiBase().String()) &&
+                                !TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderOpenAiModel().String()) &&
+                                !TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderOpenAiApiKey().String()) ||
+                        !TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderCfAccountID().String()) &&
+                                !TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderCfApiToken().String());
+            default:
+                return false;
+        }
+    }
+
+    public static boolean overridesLocalTranscription(int account) {
+        return useTranscribeAI(account) && hasConfiguredProvider();
+    }
+
+    public static boolean isOnDeviceProvider() {
+        int provider = NaConfig.INSTANCE.getTranscribeProvider().Int();
+        return provider == TRANSCRIBE_VOSK || provider == TRANSCRIBE_SYSTEM;
+    }
+
     private static EditTextBoldCursor createAndSetupEditText(Context context, Theme.ResourcesProvider resourcesProvider, String initialText, String hintText, int imeOptions, boolean requestFocus) {
         var editText = new EditTextBoldCursor(context) {
             @Override

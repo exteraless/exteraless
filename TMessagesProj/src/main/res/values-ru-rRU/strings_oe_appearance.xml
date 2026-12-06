@@ -18,6 +18,8 @@
     <string name="OEAppearanceHideFloatingButton">Скрыть плавающую кнопку</string>
     <string name="OEAppearanceHideSearchBar">Скрыть строку поиска</string>
     <string name="OEAppearanceSenderMiniAvatars">Мини-аватарки отправителей</string>
+    <string name="OEAppearanceSavedButton">Кнопка «Избранное»</string>
+    <string name="OEAppearanceSavedButtonInfo">Показывать кнопку «Избранное» рядом с поиском в шапке списка чатов.</string>
     <string name="OEAppearanceChatListInfo">Если у папок выбрано «Только иконки», в заголовке будет название папки.</string>
 
     <string name="OEAppearanceFolders">Папки</string>
@@ -142,11 +144,11 @@
     <string name="OEAppearanceHidingInChats">В чатах</string>
     <string name="OEAppearanceHidingAiPremium">AI и Premium</string>
     <string name="OEKillApp">Закрыть приложение</string>
-    <string name="OEStartupFolder">Папка при запуске</string>
+    <string name="OEStartupFolder">Папка по умолчанию</string>
     <string name="OEStartupFolderFirst">Первая папка</string>
     <string name="OEStartupFolderLast">Последняя открытая</string>
-    <string name="OEStartupFolderOpen">Открывать при запуске</string>
-    <string name="OEStartupFolderDontOpen">Не открывать при запуске</string>
-    <string name="OEStartupFolderSet">**%1$s** будет открываться при запуске</string>
-    <string name="OEStartupFolderReset">При запуске откроется первая папка</string>
+    <string name="OEStartupFolderOpen">Открывать по умолчанию</string>
+    <string name="OEStartupFolderDontOpen">Не открывать по умолчанию</string>
+    <string name="OEStartupFolderSet">**%1$s** будет открываться при запуске и смене аккаунта</string>
+    <string name="OEStartupFolderReset">При запуске и смене аккаунта откроется первая папка</string>
 </resources>

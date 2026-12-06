@@ -1021,7 +1021,7 @@ public class DictationControlsView extends View {
             invalidate();
             if (p >= 0 && p == h) {
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    tw.nekomimi.nekogram.utils.AndroidUtil.hapticTap(this, HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignore) {}
                 if (p == 0) delegate.onCancel();
                 else if (p == 1) delegate.onStop();

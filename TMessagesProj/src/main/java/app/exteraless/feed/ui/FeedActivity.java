@@ -114,6 +114,7 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
         viewportFullyVisible = !hasMainTabs;
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.didReceiveNewMessages);
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.feedNeedReload);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messagesDidLoad);
         lastConfigGeneration = FeedConfig.getInstance(currentAccount).getGeneration();
         lastSelectedCategoryId = FeedConfig.getInstance(currentAccount).getSelectedCategoryId();
         return super.onFragmentCreate();
@@ -134,6 +135,7 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
         Bulletin.removeDelegate(this);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.didReceiveNewMessages);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.feedNeedReload);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagesDidLoad);
         super.onFragmentDestroy();
     }
 
@@ -571,6 +573,12 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
                 chatContainer.chatActivity.onFeedChannelsChanged(truncated);
             }
             updateFeedSubtitle();
+        } else if (id == NotificationCenter.messagesDidLoad) {
+            if (args.length > 15 && Boolean.TRUE.equals(args[15]) && chatContainer != null && chatContainer.chatActivity != null
+                    && (Integer) args[10] == chatContainer.chatActivity.getClassGuid()) {
+                AndroidUtilities.cancelRunOnUIThread(loadNewPosts);
+                AndroidUtilities.runOnUIThread(loadNewPosts);
+            }
         }
     }
 

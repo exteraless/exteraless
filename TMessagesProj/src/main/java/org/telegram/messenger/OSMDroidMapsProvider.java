@@ -579,11 +579,13 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         @Override
         public void setPosition(LatLng latLng) {
             this.marker.setPosition(getGeoPoint(latLng));
+            this.mapView.postInvalidate();
         }
 
         @Override
         public void setRotation(float rotation) {
-            this.marker.setRotation(rotation);
+            this.marker.setRotation(-rotation);
+            this.mapView.postInvalidate();
         }
 
         @Override
@@ -594,6 +596,7 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         @Override
         public void setIcon(Resources resources, int resId) {
             marker.setIcon(resources.getDrawable(resId));
+            mapView.postInvalidate();
         }
 
         @Override

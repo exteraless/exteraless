@@ -691,8 +691,9 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
             StringBuilder builder = new StringBuilder();
             TL_iv.RichMessage richMessage = messageObject.messageOwner.rich_message;
             if (richMessage != null) {
-                for (int i = 0; i < richMessage.blocks.size(); i++) {
-                    appendRichMessageBlockText(richMessage.blocks.get(i), builder);
+                ArrayList<TL_iv.PageBlock> blocks = TL_iv.pageBlockGroup.unwrap(richMessage.blocks);
+                for (int i = 0; i < blocks.size(); i++) {
+                    appendRichMessageBlockText(blocks.get(i), builder);
                 }
             }
             if (builder.length() > 0) {
@@ -703,8 +704,9 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         StringBuilder builder = new StringBuilder();
         TL_iv.RichMessage richMessage = messageObject.messageOwner.rich_message;
         if (richMessage != null) {
-            for (int i = 0; i < richMessage.blocks.size(); i++) {
-                appendRichMessageBlockText(richMessage.blocks.get(i), builder);
+            ArrayList<TL_iv.PageBlock> blocks = TL_iv.pageBlockGroup.unwrap(richMessage.blocks);
+            for (int i = 0; i < blocks.size(); i++) {
+                appendRichMessageBlockText(blocks.get(i), builder);
             }
         }
         return builder.toString();

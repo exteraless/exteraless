@@ -54,6 +54,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
     private int filtersHeaderRow;
     private int sharedFiltersPageRow;
     private int userFiltersPageRow;
+    private int exclusionsPageRow;
     private int dividerRow;
     private int chatFiltersHeaderRow;
     private int chatFiltersStartRow;
@@ -74,6 +75,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         filtersHeaderRow = -1;
         sharedFiltersPageRow = -1;
         userFiltersPageRow = -1;
+        exclusionsPageRow = -1;
         dividerRow = -1;
         chatFiltersHeaderRow = -1;
         chatFiltersStartRow = -1;
@@ -88,6 +90,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         filtersHeaderRow = rowCount++;
         sharedFiltersPageRow = rowCount++;
         userFiltersPageRow = rowCount++;
+        exclusionsPageRow = rowCount++;
         dividerRow = rowCount++;
         // Chat-specific filters section
         chatFiltersHeaderRow = rowCount++;
@@ -387,6 +390,8 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
             presentFragment(new RegexSharedFiltersListActivity());
         } else if (position == userFiltersPageRow) {
             presentFragment(new ShadowBanListActivity());
+        } else if (position == exclusionsPageRow) {
+            presentFragment(new RegexFiltersExclusionsListActivity());
         } else if (position == addChatFilterBtnRow) {
             presentFragment(getDialogsActivity());
         } else if (position >= chatFiltersStartRow && position < chatFiltersEndRow) {
@@ -512,7 +517,9 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
                         settingsCell.setTextAndValue(getString(R.string.RegexFiltersSharedHeader), String.valueOf(AyuFilter.getRegexFilters().size()), true);
                     } else if (position == userFiltersPageRow) {
                         int count = AyuFilter.getCustomFilteredUsersList().size() + AyuFilter.getBlockedChannelsCount();
-                        settingsCell.setTextAndValue(getString(R.string.ShadowBan), String.valueOf(count), false);
+                        settingsCell.setTextAndValue(getString(R.string.ShadowBan), String.valueOf(count), true);
+                    } else if (position == exclusionsPageRow) {
+                        settingsCell.setTextAndValue(getString(R.string.RegexFiltersExclusions), String.valueOf(AyuFilter.getExcludedDialogsCount()), false);
                     }
                     break;
                 case TYPE_ACCOUNT:
@@ -547,7 +554,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
                 return TYPE_SHADOW;
             } else if (position == filtersHeaderRow || position == filtersOptionHeaderRow || position == chatFiltersHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == sharedFiltersPageRow || position == userFiltersPageRow) {
+            } else if (position == sharedFiltersPageRow || position == userFiltersPageRow || position == exclusionsPageRow) {
                 return TYPE_SETTINGS;
             } else if (position == addChatFilterBtnRow) {
                 return TYPE_TEXT;

@@ -186,3 +186,91 @@ def test_install_reflection_gate_reports_set_failure(loader, monkeypatch, capsys
     monkeypatch.setitem(sys.modules, 'java.chaquopy', chaquopy)
     loader._install_reflection_gate()
     assert 'reflection gate install failed' in capsys.readouterr().err
+
+
+def test_raw_io_internals_are_never_reflectable(loader, monkeypatch, audit):
+    gate = owner_gate(loader, monkeypatch, perms={'hooks', 'native', 'files'})
+    for target in ["libcore.io.Libcore", "libcore.io.IoBridge", "libcore.io.Os",
+                   "sun.nio.fs.UnixNativeDispatcher", "sun.nio.fs.UnixPath",
+                   "[Llibcore/io/Libcore;"]:
+        assert gate("Class.forName", target, None) is False
+        assert gate("Method.invoke", target, "open") is False
+    assert gate("Class.forName", "sun.nio.ch.DirectBuffer", None) is True
+    assert gate("Class.forName", "libcore.util.EmptyArray", None) is True
+    assert gate("Class.forName", "libcore.io", None) is True
+    gate = owner_gate(loader, monkeypatch, owner=None)
+    assert gate("Class.forName", "libcore.io.Libcore", None) is True
+    gate = owner_gate(loader, monkeypatch, engine=True)
+    assert gate("Class.forName", "sun.nio.fs.UnixNativeDispatcher", None) is True
+
+
+def test_android_system_os_needs_hooks(loader, monkeypatch, audit):
+    gate = owner_gate(loader, monkeypatch, perms={'files', 'native'})
+    assert gate("Class.forName", "android.system.Os", None) is False
+    assert audit == [('test_plugin', 'android.system.Os', 'hooks')]
+    assert gate("Class.forName", "android.system.ErrnoException", None) is True
+    assert gate("Class.forName", "android.system.OsConstants", None) is True
+    gate = owner_gate(loader, monkeypatch, perms={'hooks'})
+    assert gate("Class.forName", "android.system.Os", None) is True
+
+
+def test_raw_io_internals_are_refused_by_jclass_and_import(loader, monkeypatch, audit):
+    owner_gate(loader, monkeypatch, perms={'hooks'})
+    monkeypatch.setattr(loader, '_direct_plugin_caller', lambda: 'test_plugin')
+    assert loader.guard_java_class("libcore.io.Libcore") is False
+    assert loader.guard_java_class("sun.nio.fs.UnixNativeDispatcher") is False
+    assert loader.guard_java_class("sun.nio.ch.DirectBuffer") is True
+    assert loader.guard_java_class("android.system.Os") is True
+    assert loader.plain_java_class("libcore.io.Libcore") is False
+    for name, fromlist in [("libcore.io", ("Libcore",)), ("libcore.io.Libcore", ()),
+                           ("sun.nio.fs", ("UnixNativeDispatcher",))]:
+        with pytest.raises(ImportError):
+            loader._deny_denied_java_class(name, fromlist)
+    loader._deny_denied_java_class("sun.nio.ch", ("DirectBuffer",))
+    loader._deny_denied_java_class("libcore.io", ())
+    assert loader._plain_import("libcore.io") is False
+    assert loader._plain_import("sun.nio.fs") is False
+    assert loader._plain_import("sun.nio.ch") is True
+    module = types.SimpleNamespace(__name__="<java import hook>")
+    assert loader._cacheable_java_import(module, "libcore.io", ("Libcore",)) is False
+    assert loader._cacheable_java_import(module, "android.system", ("Os",)) is False
+    monkeypatch.setattr(loader, '_engine_lookup', lambda: True)
+    assert loader.guard_java_class("libcore.io.Libcore") is True
+    loader._deny_denied_java_class("libcore.io", ("Libcore",))
+
+
+def test_android_system_os_import_needs_hooks(loader, monkeypatch, audit):
+    owner_gate(loader, monkeypatch, perms={'files'})
+    assert loader.guard_java_class("android.system.Os") is False
+    assert loader.java_class_permission("android.system.Os") == "hooks"
+    assert loader.java_class_permission("android.system.StructStat") is None
+
+
+def test_ayugram_message_archive_needs_messages_read(loader, monkeypatch, audit):
+    archive = ["com.radolyn.ayugram.database.AyuData",
+               "com.radolyn.ayugram.database.AyuDatabase",
+               "com.radolyn.ayugram.database.dao.DeletedMessageDao",
+               "com.radolyn.ayugram.messages.AyuMessagesController",
+               "com.radolyn.ayugram.messages.AyuSpyController"]
+    gate = owner_gate(loader, monkeypatch, perms={'ui', 'hooks', 'files'})
+    for name in archive:
+        assert loader.java_class_permission(name) == "messages.read"
+        assert loader.plain_java_class(name) is False
+        assert loader.guard_java_class(name) is False
+        assert gate("Class.forName", name, None) is False
+        assert gate("Method.invoke", name, "getMessages") is False
+    module = types.SimpleNamespace(__name__="<java import hook>")
+    assert loader._cacheable_java_import(
+        module, "com.radolyn.ayugram.database", ("AyuData",)) is False
+    for name in ["com.radolyn.ayugram.AyuConstants",
+                 "com.radolyn.ayugram.utils.AyuInAppHandlers",
+                 "com.radolyn.ayugram.ui.preferences.AyuMainPreferencesActivity"]:
+        assert loader.java_class_permission(name) is None
+        assert gate("Class.forName", name, None) is True
+    gate = owner_gate(loader, monkeypatch, perms={'messages.read'})
+    for name in archive:
+        assert loader.guard_java_class(name) is True
+        assert gate("Method.invoke", name, "getMessages") is True
+    gate = owner_gate(loader, monkeypatch, owner=None)
+    assert loader.guard_java_class("com.radolyn.ayugram.database.AyuData") is True
+    assert gate("Class.forName", "com.radolyn.ayugram.database.AyuData", None) is True

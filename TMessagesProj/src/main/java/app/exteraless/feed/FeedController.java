@@ -172,7 +172,23 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
         notificationCenter.addObserver(this, NotificationCenter.messagesDeleted);
         notificationCenter.addObserver(this, NotificationCenter.historyCleared);
         notificationCenter.addObserver(this, NotificationCenter.didReceiveNewMessages);
+        notificationCenter.addObserver(this, NotificationCenter.replaceMessagesObjects);
         FeedChannelRegistry.getInstance(account).addListener(this::onFeedChannelsChanged);
+    }
+
+    public static void onAppDidLogout(int account) {
+        FeedConfig.getInstance(account).reset();
+        FeedController controller = Instance[account];
+        if (controller == null) {
+            return;
+        }
+        controller.clear();
+        controller.loader.invalidateChannelCache();
+        controller.hasChannels = false;
+        controller.hasIncludedChannels = false;
+        controller.cachedIncludedChannelCount = 0;
+        controller.initialUnreadScrollPending = true;
+        controller.badgeRefreshPending = false;
     }
 
     private static int getInactiveCacheCap() {
@@ -800,6 +816,11 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
                 return;
             }
             scheduleClosedRefresh();
+        } else if (id == NotificationCenter.replaceMessagesObjects) {
+            if (isUiActive()) {
+                return;
+            }
+            FeedMessageUtils.createReplacements(currentAccount, (Long) args[0], (ArrayList<MessageObject>) args[1]);
         }
     }
 
@@ -855,10 +876,18 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
     }
 
     public boolean isIncludedChannelPost(long dialogId) {
-        if (!DialogObject.isChatDialog(dialogId) || FeedConfig.getInstance(currentAccount).isExcluded(dialogId)) {
+        FeedConfig config = FeedConfig.getInstance(currentAccount);
+        if (!DialogObject.isChatDialog(dialogId) || config.isExcluded(dialogId)) {
             return false;
         }
-        return isEligibleChannel(MessagesController.getInstance(currentAccount).getChat(-dialogId));
+        MessagesController messagesController = MessagesController.getInstance(currentAccount);
+        if (!config.getIncludeArchived()) {
+            TLRPC.Dialog dialog = messagesController.dialogs_dict.get(dialogId);
+            if (dialog != null && dialog.folder_id == 1) {
+                return false;
+            }
+        }
+        return isEligibleChannel(messagesController.getChat(-dialogId));
     }
 
     public void loadChannels(ChannelsCallback callback) {

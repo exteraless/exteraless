@@ -56,7 +56,7 @@ public class RegexFiltersExclusionPopupWrapper {
         textView.setPadding(AndroidUtilities.dp(13), AndroidUtilities.dp(8), AndroidUtilities.dp(13), AndroidUtilities.dp(8));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         textView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider));
-        textView.setText(getString(R.string.RegexFiltersSubMenuDescription));
+        textView.setText(getString(R.string.RegexFiltersExclusionsPopupInfo));
         windowLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 

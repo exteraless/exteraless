@@ -1240,10 +1240,10 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                     continue;
                 }
-                if (NekoConfig.ignoreBlocked.Bool() && getMessagesController().blockePeers.indexOfKey(messageObject.getFromChatId()) >= 0 || AyuFilter.isCustomFilteredPeer(messageObject.getFromChatId())) {
+                if (!AyuFilter.isDialogExcluded(messageObject.getDialogId()) && (NekoConfig.ignoreBlocked.Bool() && getMessagesController().blockePeers.indexOfKey(messageObject.getFromChatId()) >= 0 || AyuFilter.isCustomFilteredPeer(messageObject.getFromChatId()))) {
                     continue;
                 }
-                if (AyuFilter.isBlockedChannel(messageObject.getFromChatId())) {
+                if (AyuFilter.isBlockedChannel(messageObject.getFromChatId()) && !AyuFilter.isDialogExcluded(messageObject.getDialogId())) {
                     continue;
                 }
                 if (!messageObject.isOauthPush && AyuFilter.isFiltered(messageObject, null)) {
@@ -5571,10 +5571,10 @@ public class NotificationsController extends BaseController implements Notificat
                         FileLog.d("showExtraNotifications: ["+dialogId+"] continue; topic id is not equal: topicId=" + topicId + " messageTopicId=" + messageTopicId + "; selfId=" + getUserConfig().getClientUserId());
                         continue;
                     }
-                    if (NekoConfig.ignoreBlocked.Bool() && getMessagesController().blockePeers.indexOfKey(messageObject.getFromChatId()) >= 0 || AyuFilter.isCustomFilteredPeer(messageObject.getFromChatId())) {
+                    if (!AyuFilter.isDialogExcluded(messageObject.getDialogId()) && (NekoConfig.ignoreBlocked.Bool() && getMessagesController().blockePeers.indexOfKey(messageObject.getFromChatId()) >= 0 || AyuFilter.isCustomFilteredPeer(messageObject.getFromChatId()))) {
                         continue;
                     }
-                    if (AyuFilter.isBlockedChannel(messageObject.getFromChatId())) {
+                    if (AyuFilter.isBlockedChannel(messageObject.getFromChatId()) && !AyuFilter.isDialogExcluded(messageObject.getDialogId())) {
                         continue;
                     }
                     if (!messageObject.isOauthPush && AyuFilter.isFiltered(messageObject, null)) {

@@ -956,6 +956,15 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
     private boolean localIconWidthsChanged;
 
     private int additionalTabWidth;
+    private int extraTabWidth;
+
+    /** extra width added to every tab (and its selector) when there is no "All Chats" tab to spread them */
+    public void setExtraTabWidth(int width) {
+        if (extraTabWidth != width) {
+            extraTabWidth = width;
+            requestLayout();
+        }
+    }
 
     private boolean animatingIndicator;
     private float animatingIndicatorProgress;

@@ -1,4 +1,4 @@
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import contextvars
 import functools
 import inspect
@@ -84,7 +84,8 @@ class PluginScope:
         def run_cleanup() -> None:
             with cleanup_context(self):
                 try:
-                    cleanup()
+                    with owner_mark(cleanup, self.plugin_id):
+                        cleanup()
                 except Exception as e:
                     _report_error(self.plugin_id, e)
 
@@ -142,7 +143,8 @@ class ManagedCallback:
     def _run_cancel(self, cancel: Callable[[], Any]) -> None:
         token = _current.set(self.scope)
         try:
-            cancel()
+            with owner_mark(cancel, self.scope.plugin_id if self.scope is not None else None):
+                cancel()
         except Exception as e:
             _report_error(self.scope.plugin_id if self.scope is not None else "plugin", e)
         finally:
@@ -196,7 +198,8 @@ class ManagedCallback:
         cleanup_token = _cleanup_scope.set(None)
         request_token = _cleanup_requests.set(self.scope if self.cleanup_task else None)
         try:
-            return fn(*args, **kwargs)
+            with owner_mark(fn, self.scope.plugin_id if self.scope is not None else None):
+                return fn(*args, **kwargs)
         finally:
             _cleanup_requests.reset(request_token)
             _cleanup_scope.reset(cleanup_token)
@@ -272,6 +275,57 @@ def _scope_for_id(plugin_id) -> Optional[PluginScope]:
         return None
     with _LOCK:
         return _SCOPES.get(str(plugin_id))
+
+
+def _is_engine_file(filename) -> bool:
+    if not filename or str(filename).startswith("<"):
+        return False
+    try:
+        path = os.path.normcase(os.path.abspath(str(filename)))
+    except Exception:
+        return False
+    return path.startswith(_SDK_ROOT + os.sep)
+
+
+def _callable_target(fn):
+    for _ in range(16):
+        if isinstance(fn, ManagedCallback):
+            fn = fn.fn
+        elif isinstance(fn, functools.partial):
+            fn = fn.func
+        elif inspect.ismethod(fn):
+            fn = fn.__func__
+        else:
+            break
+    return fn
+
+
+def needs_owner_mark(fn) -> bool:
+    target = _callable_target(fn)
+    if target is None:
+        return False
+    if not inspect.isroutine(target) and not inspect.isclass(target):
+        call = getattr(type(target), "__call__", None)
+        if inspect.isfunction(call):
+            target = call
+    if not inspect.isfunction(target):
+        return True
+    if _is_engine_file(target.__code__.co_filename):
+        return False
+    try:
+        return sys.modules["extera_utils.plugin_loader"].owner_of_function(target) is None
+    except Exception:
+        return True
+
+
+def owner_mark(fn, owner=None):
+    if owner is None and not isinstance(fn, ManagedCallback):
+        scope = _current.get()
+        owner = scope.plugin_id if scope is not None else None
+    if owner is None or not needs_owner_mark(fn):
+        return nullcontext()
+    mark = getattr(sys.modules.get("extera_utils.plugin_loader"), "_thread_mark", None)
+    return nullcontext() if mark is None else mark(owner)
 
 
 def _is_sdk_file(filename) -> bool:
@@ -414,6 +468,13 @@ def bind(fn: Callable, *, once: bool = False, track: bool = True,
     if scope is None:
         scope = capture_scope(fn)
     return ManagedCallback(fn, scope, once, track=track)
+
+
+def owned(fn):
+    if fn is None or isinstance(fn, ManagedCallback) or not callable(fn) or not needs_owner_mark(fn):
+        return fn
+    callback = bind(fn, track=False)
+    return callback if callback.scope is not None else fn
 
 
 def gate(fn: Callable, *, once: bool = False, scope: Optional[PluginScope] = None) -> ManagedCallback:

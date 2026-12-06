@@ -88,6 +88,15 @@
     <string name="ShadowBanRemoved">Removed from **user filters**.</string>
     <string name="ShadowBanChannelAdded">Added to **channel filters**.</string>
     <string name="ShadowBanChannelRemoved">Removed from **channel filters**.</string>
+    <string name="RegexFiltersExclusions">Exclusions</string>
+    <string name="RegexFiltersExclusionsAdd">Add chat</string>
+    <string name="RegexFiltersExclusionsEmpty">No excluded chats yet</string>
+    <string name="RegexFiltersExclusionsInfo">Message filters, shadow bans and hiding of blocked users don\'t apply in these chats. Tap a chat to remove it from the list.</string>
+    <string name="RegexFiltersExclusionsRemove">Remove from exclusions</string>
+    <string name="RegexFiltersExclusionsRemoveText">Filters will apply in **%1$s** again.</string>
+    <string name="RegexFiltersExclusionsUnknownChat">Unknown chat</string>
+    <string name="RegexFiltersExclusionsSecretChat">Secret chat</string>
+    <string name="RegexFiltersExclusionsPopupInfo">Message filters and shadow bans won\'t apply in excluded chats.</string>
     <string name="botCommandConfirmTitle">Send Command</string>
     <string name="botCommandConfirmText">Do you want to send this command?\n\n%s</string>
     <string name="MessageSavingSaveMedia">Save Media</string>

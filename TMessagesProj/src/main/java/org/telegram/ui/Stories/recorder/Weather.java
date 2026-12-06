@@ -399,7 +399,7 @@ public class Weather {
 
         final MessagesController messagesController = MessagesController.getInstance(UserConfig.selectedAccount);
         final ConnectionsManager connectionsManager = ConnectionsManager.getInstance(UserConfig.selectedAccount);
-        final String username = messagesController.weatherSearchUsername;
+        final String username = messagesController.config.weatherSearchUsername.get();
 
         final TLRPC.User[] bot = new TLRPC.User[] { messagesController.getUser(username) };
         Runnable request = () -> {
@@ -522,7 +522,9 @@ public class Weather {
                     try {
                         final Utilities.Callback<Location>[] callback = new Utilities.Callback[] { whenGot };
                         final LocationListener[] listenerArr = new LocationListener[] { null };
+                        final Runnable[] timeout = new Runnable[] { null };
                         final LocationListener listener = location -> {
+                            AndroidUtilities.cancelRunOnUIThread(timeout[0]);
                             if (listenerArr[0] != null) {
                                 lm.removeUpdates(listenerArr[0]);
                                 listenerArr[0] = null;
@@ -533,7 +535,18 @@ public class Weather {
                             }
                         };
                         listenerArr[0] = listener;
+                        timeout[0] = () -> {
+                            if (listenerArr[0] != null) {
+                                lm.removeUpdates(listenerArr[0]);
+                                listenerArr[0] = null;
+                            }
+                            if (callback[0] != null) {
+                                callback[0].run(null);
+                                callback[0] = null;
+                            }
+                        };
                         lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1, 0, listener);
+                        AndroidUtilities.runOnUIThread(timeout[0], 60_000);
                     } catch (Exception e) {
                         FileLog.e(e);
                         whenGot.run(null);

@@ -9,7 +9,6 @@
     "cffi",
     "de.robv.android.xposed",
     "elyxcore",
-    "elyxcore._plugin_engine",
     "frida_gadget_api",
     "git",
     "heroku._internal",

@@ -439,7 +439,7 @@ public class VideoAds {
                     textView.setOnClickListener(e -> {
                         o.dismiss();
                         logSponsoredClicked(ad);
-                        Browser.openUrl(context, Uri.parse(ad.url), true, false, false, null, null, false, MessagesController.getInstance(currentAccount).sponsoredLinksInappAllow, false);
+                        Browser.openUrl(context, Uri.parse(ad.url), true, false, false, null, null, false, MessagesController.getInstance(currentAccount).config.sponsoredLinksInappAllow.get(), false);
                     });
                     textView.setOnLongClickListener(e -> {
                         AndroidUtilities.addToClipboard(ad.url);
@@ -552,7 +552,7 @@ public class VideoAds {
         });
         bulletin.setOnClickListener(v -> {
             logSponsoredClicked(ad);
-            Browser.openUrl(v.getContext(), Uri.parse(ad.url), true, false, false, null, null, false, MessagesController.getInstance(UserConfig.selectedAccount).sponsoredLinksInappAllow, false);
+            Browser.openUrl(v.getContext(), Uri.parse(ad.url), true, false, false, null, null, false, MessagesController.getInstance(UserConfig.selectedAccount).config.sponsoredLinksInappAllow.get(), false);
         });
         bulletin.show();
         logSponsoredShown(ad);

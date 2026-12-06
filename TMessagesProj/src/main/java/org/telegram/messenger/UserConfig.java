@@ -424,6 +424,9 @@ public class UserConfig extends BaseController {
     }
 
     public SharedPreferences getPreferences() {
+        if (!app.exteraless.plugins.PluginSinkGate.allowSessionPreferences()) {
+            return null;
+        }
         if (currentAccount == 0) {
             return ApplicationLoader.applicationContext.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
         } else {

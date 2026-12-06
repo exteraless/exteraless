@@ -52,7 +52,14 @@ public final class EtgBackupUi {
         if (activity == null || file == null) {
             return false;
         }
-        JsonObject backup = EtgBackup.readBackup(file);
+        return confirmImport(fragment, EtgBackup.readBackup(file));
+    }
+
+    public static boolean confirmImport(BaseFragment fragment, JsonObject backup) {
+        Activity activity = fragment == null ? null : fragment.getParentActivity();
+        if (activity == null) {
+            return false;
+        }
         int known = backup == null ? 0 : EtgBackup.countKnownKeys(backup);
         if (known == 0) {
             BulletinFactory.of(fragment)

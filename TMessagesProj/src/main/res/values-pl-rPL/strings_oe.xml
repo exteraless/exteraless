@@ -35,6 +35,7 @@
     <string name="MainTabsHideCallsSettings">Ukryj kartę Połączenia</string>
     <string name="MainTabsHideProfile">Ukryj kartę profilu</string>
     <string name="OEBotWebViewUpdate">Zaktualizuj WebView</string>
+    <string name="OEBotWebViewInitFailed">Nie udało się uruchomić WebView. Spróbuj ponownie uruchomić aplikację.\n\n%1$s\n%2$s</string>
     <string name="OEProfilerStart">Uruchom profiler przycięć</string>
     <string name="OEProfilerStop">Zatrzymaj profiler i udostępnij raport</string>
     <string name="OEProfilerStarted">Profiler działa. Korzystaj z aplikacji jak zwykle, a potem zatrzymaj go tutaj.</string>

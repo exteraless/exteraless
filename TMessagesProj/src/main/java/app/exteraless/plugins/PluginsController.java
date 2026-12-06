@@ -151,7 +151,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
                     .apply();
             FileLog.e("PluginsController: repeated crashes right after launch, starting in safe mode");
         }
-        if (!isSafeMode() && hasEnabledPlugin()) {
+        if (!isSafeMode() && hasEnabledPlugin(preferences)) {
             app.exteraless.plugins.xposed.XposedHooks.ensureReady();
         }
         watchdog.scheduleEarlyCrashReset();
@@ -166,7 +166,17 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
         });
     }
 
-    private boolean hasEnabledPlugin() {
+    public static void warmUpHooks(Context context) {
+        final SharedPreferences prefs = context.getSharedPreferences(PluginsConstants.PREFS_NAME, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean(PluginsConstants.KEY_ENGINE_ENABLED, false) || prefs.getBoolean(PluginsConstants.KEY_SAFE_MODE, false)) {
+            return;
+        }
+        if (hasEnabledPlugin(prefs)) {
+            app.exteraless.plugins.xposed.XposedHooks.ensureReady();
+        }
+    }
+
+    private static boolean hasEnabledPlugin(SharedPreferences preferences) {
         for (java.util.Map.Entry<String, ?> entry : preferences.getAll().entrySet()) {
             if (entry.getKey().startsWith(PluginsConstants.KEY_PLUGIN_ENABLED_PREFIX)
                     && Boolean.TRUE.equals(entry.getValue())) {
@@ -1088,6 +1098,10 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
     }
 
     public void installPlugin(File source, boolean enable, boolean keepEnabledState, InstallCallback callback) {
+        installPlugin(source, enable, keepEnabledState, null, callback);
+    }
+
+    public void installPlugin(File source, boolean enable, boolean keepEnabledState, Runnable onRollback, InstallCallback callback) {
         final String installer = PluginSinkGate.callingPlugin();
         final boolean installerTrusted = installer != null
                 && PluginPermissions.has(installer, PluginPermissions.HOOKS);
@@ -1123,15 +1137,27 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
                     ext = PluginsConstants.PLUGIN_EXT_EAF;
                 }
                 File dest = new File(getPluginsDir(), id + ext);
+                Plugin existing = getPlugin(id);
+                String previousPath = existing == null ? null : knownPaths.get(id);
+                File previousFile = previousPath == null ? null : new File(previousPath);
+                File backup = null;
+                if (previousFile != null && previousFile.isFile()) {
+                    backup = new File(appContext.getCacheDir(), "plugin_update_" + id + ".bak");
+                    copyFile(previousFile, backup);
+                    backup.setLastModified(previousFile.lastModified());
+                }
                 copyFile(source, dest);
 
-                Plugin existing = getPlugin(id);
-                if (installer != null && !installerTrusted && !installer.equals(id)) {
+                final boolean foreignInstall = installer != null && !installerTrusted && !installer.equals(id);
+                final List<String> previousGrants = foreignInstall && existing != null ? PluginPermissions.getStored(id) : null;
+                final int previousLevel = foreignInstall && existing != null ? PluginTrustLevel.getLevel(id) : PluginTrustLevel.DEFAULT;
+                if (foreignInstall) {
                     PluginPermissions.clear(id);
                     PluginTrustLevel.clear(id);
                 }
                 final boolean enabled = keepEnabledState && existing != null ? existing.enabled : enable;
-                if (existing != null && existing.loaded) {
+                final boolean existingWasLoaded = existing != null && existing.loaded;
+                if (existingWasLoaded) {
                     unregisterPluginHooks(id);
                     engine.unload(existing);
                 }
@@ -1165,14 +1191,73 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
                     // Иначе упавший плагин остаётся в списке установленных: запись о нём
                     // появляется до загрузки, а загрузка только проставляет loadError.
                     final String error = p.loadError;
+                    if (existing != null) {
+                        if (backup != null) {
+                            restorePreviousVersion(existing, dest, previousFile, backup);
+                            if (foreignInstall) {
+                                PluginTrustLevel.setLevel(id, previousLevel);
+                                if (previousGrants != null) {
+                                    PluginPermissions.setGranted(id, previousGrants);
+                                } else {
+                                    PluginPermissions.clear(id);
+                                }
+                            }
+                            if (onRollback != null) {
+                                onRollback.run();
+                            }
+                            if (existingWasLoaded && !isSafeMode()) {
+                                loadPluginInternal(existing);
+                            }
+                        }
+                        deliver(callback, false, error, p);
+                        return;
+                    }
+                    if (installer == null && PluginInstallHelper.isPermissionDenial(error)) {
+                        deliver(callback, false, error, p);
+                        return;
+                    }
                     uninstallPlugin(id);
                     deliver(callback, false, error, null);
                     return;
+                }
+                if (backup != null) {
+                    backup.delete();
                 }
                 deliver(callback, true, null, p);
             } catch (Exception e) {
                 FileLog.e("PluginsController: install failed", e);
                 deliver(callback, false, e.getMessage(), null);
+            }
+        });
+    }
+
+    private void restorePreviousVersion(Plugin existing, File dest, File previousFile, File backup) {
+        final String id = existing.id;
+        unregisterPluginHooks(id);
+        if (!dest.equals(previousFile) && !dest.delete()) {
+            FileLog.w("PluginsController: failed to remove " + dest.getName());
+        }
+        if (!backup.renameTo(previousFile)) {
+            try {
+                copyFile(backup, previousFile);
+            } catch (Exception e) {
+                FileLog.e("PluginsController: failed to restore " + previousFile.getName(), e);
+            }
+            backup.delete();
+        }
+        existing.path = previousFile.getAbsolutePath();
+        preferences.edit().putBoolean(PluginsConstants.KEY_PLUGIN_ENABLED_PREFIX + id, existing.enabled).apply();
+        synchronized (this) {
+            knownPaths.put(id, existing.path);
+            plugins.put(id, existing);
+        }
+    }
+
+    public void uninstallPlugin(String id, Runnable onDone) {
+        PythonPluginsEngine.getInstance().runOnEngine(() -> {
+            uninstallPlugin(id);
+            if (onDone != null) {
+                AndroidUtilities.runOnUIThread(onDone);
             }
         });
     }
@@ -1204,12 +1289,10 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
         setPluginNew(id, false);
         PythonPluginsEngine.getInstance().forgetAudit(id);
         File f = new File(p.path);
-        // SharedPreferences plugin_settings_<id> — отдельный файл, удаляем напрямую.
-        File prefsFile = new File(appContext.getFilesDir().getParentFile(),
-                "shared_prefs/" + PluginsConstants.SETTINGS_PREFS_PREFIX + id + ".xml");
-        if (prefsFile.exists()) {
-            prefsFile.delete();
-        }
+        // SharedPreferences plugin_settings_<id> — отдельный файл.
+        final String prefsName = PluginsConstants.SETTINGS_PREFS_PREFIX + id;
+        appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().clear().commit();
+        appContext.deleteSharedPreferences(prefsName);
         PythonPluginsEngine.getInstance().invalidateSettingsMirror(id);
         return f.delete();
     }

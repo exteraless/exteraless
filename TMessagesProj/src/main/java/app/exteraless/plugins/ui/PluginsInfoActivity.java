@@ -3,6 +3,7 @@ package app.exteraless.plugins.ui;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
+import android.content.Intent;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -212,6 +213,11 @@ public class PluginsInfoActivity extends BaseFragment {
         } catch (Throwable t) {
             FileLog.e("PluginsInfoActivity: cannot open " + url, t);
         }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        PluginsActivity.onPluginPicked(this, requestCode, resultCode, data);
     }
 
     @Override

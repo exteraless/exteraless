@@ -17,6 +17,10 @@ import static org.telegram.messenger.MessagesController.LOAD_FROM_UNREAD;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.app.ActivityManager;
+import android.content.Context;
+import android.os.BatteryManager;
+import android.os.Handler;
 import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -49,6 +53,7 @@ import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_bots;
 import org.telegram.tgnet.tl.TL_communities;
 import org.telegram.tgnet.tl.TL_ephemeral;
+import org.telegram.tgnet.tl.TL_feed;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.tgnet.tl.TL_update;
 import org.telegram.ui.ActionBar.Theme;
@@ -75,7 +80,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.io.FileInputStream;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -134,7 +141,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public final static int LAST_DB_VERSION = 182;
+    public final static int LAST_DB_VERSION = 185;
     private boolean databaseMigrationInProgress;
     public boolean showClearDatabaseAlert;
 
@@ -425,6 +432,7 @@ public class MessagesStorage extends BaseController {
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, false);
             }
         });
+        checkDeferredIndexes();
         loadDialogFilters();
         loadUnreadMessages();
         loadPendingTasks();
@@ -472,6 +480,7 @@ public class MessagesStorage extends BaseController {
             FileLog.e("Try create new database = " + restored);
         }
         if (restored) {
+            checkDeferredIndexes();
             reset();
         }
         return restored;
@@ -580,6 +589,9 @@ public class MessagesStorage extends BaseController {
         database.executeFast("CREATE INDEX IF NOT EXISTS reply_to_idx_messages_v2 ON messages_v2(mid, reply_to_message_id);").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS idx_to_reply_messages_v2 ON messages_v2(reply_to_message_id, mid);").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS uid_mid_groupid_messages_v2 ON messages_v2(uid, mid, group_id);").stepThis().dispose();
+        // Holds only unread incoming rows. Existing databases get it later, see DEFERRED_INDEXES.
+        database.executeFast("CREATE INDEX IF NOT EXISTS unread_idx_messages_v2 ON messages_v2(uid, mid, date) WHERE out = 0 AND read_state IN(0,2);").stepThis().dispose();
+        database.executeFast("CREATE INDEX IF NOT EXISTS unsent_idx_messages_v2 ON messages_v2(send_state, mid) WHERE send_state IN (1,3);").stepThis().dispose();
 
         database.executeFast("CREATE TABLE saved_dialogs(did INTEGER, date INTEGER, last_mid INTEGER, pinned INTEGER, flags INTEGER, folder_id INTEGER, last_mid_group INTEGER, count INTEGER, forumChatId INTEGER, unread_count INTEGER, max_read_id INTEGER, read_outbox INTEGER, PRIMARY KEY (did, forumChatId))").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS date_idx_4_saved_dialogs ON saved_dialogs(date);").stepThis().dispose();
@@ -603,6 +615,7 @@ public class MessagesStorage extends BaseController {
         database.executeFast("CREATE INDEX IF NOT EXISTS unread_count_i_idx_dialogs ON dialogs(unread_count_i);").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS folder_id_idx_4_dialogs ON dialogs(folder_id);").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS flags_idx_4_dialogs ON dialogs(flags);").stepThis().dispose();
+        database.executeFast("CREATE INDEX IF NOT EXISTS folder_pinned_date_idx_dialogs ON dialogs(folder_id, pinned, date);").stepThis().dispose();
 
         database.executeFast("CREATE TABLE dialog_filter_neko(id INTEGER PRIMARY KEY, ord INTEGER, unread_count INTEGER, flags INTEGER, title TEXT, emoticon TEXT, color INTEGER DEFAULT -1, entities BLOB, noanimate INTEGER)").stepThis().dispose();
         database.executeFast("CREATE TABLE dialog_filter_ep(id INTEGER, peer INTEGER, PRIMARY KEY (id, peer))").stepThis().dispose();
@@ -674,6 +687,7 @@ public class MessagesStorage extends BaseController {
         database.executeFast("CREATE TABLE stickersets2(id INTEGER PRIMATE KEY, data BLOB, hash INTEGER, date INTEGER, short_name TEXT);").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS stickersets2_id_index ON stickersets2(id);").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS stickersets2_id_short_name ON stickersets2(id, short_name);").stepThis().dispose();
+        database.executeFast("CREATE INDEX IF NOT EXISTS stickersets2_short_name ON stickersets2(short_name);").stepThis().dispose();
 
         database.executeFast("CREATE INDEX IF NOT EXISTS stickers_featured_emoji_index ON stickers_featured(emoji);").stepThis().dispose();
 
@@ -723,9 +737,13 @@ public class MessagesStorage extends BaseController {
         database.executeFast("CREATE INDEX IF NOT EXISTS uid_topic_id_messages_topics ON messages_topics(uid, topic_id);").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS uid_topic_id_date_mid_messages_topics ON messages_topics(uid, topic_id, date, mid);").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS uid_topic_id_mid_messages_topics ON messages_topics(uid, topic_id, mid);").stepThis().dispose();
+        database.executeFast("CREATE INDEX IF NOT EXISTS unread_idx_messages_topics ON messages_topics(uid, topic_id, mid, date) WHERE out = 0 AND read_state IN(0,2);").stepThis().dispose();
 
         database.executeFast("CREATE TABLE media_topics(mid INTEGER, uid INTEGER, topic_id INTEGER, date INTEGER, type INTEGER, data BLOB, PRIMARY KEY(mid, uid, topic_id, type))").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS uid_mid_type_date_idx_media_topics ON media_topics(uid, topic_id, mid, type, date);").stepThis().dispose();
+        // Partial on purpose: a statement can only use it if it names a type, so the whole-topic deletes (which do not)
+        // stay on the index above, where rows come in mid order. No row has a NULL type.
+        database.executeFast("CREATE INDEX IF NOT EXISTS uid_type_date_mid_idx_media_topics_v2 ON media_topics(uid, topic_id, type, date DESC, mid DESC) WHERE type IS NOT NULL;").stepThis().dispose();
 
         database.executeFast("CREATE TABLE media_holes_topics(uid INTEGER, topic_id INTEGER, type INTEGER, start INTEGER, end INTEGER, PRIMARY KEY(uid, topic_id, type, start));").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS uid_end_media_holes_topics ON media_holes_topics(uid, topic_id, type, end);").stepThis().dispose();
@@ -799,12 +817,441 @@ public class MessagesStorage extends BaseController {
 
         database.executeFast("CREATE TABLE onchain_offer_intents(slug TEXT, amount INTEGER, duration INTEGER, random_id INTEGER, used_at INTEGER, PRIMARY KEY(slug, amount, duration));").stepThis().dispose();
 
+        database.executeFast("CREATE TABLE news_feed_messages(feed_type INTEGER, pos INTEGER, uid INTEGER, mid INTEGER, date INTEGER, data BLOB, PRIMARY KEY(feed_type, pos));").stepThis().dispose();
+        database.executeFast("CREATE TABLE news_feed_state(feed_type INTEGER PRIMARY KEY, offset_pos BLOB, read_pos BLOB, updated_at INTEGER);").stepThis().dispose();
+
         database.executeFast("PRAGMA user_version = " + MessagesStorage.LAST_DB_VERSION).stepThis().dispose();
 
     }
 
     public boolean isDatabaseMigrationInProgress() {
         return databaseMigrationInProgress;
+    }
+
+    // Indexes that need a full pass over the messages or media tables. On a large, long-used database one pass takes
+    // tens of seconds, so they are not part of the migration steps. A database under 1 GB gets them at the end of the
+    // blocking migration (buildDeferredIndexesDuringMigration); a larger one gets them later, while the app is in the
+    // background and nothing else needs the database (buildDeferredIndexes). A new database has them from
+    // createTables. Every statement must work, and be no slower than before, without them.
+    //
+    // Each entry: a name, then the statements that build it (run in order, in one transaction, on one connection).
+    private static final String[][] DEFERRED_INDEXES = {
+            {"unread_idx_messages_v2", "CREATE INDEX IF NOT EXISTS unread_idx_messages_v2 ON messages_v2(uid, mid, date) WHERE out = 0 AND read_state IN(0,2);"},
+            {"unread_idx_messages_topics", "CREATE INDEX IF NOT EXISTS unread_idx_messages_topics ON messages_topics(uid, topic_id, mid, date) WHERE out = 0 AND read_state IN(0,2);"},
+            {"unsent_idx_messages_v2", "CREATE INDEX IF NOT EXISTS unsent_idx_messages_v2 ON messages_v2(send_state, mid) WHERE send_state IN (1,3);"},
+            // The first statement removes the non-partial index of the same shape that test builds created.
+            {"uid_type_date_mid_idx_media_topics_v2", "DROP INDEX IF EXISTS uid_type_date_mid_idx_media_topics;", "CREATE INDEX IF NOT EXISTS uid_type_date_mid_idx_media_topics_v2 ON media_topics(uid, topic_id, type, date DESC, mid DESC) WHERE type IS NOT NULL;"},
+    };
+    // Put after the table name in unread counts and mark-as-read statements once the unread index is known to exist
+    // (checked when the database is opened and after each build; the index is never dropped). Empty before that,
+    // because INDEXED BY is an error for an index that does not exist.
+    private volatile String unreadIndexedBy = "";
+    private volatile String unreadTopicsIndexedBy = "";
+
+    private static final int DEFERRED_INDEX_MAX_ATTEMPTS = 20;
+    private static final int DEFERRED_INDEX_MAX_PREWARMS = 3;
+    // One account at a time: several builds or file reads at once would only evict each other from memory.
+    private static final AtomicBoolean deferredIndexGlobalBusy = new AtomicBoolean();
+    private final Object deferredIndexLock = new Object();
+    private SQLiteDatabase deferredIndexDatabase; // the connection of the build in progress; guarded by deferredIndexLock
+    private Runnable deferredIndexRunnable;
+    private int deferredIndexAttempts;
+    private boolean deferredIndexUnavailable;
+    private boolean deferredIndexPrewarming;
+    private long deferredIndexPrewarmTime;
+    private int deferredIndexPrewarmCount;
+
+    private boolean indexExists(String name) throws SQLiteException {
+        SQLiteCursor cursor = database.queryFinalized("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?", name);
+        try {
+            return cursor.next();
+        } finally {
+            cursor.dispose();
+        }
+    }
+
+    private boolean isDeferredIndexDone(String name) throws SQLiteException {
+        return indexExists(name);
+    }
+
+    private void onDeferredIndexReady(String name) {
+        if ("unread_idx_messages_v2".equals(name)) {
+            unreadIndexedBy = " INDEXED BY unread_idx_messages_v2";
+        } else if ("unread_idx_messages_topics".equals(name)) {
+            unreadTopicsIndexedBy = " INDEXED BY unread_idx_messages_topics";
+        }
+    }
+
+    // A database below this size gets the slow indexes during the blocking migration, with the "Optimizing" screen up:
+    // there a pass takes seconds at most. Larger ones are left to the background builder.
+    private static final long DEFERRED_INDEX_INLINE_MAX_SIZE = 1024L * 1024L * 1024L;
+
+    // Storage queue, at the end of the blocking migration, on the app's own connection (nothing else uses it yet).
+    private void buildDeferredIndexesDuringMigration() {
+        try {
+            final long size = cacheFile != null ? cacheFile.length() : Long.MAX_VALUE;
+            if (size >= DEFERRED_INDEX_INLINE_MAX_SIZE) {
+                return;
+            }
+            // The kill switch as last received; MessagesController may not exist yet at this point.
+            if (!MessagesController.getMainSettings(currentAccount).getBoolean("databaseMigrationEnabled", true)) {
+                return;
+            }
+            for (int i = 0; i < DEFERRED_INDEXES.length; i++) {
+                final String name = DEFERRED_INDEXES[i][0];
+                if (indexExists(name)) {
+                    continue;
+                }
+                final long start = SystemClock.elapsedRealtime();
+                for (int a = 1; a < DEFERRED_INDEXES[i].length; a++) {
+                    database.executeFast(DEFERRED_INDEXES[i][a]).stepThis().dispose();
+                }
+                FileLog.d("deferred index " + name + " built during migration in " + (SystemClock.elapsedRealtime() - start) + "ms, db size " + size);
+            }
+        } catch (Throwable e) {
+            // Must not reach the caller: there a failed migration step makes the app recreate the database. Whatever
+            // is still missing is picked up by the background builder.
+            FileLog.e(e);
+        }
+    }
+
+    // Storage queue. Called every time the database is opened.
+    private void checkDeferredIndexes() {
+        unreadIndexedBy = "";
+        unreadTopicsIndexedBy = "";
+        if (deferredIndexRunnable != null) {
+            storageQueue.cancelRunnable(deferredIndexRunnable);
+            deferredIndexRunnable = null;
+        }
+        if (database == null) {
+            return;
+        }
+        boolean missing = false;
+        try {
+            for (int i = 0; i < DEFERRED_INDEXES.length; i++) {
+                if (isDeferredIndexDone(DEFERRED_INDEXES[i][0])) {
+                    onDeferredIndexReady(DEFERRED_INDEXES[i][0]);
+                } else {
+                    missing = true;
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+            return;
+        }
+        if (missing) {
+            deferredIndexAttempts = 0;
+            deferredIndexPrewarmCount = 0;
+            deferredIndexPrewarmTime = 0;
+            scheduleDeferredIndexBuild(15000 + currentAccount * 5000L);
+        }
+    }
+
+    private void scheduleDeferredIndexBuild(long delay) {
+        if (deferredIndexRunnable != null) {
+            storageQueue.cancelRunnable(deferredIndexRunnable);
+        }
+        storageQueue.postRunnable(deferredIndexRunnable = this::buildDeferredIndexes, delay);
+    }
+
+    // Called when the android_database_migration app config value turns on.
+    public void onDatabaseMigrationEnabled() {
+        storageQueue.postRunnable(() -> {
+            if (deferredIndexRunnable == null && !deferredIndexPrewarming) {
+                deferredIndexAttempts = 0;
+                scheduleDeferredIndexBuild(15000);
+            }
+        });
+    }
+
+    private static boolean isDeviceCharging() {
+        try {
+            final BatteryManager batteryManager = (BatteryManager) ApplicationLoader.applicationContext.getSystemService(Context.BATTERY_SERVICE);
+            return batteryManager != null && batteryManager.isCharging();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    // The feature is on, the app is not on screen, there is no call, and no other task is waiting for the storage queue.
+    private boolean canBuildDeferredIndex() {
+        if (!getMessagesController().databaseMigrationEnabled) {
+            return false;
+        }
+        if (!ApplicationLoader.mainInterfacePaused || org.telegram.messenger.voip.VoIPService.getSharedInstance() != null) {
+            return false;
+        }
+        final Handler handler = storageQueue.getHandlerSync();
+        return handler != null && handler.getLooper().getQueue().isIdle();
+    }
+
+    // A long-used database is scattered through its file, and a pass that follows the table's order reads it in small
+    // random pieces (tens of seconds). Reading the file front to back is fast and leaves it in the system's page cache,
+    // after which a pass takes about a second. It takes no database lock, so it runs on its own thread; the build is
+    // posted when it is done. Only worth doing when the file fits in free memory. Returns true if a read was started.
+    private boolean prewarmForDeferredIndex() {
+        if (cacheFile == null || deferredIndexPrewarmCount >= DEFERRED_INDEX_MAX_PREWARMS || deferredIndexPrewarmTime != 0 && SystemClock.elapsedRealtime() - deferredIndexPrewarmTime < 60000) {
+            return false;
+        }
+        final long size = cacheFile.length();
+        try {
+            final ActivityManager activityManager = (ActivityManager) ApplicationLoader.applicationContext.getSystemService(Context.ACTIVITY_SERVICE);
+            final ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+            activityManager.getMemoryInfo(memoryInfo);
+            if (size < 64 * 1024 * 1024 || size > memoryInfo.availMem / 2) {
+                return false;
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return false;
+        }
+        if (!deferredIndexGlobalBusy.compareAndSet(false, true)) {
+            return false;
+        }
+        deferredIndexPrewarming = true;
+        deferredIndexPrewarmCount++;
+        final File file = cacheFile;
+        final Thread thread = new Thread(() -> {
+            final long start = SystemClock.elapsedRealtime();
+            boolean done = false;
+            try (FileInputStream stream = new FileInputStream(file)) {
+                final byte[] buffer = new byte[1024 * 1024];
+                while (ApplicationLoader.mainInterfacePaused && org.telegram.messenger.voip.VoIPService.getSharedInstance() == null) {
+                    if (stream.read(buffer) < 0) {
+                        done = true;
+                        break;
+                    }
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            } finally {
+                deferredIndexGlobalBusy.set(false);
+            }
+            final boolean doneFinal = done;
+            FileLog.d("deferred index prewarm " + (done ? "read " : "stopped, ") + (size / 1024 / 1024) + "MB in " + (SystemClock.elapsedRealtime() - start) + "ms");
+            storageQueue.postRunnable(() -> {
+                deferredIndexPrewarming = false;
+                if (doneFinal) {
+                    deferredIndexPrewarmTime = SystemClock.elapsedRealtime();
+                    scheduleDeferredIndexBuild(0);
+                } else {
+                    scheduleDeferredIndexBuild(60000);
+                }
+            });
+        }, "deferredIndexPrewarm_" + currentAccount);
+        thread.setPriority(Thread.MIN_PRIORITY);
+        thread.start();
+        return true;
+    }
+
+    // Storage queue. Builds what is missing, one entry at a time. A build needs the database's write lock for a whole
+    // pass over the table, so it only starts when the app is in the background, and it is aborted (rolled back by
+    // SQLite) as soon as the app comes back, anything else is posted to the storage queue (an update, a push, a query),
+    // or a statement of the app's connection on any other thread needs to write. It is then tried again later.
+    //
+    // The build runs on a connection of its own. sqlite3_interrupt stops every statement of the connection it is called
+    // on, and keeps failing new ones for as long as any statement of that connection is still active, so it must never
+    // be called on the connection the rest of the app uses. With two connections the app's own statements cannot be
+    // hit, and its reads go on during a build (WAL).
+    private void buildDeferredIndexes() {
+        deferredIndexRunnable = null;
+        if (database == null || cacheFile == null || deferredIndexUnavailable) {
+            return;
+        }
+        if (!getMessagesController().databaseMigrationEnabled) {
+            // Switched off from the server: nothing is built and nothing is polled. onDatabaseMigrationEnabled() starts it
+            // again if the value changes back.
+            return;
+        }
+        for (int i = 0; i < DEFERRED_INDEXES.length; i++) {
+            final String name = DEFERRED_INDEXES[i][0];
+            try {
+                if (isDeferredIndexDone(name)) {
+                    onDeferredIndexReady(name);
+                    continue;
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+                return;
+            }
+            if (deferredIndexPrewarming) {
+                return;
+            }
+            if (deferredIndexAttempts >= DEFERRED_INDEX_MAX_ATTEMPTS) {
+                // Never found a quiet moment, or it keeps failing: leave it for the next launch.
+                FileLog.d("deferred index " + name + " given up for this launch after " + deferredIndexAttempts + " attempts");
+                return;
+            }
+            if (!isDeviceCharging()) {
+                scheduleDeferredIndexBuild(10 * 60000L);
+                return;
+            }
+            if (!canBuildDeferredIndex()) {
+                scheduleDeferredIndexBuild(60000);
+                return;
+            }
+            if (prewarmForDeferredIndex()) {
+                return;
+            }
+            if (!deferredIndexGlobalBusy.compareAndSet(false, true)) {
+                scheduleDeferredIndexBuild(20000);
+                return;
+            }
+            final long start = SystemClock.elapsedRealtime();
+            FileLog.d("deferred index " + name + " build started, db size " + cacheFile.length() + ", attempts before = " + deferredIndexAttempts);
+            boolean built = false;
+            boolean interrupted = false;
+            SQLiteDatabase builder = null;
+            SQLitePreparedStatement state = null;
+            Thread watchdog = null;
+            try {
+                builder = new SQLiteDatabase(cacheFile.getPath());
+                final int transactionState;
+                try {
+                    // Nothing runs on the new connection yet, so interrupt() does nothing here. These calls also prove
+                    // that the native library has them: without interrupt() a build could not be stopped.
+                    builder.interrupt();
+                    transactionState = database.tryTransactionState();
+                    database.setInterruptOnBusy(builder);
+                } catch (Throwable e) {
+                    deferredIndexUnavailable = true;
+                    throw e;
+                }
+                if (transactionState != 0) {
+                    // The app's connection has a transaction or a cursor open (on another thread, or left open). It
+                    // holds a view of the database from before the build: if it wrote after the build has committed,
+                    // SQLite would refuse the write.
+                    throw new SQLiteException("interrupted: the app's connection is in a transaction (" + transactionState + ")");
+                }
+                builder.executeFast("PRAGMA busy_timeout = 2000").stepThis().dispose();
+                final SQLiteDatabase builderFinal = builder;
+                synchronized (deferredIndexLock) {
+                    deferredIndexDatabase = builderFinal;
+                }
+                watchdog = new Thread(() -> {
+                    while (true) {
+                        try {
+                            Thread.sleep(50);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
+                        final boolean stop = !canBuildDeferredIndex();
+                        synchronized (deferredIndexLock) {
+                            if (deferredIndexDatabase != builderFinal) {
+                                return;
+                            }
+                            if (stop) {
+                                try {
+                                    builderFinal.interrupt();
+                                } catch (Throwable ignore) {
+
+                                }
+                            }
+                        }
+                    }
+                }, "deferredIndexWatchdog_" + currentAccount);
+                watchdog.setPriority(Thread.NORM_PRIORITY);
+                watchdog.start();
+                for (int a = 0; a <= DEFERRED_INDEXES[i].length; a++) {
+                    final String sql;
+                    if (a == 0) {
+                        sql = "BEGIN IMMEDIATE";
+                    } else if (a < DEFERRED_INDEXES[i].length) {
+                        sql = DEFERRED_INDEXES[i][a];
+                    } else if (database.tryTransactionState() == 0) {
+                        sql = "COMMIT";
+                    } else {
+                        // Same reason as before the build: something on the app's connection began reading while
+                        // the index was being built. Give the work up rather than commit under it.
+                        throw new SQLiteException("interrupted: the app's connection started a transaction");
+                    }
+                    state = builder.executeFast(sql);
+                    final int result = state.step();
+                    state.dispose();
+                    state = null;
+                    if (result < 0) {
+                        // step() reports a locked database this way instead of throwing.
+                        throw new SQLiteException("database is locked");
+                    }
+                }
+                // Trust the database, not the absence of an exception.
+                built = isDeferredIndexDone(name);
+            } catch (Throwable e) {
+                // Interrupted (the usual case), the database was busy, or it failed. Closing the connection below rolls
+                // back whatever was in progress.
+                final String message = e.getMessage();
+                interrupted = message != null && message.contains("interrupt");
+                FileLog.d("deferred index " + name + " not built after " + (SystemClock.elapsedRealtime() - start) + "ms: " + message);
+            } finally {
+                synchronized (deferredIndexLock) {
+                    deferredIndexDatabase = null;
+                }
+                if (watchdog != null) {
+                    watchdog.interrupt();
+                }
+                if (state != null) {
+                    state.dispose();
+                }
+                if (builder != null && !built) {
+                    // Give the write lock back first, while a statement of the app's connection that is waiting for
+                    // it can still see the builder: it then goes ahead at once. An interrupt that arrives now can
+                    // make ROLLBACK itself fail, so try until the transaction is gone ("no transaction is active").
+                    for (int a = 0; a < 20; a++) {
+                        SQLitePreparedStatement rollback = null;
+                        try {
+                            rollback = builder.executeFast("ROLLBACK");
+                            rollback.step();
+                            break;
+                        } catch (Throwable e) {
+                            final String message = e.getMessage();
+                            if (message != null && message.contains("no transaction")) {
+                                break;
+                            }
+                        } finally {
+                            if (rollback != null) {
+                                rollback.dispose();
+                            }
+                        }
+                    }
+                }
+                try {
+                    // Before the builder is closed, so that nothing can touch a closed connection; after its lock is
+                    // released, so that this cannot wait for a statement that is itself waiting for that lock.
+                    database.setInterruptOnBusy(null);
+                } catch (Throwable ignore) {
+
+                }
+                if (builder != null) {
+                    builder.close();
+                }
+                deferredIndexGlobalBusy.set(false);
+            }
+            if (!built) {
+                if (!deferredIndexUnavailable) {
+                    // A real failure (not an abort) is unlikely to go away: do not spend twenty passes on it.
+                    deferredIndexAttempts += interrupted ? 1 : 5;
+                    scheduleDeferredIndexBuild(Math.min(10 * 60000L, 30000L * deferredIndexAttempts));
+                }
+                return;
+            }
+            FileLog.d("deferred index " + name + " built in " + (SystemClock.elapsedRealtime() - start) + "ms, attempts before = " + deferredIndexAttempts);
+            onDeferredIndexReady(name);
+        }
+    }
+
+    /** Debug only: shows the database migration hint on the chat list for a while. The database is not touched. */
+    public void debugShowMigrationHint(long durationMs) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (databaseMigrationInProgress) {
+                return;
+            }
+            databaseMigrationInProgress = true;
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, true);
+            AndroidUtilities.runOnUIThread(() -> {
+                databaseMigrationInProgress = false;
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, false);
+            }, durationMs);
+        });
     }
 
     private void updateDbToLastVersion(int currentVersion) throws Exception {
@@ -814,10 +1261,12 @@ public class MessagesStorage extends BaseController {
         });
 
         int version = currentVersion;
-        FileLog.d("MessagesStorage start db migration from " + version + " to " + LAST_DB_VERSION);
+        final long migrationStart = System.currentTimeMillis();
+        FileLog.d("MessagesStorage start db migration from " + version + " to " + LAST_DB_VERSION + ", db size " + (cacheFile != null ? cacheFile.length() : -1));
         version = DatabaseMigrationHelper.migrate(MessagesStorage.this, version);
+        buildDeferredIndexesDuringMigration();
 
-        FileLog.d("MessagesStorage db migration finished to varsion " + version);
+        FileLog.d("MessagesStorage db migration finished to varsion " + version + " in " + (System.currentTimeMillis() - migrationStart) + "ms");
         AndroidUtilities.runOnUIThread(() -> {
             databaseMigrationInProgress = false;
             NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, false);
@@ -1495,6 +1944,181 @@ public class MessagesStorage extends BaseController {
                     state.dispose();
                 }
             }
+        });
+    }
+
+    public static class NewsFeedCache {
+        public final ArrayList<TLRPC.Message> messages = new ArrayList<>();
+        public final ArrayList<TLRPC.User> users = new ArrayList<>();
+        public final ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+        public TL_feed.FeedPosition offset;
+        public TL_feed.FeedPosition readPosition;
+        public long updatedAt;
+    }
+
+    public void putNewsFeedCache(int feedType, ArrayList<TLRPC.Message> messages, TL_feed.FeedPosition offset, TL_feed.FeedPosition readPosition) {
+        if (messages == null) {
+            return;
+        }
+        final ArrayList<TLRPC.Message> copy = new ArrayList<>(messages);
+        storageQueue.postRunnable(() -> {
+            SQLitePreparedStatement state = null;
+            SQLitePreparedStatement stateMeta = null;
+            boolean inTransaction = false;
+            try {
+                database.beginTransaction();
+                inTransaction = true;
+                database.executeFast("DELETE FROM news_feed_messages WHERE feed_type = " + feedType).stepThis().dispose();
+                state = database.executeFast("REPLACE INTO news_feed_messages VALUES(?, ?, ?, ?, ?, ?)");
+                for (int i = 0; i < copy.size(); i++) {
+                    TLRPC.Message message = copy.get(i);
+                    if (message == null || message.peer_id == null) {
+                        continue;
+                    }
+                    NativeByteBuffer data = new NativeByteBuffer(message.getObjectSize());
+                    try {
+                        message.serializeToStream(data);
+                        state.requery();
+                        state.bindInteger(1, feedType);
+                        state.bindInteger(2, i);
+                        state.bindLong(3, MessageObject.getDialogId(message));
+                        state.bindInteger(4, message.id);
+                        state.bindInteger(5, message.date);
+                        state.bindByteBuffer(6, data);
+                        state.step();
+                    } finally {
+                        data.reuse();
+                    }
+                }
+                stateMeta = database.executeFast("REPLACE INTO news_feed_state VALUES(?, ?, ?, ?)");
+                stateMeta.requery();
+                stateMeta.bindInteger(1, feedType);
+                NativeByteBuffer offsetBuf = null;
+                NativeByteBuffer readBuf = null;
+                try {
+                    if (offset != null && offset.peer != null) {
+                        offsetBuf = new NativeByteBuffer(offset.getObjectSize());
+                        offset.serializeToStream(offsetBuf);
+                        stateMeta.bindByteBuffer(2, offsetBuf);
+                    } else {
+                        stateMeta.bindNull(2);
+                    }
+                    if (readPosition != null && readPosition.peer != null) {
+                        readBuf = new NativeByteBuffer(readPosition.getObjectSize());
+                        readPosition.serializeToStream(readBuf);
+                        stateMeta.bindByteBuffer(3, readBuf);
+                    } else {
+                        stateMeta.bindNull(3);
+                    }
+                    stateMeta.bindLong(4, System.currentTimeMillis());
+                    stateMeta.step();
+                } finally {
+                    if (offsetBuf != null) offsetBuf.reuse();
+                    if (readBuf != null) readBuf.reuse();
+                }
+                database.commitTransaction();
+                inTransaction = false;
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (state != null) state.dispose();
+                if (stateMeta != null) stateMeta.dispose();
+                if (inTransaction) {
+                    try {
+                        database.commitTransaction();
+                    } catch (Exception ignore) {}
+                }
+            }
+        });
+    }
+
+    public void updateNewsFeedState(int feedType, TL_feed.FeedPosition offset, TL_feed.FeedPosition readPosition) {
+        storageQueue.postRunnable(() -> {
+            SQLitePreparedStatement stateMeta = null;
+            NativeByteBuffer offsetBuf = null;
+            NativeByteBuffer readBuf = null;
+            try {
+                stateMeta = database.executeFast("REPLACE INTO news_feed_state VALUES(?, ?, ?, ?)");
+                stateMeta.requery();
+                stateMeta.bindInteger(1, feedType);
+                if (offset != null && offset.peer != null) {
+                    offsetBuf = new NativeByteBuffer(offset.getObjectSize());
+                    offset.serializeToStream(offsetBuf);
+                    stateMeta.bindByteBuffer(2, offsetBuf);
+                } else {
+                    stateMeta.bindNull(2);
+                }
+                if (readPosition != null && readPosition.peer != null) {
+                    readBuf = new NativeByteBuffer(readPosition.getObjectSize());
+                    readPosition.serializeToStream(readBuf);
+                    stateMeta.bindByteBuffer(3, readBuf);
+                } else {
+                    stateMeta.bindNull(3);
+                }
+                stateMeta.bindLong(4, System.currentTimeMillis());
+                stateMeta.step();
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (offsetBuf != null) offsetBuf.reuse();
+                if (readBuf != null) readBuf.reuse();
+                if (stateMeta != null) stateMeta.dispose();
+            }
+        });
+    }
+
+    public void getNewsFeedCache(int feedType, Utilities.Callback<NewsFeedCache> callback) {
+        storageQueue.postRunnable(() -> {
+            NewsFeedCache cache = new NewsFeedCache();
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized("SELECT offset_pos, read_pos, updated_at FROM news_feed_state WHERE feed_type = " + feedType);
+                if (cursor.next()) {
+                    NativeByteBuffer offsetBuf = cursor.byteBufferValue(0);
+                    if (offsetBuf != null) {
+                        cache.offset = TL_feed.FeedPosition.TLdeserialize(offsetBuf, offsetBuf.readInt32(false), false);
+                        offsetBuf.reuse();
+                    }
+                    NativeByteBuffer readBuf = cursor.byteBufferValue(1);
+                    if (readBuf != null) {
+                        cache.readPosition = TL_feed.FeedPosition.TLdeserialize(readBuf, readBuf.readInt32(false), false);
+                        readBuf.reuse();
+                    }
+                    cache.updatedAt = cursor.longValue(2);
+                }
+                cursor.dispose();
+                cursor = null;
+
+                ArrayList<Long> usersToLoad = new ArrayList<>();
+                ArrayList<Long> chatsToLoad = new ArrayList<>();
+                cursor = database.queryFinalized("SELECT data FROM news_feed_messages WHERE feed_type = " + feedType + " ORDER BY pos ASC");
+                while (cursor.next()) {
+                    NativeByteBuffer data = cursor.byteBufferValue(0);
+                    if (data != null) {
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        data.reuse();
+                        if (message != null && !(message instanceof TLRPC.TL_messageEmpty) && message.peer_id != null) {
+                            cache.messages.add(message);
+                            addLoadPeerInfo(message.peer_id, usersToLoad, chatsToLoad);
+                            addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, null);
+                        }
+                    }
+                }
+                cursor.dispose();
+                cursor = null;
+
+                if (!chatsToLoad.isEmpty()) {
+                    getChatsInternal(TextUtils.join(",", chatsToLoad), cache.chats);
+                }
+                if (!usersToLoad.isEmpty()) {
+                    getUsersInternal(usersToLoad, cache.users);
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) cursor.dispose();
+            }
+            AndroidUtilities.runOnUIThread(() -> callback.run(cache));
         });
     }
 
@@ -2223,7 +2847,7 @@ public class MessagesStorage extends BaseController {
             for (int i = 0; i < topicsByGroupedId.size(); i++) {
                 long groupId = topicsByGroupedId.keyAt(i);
                 ArrayList<TopicsController.TopicUpdate> topicsToUpdate = topicsByGroupedId.valueAt(i);
-                SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %s AND group_id = %s ORDER BY date DESC", topicsToUpdate.get(0).dialogId, groupId));
+                SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %s AND group_id = %s ORDER BY +date DESC, +mid DESC", topicsToUpdate.get(0).dialogId, groupId));
 
                 ArrayList<MessageObject> messageObjects = null;
                 while (cursor.next()) {
@@ -2273,7 +2897,7 @@ public class MessagesStorage extends BaseController {
             for (int i = 0; i < topicsByGroupedId.size(); i++) {
                 long groupId = topicsByGroupedId.keyAt(i);
                 ArrayList<TLRPC.TL_forumTopic> topicsToUpdate = topicsByGroupedId.valueAt(i);
-                SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %s AND group_id = %s ORDER BY date DESC", dialogId, groupId));
+                SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %s AND group_id = %s ORDER BY +date DESC, +mid DESC", dialogId, groupId));
 
                 ArrayList<MessageObject> messageObjects = null;
                 while (cursor.next()) {
@@ -4116,7 +4740,7 @@ public class MessagesStorage extends BaseController {
                 ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
                 int maxDate = 0;
                 if (ids.length() > 0) {
-                    cursor = database.queryFinalized("SELECT read_state, data, send_state, mid, date, uid, replydata FROM messages_v2 WHERE uid IN (" + ids.toString() + ") AND out = 0 AND read_state IN(0,2) ORDER BY date DESC LIMIT 50");
+                    cursor = database.queryFinalized("SELECT read_state, data, send_state, mid, date, uid, replydata FROM messages_v2 WHERE rowid IN (SELECT rowid FROM messages_v2 WHERE uid IN (" + ids.toString() + ") AND out = 0 AND read_state IN(0,2) ORDER BY date DESC LIMIT 50) ORDER BY date DESC, mid DESC");
                     while (cursor.next()) {
                         NativeByteBuffer data = cursor.byteBufferValue(1);
                         if (data != null) {
@@ -4230,7 +4854,7 @@ public class MessagesStorage extends BaseController {
                             if (chat != null && (ChatObject.isNotInChat(chat) || chat.min || chat.migrated_to != null)) {
                                 long did = -chat.id;
                                 database.executeFast("UPDATE dialogs SET unread_count = 0 WHERE did = " + did).stepThis().dispose();
-                                database.executeFast(String.format(Locale.US, "UPDATE messages_v2 INDEXED BY task_idx_messages_v2 SET read_state = 3 WHERE uid = %d AND mid > 0 AND read_state IN(0,2) AND out = 0", did)).stepThis().dispose();
+                                database.executeFast(String.format(Locale.US, "UPDATE messages_v2" + (unreadIndexedBy.isEmpty() ? " INDEXED BY task_idx_messages_v2" : unreadIndexedBy) + " SET read_state = 3 WHERE uid = %d AND mid > 0 AND read_state IN(0,2) AND out = 0", did)).stepThis().dispose();
                                 chats.remove(a);
                                 a--;
                                 pushDialogs.remove(did);
@@ -5873,6 +6497,9 @@ public class MessagesStorage extends BaseController {
             try {
                 database.beginTransaction();
                 TLRPC.Message message = getMessageWithCustomParamsOnlyInternal(mid, dialogId);
+                if (message.voiceTranscriptionLocal && message.voiceTranscriptionFinal && message.voiceTranscriptionId != transcriptionId) {
+                    return; // [DICTATION] a server transcription given up on (on-device now) that came late: the device's stays
+                }
                 message.voiceTranscriptionFinal = isFinal;
                 message.voiceTranscriptionId = transcriptionId;
                 message.voiceTranscription = text;
@@ -7289,7 +7916,7 @@ public class MessagesStorage extends BaseController {
                             }
 
                             if (canCountByMessageId) {
-                                SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(mid) FROM messages_v2 WHERE uid = %d AND mid > %d AND read_state IN(0,2) AND out = 0", key, messageId));
+                                SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(mid) FROM messages_v2" + unreadIndexedBy + " WHERE uid = %d AND mid > %d AND read_state IN(0,2) AND out = 0", key, messageId));
                                 if (cursor.next()) {
                                     int unread = cursor.intValue(0);
                                     dialogsToUpdate.put(key, unread);
@@ -8686,7 +9313,7 @@ public class MessagesStorage extends BaseController {
                 if (!DialogObject.isEncryptedDialog(dialogId)) {
                     currentMaxId = Math.max(currentMaxId, maxPositiveId);
 
-                    state = database.executeFast("UPDATE messages_v2 SET read_state = read_state | 1 WHERE uid = ? AND mid <= ? AND read_state IN(0,2) AND out = 0");
+                    state = database.executeFast("UPDATE messages_v2" + unreadIndexedBy + " SET read_state = read_state | 1 WHERE uid = ? AND mid <= ? AND read_state IN(0,2) AND out = 0");
                     state.requery();
                     state.bindLong(1, dialogId);
                     state.bindInteger(2, currentMaxId);
@@ -8722,7 +9349,7 @@ public class MessagesStorage extends BaseController {
                 } else {
                     currentMaxId = maxNegativeId;
 
-                    state = database.executeFast("UPDATE messages_v2 SET read_state = read_state | 1 WHERE uid = ? AND mid >= ? AND read_state IN(0,2) AND out = 0");
+                    state = database.executeFast("UPDATE messages_v2" + unreadIndexedBy + " SET read_state = read_state | 1 WHERE uid = ? AND mid >= ? AND read_state IN(0,2) AND out = 0");
                     state.requery();
                     state.bindLong(1, dialogId);
                     state.bindInteger(2, currentMaxId);
@@ -9129,7 +9756,7 @@ public class MessagesStorage extends BaseController {
                 ArrayList<Integer> encryptedChatIds = new ArrayList<>();
                 ArrayList<TLRPC.Message> toDelete = new ArrayList<>();
 
-                cursor = database.queryFinalized("SELECT m.read_state, m.data, m.send_state, m.mid, m.date, r.random_id, m.uid, s.seq_in, s.seq_out, m.ttl FROM messages_v2 as m LEFT JOIN randoms_v2 as r ON r.mid = m.mid AND r.uid = m.uid LEFT JOIN messages_seq as s ON m.mid = s.mid WHERE (m.mid < 0 AND m.send_state = 1) OR (m.mid > 0 AND m.send_state = 3) ORDER BY m.mid DESC LIMIT " + count);
+                cursor = database.queryFinalized("SELECT m.read_state, m.data, m.send_state, m.mid, m.date, r.random_id, m.uid, s.seq_in, s.seq_out, m.ttl FROM messages_v2 as m LEFT JOIN randoms_v2 as r ON r.mid = m.mid AND r.uid = m.uid LEFT JOIN messages_seq as s ON m.mid = s.mid WHERE m.send_state IN (1,3) AND ((m.mid < 0 AND m.send_state = 1) OR (m.mid > 0 AND m.send_state = 3)) ORDER BY m.mid DESC LIMIT " + count);
                 while (cursor.next()) {
                     NativeByteBuffer data = cursor.byteBufferValue(1);
                     if (data != null) {
@@ -9428,6 +10055,57 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    private int queryPositiveMessages(String aggregate, long dialogId, long threadMessageId, int fromMid, int toMid) throws SQLiteException {
+        SQLiteCursor cursor = null;
+        try {
+            if (threadMessageId != 0) {
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT %s FROM messages_topics WHERE uid = %d AND topic_id = %d AND mid >= %d AND mid <= %d", aggregate, dialogId, threadMessageId, Math.max(fromMid, 1), toMid));
+            } else {
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT %s FROM messages_v2 WHERE uid = %d AND mid >= %d AND mid <= %d", aggregate, dialogId, Math.max(fromMid, 1), toMid));
+            }
+            return cursor.next() ? cursor.intValue(0) : 0;
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+    }
+
+    private SQLiteCursor queryTrailingUnsent(String messageSelect, long dialogId, long threadMessageId, int pageMaxId, ArrayList<TLRPC.Message> loaded) throws SQLiteException {
+        if (pageMaxId <= 0 || pageMaxId != queryPositiveMessages("max(mid)", dialogId, threadMessageId, 1, Integer.MAX_VALUE)) {
+            return null;
+        }
+        SQLiteCursor cursor = null;
+        try {
+            if (threadMessageId != 0) {
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT 1 FROM messages_holes_topics WHERE uid = %d AND topic_id = %d AND end > %d LIMIT 1", dialogId, threadMessageId, pageMaxId));
+            } else {
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT 1 FROM messages_holes WHERE uid = %d AND end > %d LIMIT 1", dialogId, pageMaxId));
+            }
+            if (cursor.next()) {
+                return null;
+            }
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+        StringBuilder loadedUnsent = new StringBuilder();
+        for (TLRPC.Message message : loaded) {
+            if (message.id < 0) {
+                if (loadedUnsent.length() > 0) {
+                    loadedUnsent.append(',');
+                }
+                loadedUnsent.append(message.id);
+            }
+        }
+        String condition = "m.mid < 0 AND m.date >= " + queryPositiveMessages("max(date)", dialogId, threadMessageId, pageMaxId, pageMaxId) + (loadedUnsent.length() > 0 ? " AND m.mid NOT IN(" + loadedUnsent + ")" : "");
+        if (threadMessageId != 0) {
+            return database.queryFinalized(String.format(Locale.US, messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND " + condition, dialogId, threadMessageId));
+        }
+        return database.queryFinalized(String.format(Locale.US, messageSelect + " WHERE m.uid = %d AND " + condition, dialogId));
+    }
+
     public Runnable getMessagesInternal(long dialogId, long mergeDialogId, int count, int max_id, int offset_date, int minDate, int classGuid, int load_type, int mode, long threadMessageId, int loadIndex, boolean processMessages, boolean isTopic, Timer loaderLogger) {
         TLRPC.TL_messages_messages res = new TLRPC.TL_messages_messages();
         long currentUserId = getUserConfig().clientUserId;
@@ -9703,9 +10381,9 @@ public class MessagesStorage extends BaseController {
                                 cursor = null;
                                 if (min_unread_id != 0) {
                                     if (threadMessageId != 0) {
-                                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_topics WHERE uid = %d AND topic_id = %d AND mid >= %d AND out = 0 AND read_state IN(0,2)", dialogId, threadMessageId, min_unread_id));
+                                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_topics" + unreadTopicsIndexedBy + " WHERE uid = %d AND topic_id = %d AND mid >= %d AND out = 0 AND read_state IN(0,2)", dialogId, threadMessageId, min_unread_id));
                                     } else {
-                                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2 WHERE uid = %d AND mid >= %d AND out = 0 AND read_state IN(0,2)", dialogId, min_unread_id));
+                                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2" + unreadIndexedBy + " WHERE uid = %d AND mid >= %d AND out = 0 AND read_state IN(0,2)", dialogId, min_unread_id));
                                     }
                                     if (cursor.next()) {
                                         count_unread = cursor.intValue(0);
@@ -9716,9 +10394,9 @@ public class MessagesStorage extends BaseController {
                             } else if (max_id_query == 0) {
                                 int existingUnreadCount = 0;
                                 if (threadMessageId != 0) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_topics WHERE uid = %d AND topic_id = %d AND mid > 0 AND out = 0 AND read_state IN(0,2)", dialogId, threadMessageId));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_topics" + unreadTopicsIndexedBy + " WHERE uid = %d AND topic_id = %d AND mid > 0 AND out = 0 AND read_state IN(0,2)", dialogId, threadMessageId));
                                 } else {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2 WHERE uid = %d AND mid > 0 AND out = 0 AND read_state IN(0,2)", dialogId));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2" + unreadIndexedBy + " WHERE uid = %d AND mid > 0 AND out = 0 AND read_state IN(0,2)", dialogId));
                                 }
                                 if (cursor.next()) {
                                     existingUnreadCount = cursor.intValue(0);
@@ -9836,9 +10514,9 @@ public class MessagesStorage extends BaseController {
                             int endMid;
 
                             if (threadMessageId != 0) {
-                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT max(mid) FROM messages_topics WHERE uid = %d AND topic_id = %d AND date <= %d AND mid > 0", dialogId, threadMessageId, offset_date));
+                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT max(mid) FROM messages_topics WHERE uid = %d AND topic_id = %d AND date <= %d AND +mid > 0", dialogId, threadMessageId, offset_date));
                             } else {
-                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT max(mid) FROM messages_v2 WHERE uid = %d AND date <= %d AND mid > 0", dialogId, offset_date));
+                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT max(mid) FROM messages_v2 WHERE uid = %d AND date <= %d AND +mid > 0", dialogId, offset_date));
                             }
                             if (cursor.next()) {
                                 startMid = cursor.intValue(0);
@@ -9848,9 +10526,9 @@ public class MessagesStorage extends BaseController {
                             cursor.dispose();
                             cursor = null;
                             if (threadMessageId != 0) {
-                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT min(mid) FROM messages_topics WHERE uid = %d AND topic_id = %d AND date >= %d AND mid > 0", dialogId, threadMessageId, offset_date));
+                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT min(mid) FROM messages_topics WHERE uid = %d AND topic_id = %d AND date >= %d AND +mid > 0", dialogId, threadMessageId, offset_date));
                             } else {
-                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT min(mid) FROM messages_v2 WHERE uid = %d AND date >= %d AND mid > 0", dialogId, offset_date));
+                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT min(mid) FROM messages_v2 WHERE uid = %d AND date >= %d AND +mid > 0", dialogId, offset_date));
                             }
                             if (cursor.next()) {
                                 endMid = cursor.intValue(0);
@@ -9932,33 +10610,36 @@ public class MessagesStorage extends BaseController {
                             }
                             cursor.dispose();
                             cursor = null;
+                            int anchorDate = queryPositiveMessages("max(date)", dialogId, threadMessageId, 1, messageMaxId);
+                            String unsentOlder = "m.mid < 0 AND m.date <= " + anchorDate + (holeMessageMinId != 1 ? " AND m.date >= " + queryPositiveMessages("min(date)", dialogId, threadMessageId, holeMessageMinId, Integer.MAX_VALUE) : "");
+                            String unsentNewer = "m.mid < 0 AND m.date > " + anchorDate + (holeMessageMaxId != 0 ? " AND m.date <= " + queryPositiveMessages("max(date)", dialogId, threadMessageId, 1, holeMessageMaxId) : "");
                             if (holeMessageMaxId != 0 || holeMessageMinId != 1) {
                                 if (holeMessageMaxId == 0) {
                                     holeMessageMaxId = 1000000000;
                                 }
                                 if (threadMessageId != 0) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid <= %d AND (m.mid >= %d OR m.mid < 0) ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid > %d AND (m.mid <= %d OR m.mid < 0) ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, holeMessageMinId, count_query / 2, dialogId, threadMessageId, messageMaxId, holeMessageMaxId, count_query / 2));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND (m.mid <= %d AND m.mid >= %d OR " + unsentOlder + ") ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
+                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND (m.mid > %d AND m.mid <= %d OR " + unsentNewer + ") ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, holeMessageMinId, count_query / 2, dialogId, threadMessageId, messageMaxId, holeMessageMaxId, count_query / 2));
                                 } else {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid <= %d AND (m.mid >= %d OR m.mid < 0) ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid > %d AND (m.mid <= %d OR m.mid < 0) ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, holeMessageMinId, count_query / 2, dialogId, messageMaxId, holeMessageMaxId, count_query / 2));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND (m.mid <= %d AND m.mid >= %d OR " + unsentOlder + ") ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
+                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND (m.mid > %d AND m.mid <= %d OR " + unsentNewer + ") ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, holeMessageMinId, count_query / 2, dialogId, messageMaxId, holeMessageMaxId, count_query / 2));
                                 }
                             } else {
                                 if (threadMessageId != 0) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid <= %d ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, count_query / 2, dialogId, threadMessageId, messageMaxId, count_query / 2));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND (m.mid > 0 AND m.mid <= %d OR " + unsentOlder + ") ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
+                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND (m.mid > %d OR " + unsentNewer + ") ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, count_query / 2, dialogId, threadMessageId, messageMaxId, count_query / 2));
                                 } else {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid <= %d ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, count_query / 2, dialogId, messageMaxId, count_query / 2));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND (m.mid > 0 AND m.mid <= %d OR " + unsentOlder + ") ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
+                                            "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND (m.mid > %d OR " + unsentNewer + ") ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, count_query / 2, dialogId, messageMaxId, count_query / 2));
                                 }
                             }
                         } else {
                             if (load_type == LOAD_FROM_UNREAD) {
                                 int existingUnreadCount = 0;
                                 if (threadMessageId != 0) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_topics WHERE uid = %d AND topic_id = %d AND mid != 0 AND out = 0 AND read_state IN(0,2)", dialogId, threadMessageId));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_topics" + unreadTopicsIndexedBy + " WHERE uid = %d AND topic_id = %d AND mid != 0 AND out = 0 AND read_state IN(0,2)", dialogId, threadMessageId));
                                 } else {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2 WHERE uid = %d AND mid != 0 AND out = 0 AND read_state IN(0,2)", dialogId));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2" + unreadIndexedBy + " WHERE uid = %d AND mid != 0 AND out = 0 AND read_state IN(0,2)", dialogId));
                                 }
                                 if (cursor.next()) {
                                     existingUnreadCount = cursor.intValue(0);
@@ -9967,12 +10648,13 @@ public class MessagesStorage extends BaseController {
                                 cursor = null;
                                 if (existingUnreadCount == count_unread) {
                                     unreadCountIsLocal = true;
+                                    int anchorDate = queryPositiveMessages("max(date)", dialogId, threadMessageId, 1, messageMaxId);
                                     if (threadMessageId != 0) {
-                                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid <= %d ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                                "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, count_query / 2, dialogId, threadMessageId, messageMaxId, count_query / 2));
+                                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND (m.mid > 0 AND m.mid <= %d OR m.mid < 0 AND m.date <= %d) ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
+                                                "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND (m.mid > %d OR m.mid < 0 AND m.date > %d) ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, threadMessageId, messageMaxId, anchorDate, count_query / 2, dialogId, threadMessageId, messageMaxId, anchorDate, count_query / 2));
                                     } else {
-                                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid <= %d ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
-                                                "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, count_query / 2, dialogId, messageMaxId, count_query / 2));
+                                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND (m.mid > 0 AND m.mid <= %d OR m.mid < 0 AND m.date <= %d) ORDER BY m.date DESC, m.mid DESC LIMIT %d) UNION " +
+                                                "SELECT * FROM (" + messageSelect + " WHERE m.uid = %d AND (m.mid > %d OR m.mid < 0 AND m.date > %d) ORDER BY m.date ASC, m.mid ASC LIMIT %d)", dialogId, messageMaxId, anchorDate, count_query / 2, dialogId, messageMaxId, anchorDate, count_query / 2));
                                     }
                                 }
                             }
@@ -9991,15 +10673,15 @@ public class MessagesStorage extends BaseController {
                         cursor = null;
                         if (threadMessageId != 0) {
                             if (holeMessageId != 0) {
-                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.date >= %d AND m.mid > %d AND m.mid <= %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", dialogId, threadMessageId, minDate, messageMaxId, holeMessageId, count_query));
+                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.date >= %d AND (m.mid > %d AND m.mid <= %d OR m.mid < 0 AND m.date <= %d) ORDER BY m.date ASC, m.mid ASC LIMIT %d", dialogId, threadMessageId, minDate, messageMaxId, holeMessageId, queryPositiveMessages("max(date)", dialogId, threadMessageId, 1, holeMessageId), count_query));
                             } else {
-                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.date >= %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", dialogId, threadMessageId, minDate, messageMaxId, count_query));
+                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.date >= %d AND (m.mid > %d OR m.mid < 0) ORDER BY m.date ASC, m.mid ASC LIMIT %d", dialogId, threadMessageId, minDate, messageMaxId, count_query));
                             }
                         } else {
                             if (holeMessageId != 0) {
-                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.date >= %d AND m.mid > %d AND m.mid <= %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", dialogId, minDate, messageMaxId, holeMessageId, count_query));
+                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.date >= %d AND (m.mid > %d AND m.mid <= %d OR m.mid < 0 AND m.date <= %d) ORDER BY m.date ASC, m.mid ASC LIMIT %d", dialogId, minDate, messageMaxId, holeMessageId, queryPositiveMessages("max(date)", dialogId, threadMessageId, 1, holeMessageId), count_query));
                             } else {
-                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.date >= %d AND m.mid > %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", dialogId, minDate, messageMaxId, count_query));
+                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.date >= %d AND (m.mid > %d OR m.mid < 0) ORDER BY m.date ASC, m.mid ASC LIMIT %d", dialogId, minDate, messageMaxId, count_query));
                             }
                         }
                     } else if (minDate != 0) {
@@ -10018,13 +10700,13 @@ public class MessagesStorage extends BaseController {
                             cursor = null;
                             if (threadMessageId != 0) {
                                 if (holeMessageId != 0) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.date <= %d AND m.mid < %d AND (m.mid >= %d OR m.mid < 0) ORDER BY m.date DESC, m.mid DESC LIMIT %d", dialogId, threadMessageId, minDate, messageMaxId, holeMessageId, count_query));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.date <= %d AND m.mid < %d AND (m.mid >= %d OR m.mid < 0 AND m.date >= %d) ORDER BY m.date DESC, m.mid DESC LIMIT %d", dialogId, threadMessageId, minDate, messageMaxId, holeMessageId, queryPositiveMessages("min(date)", dialogId, threadMessageId, holeMessageId, Integer.MAX_VALUE), count_query));
                                 } else {
                                     cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND m.date <= %d AND m.mid < %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", dialogId, threadMessageId, minDate, messageMaxId, count_query));
                                 }
                             } else {
                                 if (holeMessageId != 0) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.date <= %d AND m.mid < %d AND (m.mid >= %d OR m.mid < 0) ORDER BY m.date DESC, m.mid DESC LIMIT %d", dialogId, minDate, messageMaxId, holeMessageId, count_query));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.date <= %d AND m.mid < %d AND (m.mid >= %d OR m.mid < 0 AND m.date >= %d) ORDER BY m.date DESC, m.mid DESC LIMIT %d", dialogId, minDate, messageMaxId, holeMessageId, queryPositiveMessages("min(date)", dialogId, threadMessageId, holeMessageId, Integer.MAX_VALUE), count_query));
                                 } else {
                                     cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.date <= %d AND m.mid < %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", dialogId, minDate, messageMaxId, count_query));
                                 }
@@ -10062,13 +10744,13 @@ public class MessagesStorage extends BaseController {
                         cursor = null;
                         if (threadMessageId != 0) {
                             if (holeMessageId != 0) {
-                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND (m.mid >= %d OR m.mid < 0) ORDER BY m.date DESC, m.mid DESC LIMIT %d,%d", dialogId, threadMessageId, holeMessageId, offset_query, count_query));
+                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d AND (m.mid >= %d OR m.mid < 0 AND m.date >= %d) ORDER BY m.date DESC, m.mid DESC LIMIT %d,%d", dialogId, threadMessageId, holeMessageId, queryPositiveMessages("min(date)", dialogId, threadMessageId, holeMessageId, Integer.MAX_VALUE), offset_query, count_query));
                             } else {
                                 cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND m.topic_id = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d,%d", dialogId, threadMessageId, offset_query, count_query));
                             }
                         } else {
                             if (holeMessageId != 0) {
-                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND (m.mid >= %d OR m.mid < 0) ORDER BY m.date DESC, m.mid DESC LIMIT %d,%d", dialogId, holeMessageId, offset_query, count_query));
+                                cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d AND (m.mid >= %d OR m.mid < 0 AND m.date >= %d) ORDER BY m.date DESC, m.mid DESC LIMIT %d,%d", dialogId, holeMessageId, queryPositiveMessages("min(date)", dialogId, threadMessageId, holeMessageId, Integer.MAX_VALUE), offset_query, count_query));
                             } else {
                                 cursor = database.queryFinalized(String.format(Locale.US, "" + messageSelect + " WHERE m.uid = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d,%d", dialogId, offset_query, count_query));
                             }
@@ -10095,7 +10777,7 @@ public class MessagesStorage extends BaseController {
                         cursor = null;
                         if (min_unread_id2 != 0) {
                             min_unread_id = min_unread_id2;
-                            cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2 WHERE uid = %d AND mid <= %d AND out = 0 AND read_state IN(0,2)", dialogId, min_unread_id2));
+                            cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2" + unreadIndexedBy + " WHERE uid = %d AND mid <= %d AND out = 0 AND read_state IN(0,2)", dialogId, min_unread_id2));
                             if (cursor.next()) {
                                 count_unread = cursor.intValue(0);
                             }
@@ -10139,7 +10821,7 @@ public class MessagesStorage extends BaseController {
                             cursor.dispose();
                             cursor = null;
                             if (min_unread_id != 0) {
-                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2 WHERE uid = %d AND mid <= %d AND out = 0 AND read_state IN(0,2)", dialogId, min_unread_id));
+                                cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(*) FROM messages_v2" + unreadIndexedBy + " WHERE uid = %d AND mid <= %d AND out = 0 AND read_state IN(0,2)", dialogId, min_unread_id));
                                 if (cursor.next()) {
                                     count_unread = cursor.intValue(0);
                                 }
@@ -10166,8 +10848,9 @@ public class MessagesStorage extends BaseController {
                 int minId = Integer.MAX_VALUE;
                 int maxId = Integer.MIN_VALUE;
                 ArrayList<Long> messageIdsToFix = null;
+                boolean trailingUnsentQueried = !processMessages || DialogObject.isEncryptedDialog(dialogId);
 
-                if (cursor != null) {
+                while (cursor != null) {
                     while (cursor.next()) {
                         messagesCount++;
                         if (!processMessages) {
@@ -10294,6 +10977,10 @@ public class MessagesStorage extends BaseController {
                     }
                     cursor.dispose();
                     cursor = null;
+                    if (!trailingUnsentQueried) {
+                        trailingUnsentQueried = true;
+                        cursor = queryTrailingUnsent(messageSelect, dialogId, threadMessageId, maxId, res.messages);
+                    }
                 }
 
                 if (withEphemeralMessages && dialogId < 0) {
@@ -10497,6 +11184,18 @@ public class MessagesStorage extends BaseController {
                 runnable.run();
             };
         } else {*/
+        if (processMessages && load_type == LOAD_FORWARD && !scheduled && !DialogObject.isEncryptedDialog(dialogId)) {
+            boolean hasPositive = false;
+            for (TLRPC.Message message : res.messages) {
+                if (message.id > 0 && !MessageObject.isEphemeralMessageId(message.id)) {
+                    hasPositive = true;
+                    break;
+                }
+            }
+            if (!hasPositive) {
+                res.messages.clear();
+            }
+        }
         int finalMessagesCount = scheduled || processMessages ? res.messages.size() : messagesCount;
         return () -> getMessagesController().processLoadedMessages(res, finalMessagesCount, dialogId, mergeDialogId, countQueryFinal, maxIdOverrideFinal, offset_date, true, classGuid, minUnreadIdFinal, lastMessageIdFinal, countUnreadFinal, maxUnreadDateFinal, load_type, isEndFinal, mode, threadMessageId, loadIndex, queryFromServerFinal, mentionsUnreadFinal, processMessages, isTopic, loaderLogger);
         //}
@@ -12242,14 +12941,14 @@ public class MessagesStorage extends BaseController {
             cursor.dispose();
             cursor = null;
 
-            database.executeFast(String.format(Locale.US, "UPDATE messages_topics SET read_state = read_state | 1 WHERE uid = %d AND topic_id = %d AND mid <= %d AND read_state IN(0, 2) AND out = 0", dialogId, mid, readMaxId)).stepThis().dispose();
+            database.executeFast(String.format(Locale.US, "UPDATE messages_topics" + unreadTopicsIndexedBy + " SET read_state = read_state | 1 WHERE uid = %d AND topic_id = %d AND mid <= %d AND read_state IN(0, 2) AND out = 0", dialogId, mid, readMaxId)).stepThis().dispose();
             //mark mentions as read
             database.executeFast(String.format(Locale.US, "UPDATE messages_topics SET read_state = read_state | 2 WHERE uid = %d AND topic_id = %d AND mid <= %d AND read_state IN(0, 1) AND out = 0", dialogId, mid, readMaxId)).stepThis().dispose();
 
             int unreadMentionsCount = -1;
             if (unreadCount < 0) {
                 unreadCount = 0;
-                cursor = database.queryFinalized(String.format(Locale.US, "SELECT count(mid) FROM messages_topics WHERE uid = %d AND topic_id = %d AND mid > %d AND read_state IN(0, 2) AND out = 0", dialogId, mid, readMaxId));
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT count(mid) FROM messages_topics" + unreadTopicsIndexedBy + " WHERE uid = %d AND topic_id = %d AND mid > %d AND read_state IN(0, 2) AND out = 0", dialogId, mid, readMaxId));
                 if (cursor.next()) {
                     unreadCount = cursor.intValue(0);
                 }
@@ -14868,7 +15567,7 @@ public class MessagesStorage extends BaseController {
                 for (int b = 0; b < inbox.size(); b++) {
                     long key = inbox.keyAt(b);
                     int messageId = inbox.get(key);
-                    database.executeFast(String.format(Locale.US, "UPDATE messages_v2 SET read_state = read_state | 1 WHERE uid = %d AND mid > 0 AND mid <= %d AND read_state IN(0,2) AND out = 0", key, messageId)).stepThis().dispose();
+                    database.executeFast(String.format(Locale.US, "UPDATE messages_v2" + unreadIndexedBy + " SET read_state = read_state | 1 WHERE uid = %d AND mid > 0 AND mid <= %d AND read_state IN(0,2) AND out = 0", key, messageId)).stepThis().dispose();
                     database.executeFast(String.format(Locale.US, "UPDATE messages_v2 INDEXED BY uid_mention_idx_messages_v2 SET read_state = read_state | 2 WHERE uid = %d AND mid > 0 AND mid <= %d AND mention = 1 AND read_state IN(0,1) AND out = 0", key, messageId)).stepThis().dispose();
                     int newMentions = 0;
                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT count(mid) FROM messages_v2 WHERE uid = %d AND mention = 1 AND read_state IN(0,1) AND out = 0", key));
@@ -15766,7 +16465,7 @@ public class MessagesStorage extends BaseController {
                 } else {
                     if (originalDialogId == 0) {
                         String ids = TextUtils.join(",", messages);
-                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT did FROM dialogs WHERE last_mid IN(%s) AND flags = 0", ids));
+                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT did FROM dialogs WHERE last_mid IN(%s) AND +flags = 0", ids));
                         while (cursor.next()) {
                             dialogsToUpdate.add(cursor.longValue(0));
                         }
@@ -19331,7 +20030,7 @@ public class MessagesStorage extends BaseController {
             }
 
             if (dialogsType != DialogsActivity.DIALOGS_TYPE_ADD_USERS_TO && dialogsType != DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER && dialogsType != DialogsActivity.DIALOGS_TYPE_GROUPS_ONLY && dialogsType != DialogsActivity.DIALOGS_TYPE_CHANNELS_ONLY) {
-                cursor = getDatabase().queryFinalized("SELECT u.data, u.status, u.name, u.uid FROM users as u INNER JOIN contacts as c ON u.uid = c.uid");
+                cursor = getDatabase().queryFinalized("SELECT u.data, u.status, u.name, u.uid FROM contacts as c CROSS JOIN users as u ON u.uid = c.uid");
                 while (cursor.next()) {
                     long uid = cursor.longValue(3);
                     if (dialogsResult.indexOfKey(uid) >= 0) {

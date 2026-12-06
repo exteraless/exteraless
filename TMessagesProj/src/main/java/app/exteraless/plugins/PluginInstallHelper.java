@@ -310,6 +310,7 @@ public final class PluginInstallHelper {
                                          Map<String, List<String>> capabilities) {
         new PluginInstallBottomSheet(activity, file, params, plugin, offered,
                 (granted, enableAfterInstall) -> {
+                    final Runnable restoreGrants = snapshotGrants(plugin);
                     grantOnConsent(plugin, granted);
                     if (plugin != null && plugin.id != null) {
                         // Разбор нужен и потом — на экране разрешений, где
@@ -317,8 +318,27 @@ public final class PluginInstallHelper {
                         // нужна сеть». Перечитывать файл ради этого нельзя.
                         PluginCapabilityScan.store(plugin.id, capabilities);
                     }
-                    install(activity, file, plugin != null ? plugin.id : null, enableAfterInstall);
+                    install(activity, file, plugin != null ? plugin.id : null, enableAfterInstall, restoreGrants);
                 }).show();
+    }
+
+    private static Runnable snapshotGrants(Plugin plugin) {
+        if (plugin == null || TextUtils.isEmpty(plugin.id)
+                || PluginsController.getInstance().getPlugin(plugin.id) == null) {
+            return null;
+        }
+        final String id = plugin.id;
+        final List<String> grants = PluginPermissions.getStored(id);
+        final int level = PluginTrustLevel.getLevel(id);
+        return () -> {
+            PluginTrustLevel.setLevel(id, level);
+            if (grants != null) {
+                PluginPermissions.setGranted(id, grants);
+            } else {
+                PluginPermissions.clear(id);
+            }
+            PluginCapabilityScan.clear(id);
+        };
     }
 
     /**
@@ -352,18 +372,21 @@ public final class PluginInstallHelper {
      *                           установки надо идти его искать и включать.
      */
     private static void install(Activity activity, File file, String consentedId,
-                                boolean enableAfterInstall) {
+                                boolean enableAfterInstall, Runnable restoreGrants) {
         AlertDialog progress = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER);
         progress.setMessage(LocaleController.getString(R.string.PluginsInstalling));
         progress.setCanCancel(false);
         progress.show();
         final boolean update = consentedId != null
                 && PluginsController.getInstance().getPlugin(consentedId) != null;
-        PluginsController.getInstance().installPlugin(file, enableAfterInstall, (ok, error, plugin) ->
+        PluginsController.getInstance().installPlugin(file, enableAfterInstall, false, restoreGrants, (ok, error, plugin) ->
                 AndroidUtilities.runOnUIThread(() -> {
                     try {
                         progress.dismiss();
                     } catch (Throwable ignored) {
+                    }
+                    if (!ok && restoreGrants != null) {
+                        restoreGrants.run();
                     }
                     if (activity.isFinishing()) {
                         return;
@@ -375,7 +398,6 @@ public final class PluginInstallHelper {
                         }
                         if (enableAfterInstall && isPermissionDenial(error)
                                 && registered != null && registered.id != null) {
-                            PluginsController.getInstance().setPluginEnabled(registered.id, true);
                             showError(activity, humanError(error, consentedId),
                                     plugin == null ? null : plugin.loadDebug);
                             return;
@@ -410,7 +432,7 @@ public final class PluginInstallHelper {
      * Остальные ошибки оставляем как есть: там текст обычно и есть суть
      * (битый архив, нет метаданных), а прятать её было бы хуже.
      */
-    private static boolean isPermissionDenial(CharSequence error) {
+    static boolean isPermissionDenial(CharSequence error) {
         if (error == null) {
             return false;
         }

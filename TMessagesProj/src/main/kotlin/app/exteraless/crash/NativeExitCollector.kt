@@ -16,7 +16,12 @@ object NativeExitCollector {
     private const val PREFS_NAME = "crash_log"
     private const val KEY_LAST_EXIT = "last_exit_reason_ms"
     private const val ANR_TRACE_BYTES = 256 * 1024
-    private const val MAX_LENGTH = 64 * 1024
+    private const val MAX_LENGTH = 32 * 1024
+    private const val ABORT_LINES = 3
+    private const val ABORT_CHARS = 1000
+    private const val OTHER_THREADS = 24
+    private const val OTHER_FRAMES = 8
+    private const val LOG_LINES = 150
 
     @JvmStatic
     fun collect(context: Context, alreadyHasJavaCrash: Boolean): String? {
@@ -82,6 +87,16 @@ object NativeExitCollector {
         return head + "\n" + trace
     }
 
+    private fun StringBuilder.appendAbort(message: String) {
+        val lines = message.lines()
+        var head = lines.take(ABORT_LINES).joinToString("\n")
+        val cut = head.length > ABORT_CHARS
+        if (cut) head = head.substring(0, ABORT_CHARS)
+        append("Abort message: '").append(head).append("'")
+        if (cut || lines.size > ABORT_LINES) append(" ... (").append(message.length).append(" chars total)")
+        append("\n")
+    }
+
     private fun formatTombstone(t: Proto): String = buildString {
         val tid = t.getLong(6)
         val threads = t.getMessages(16).mapNotNull { it.getMessage(2) }
@@ -97,12 +112,14 @@ object NativeExitCollector {
         }
         append("pid: ").append(t.getLong(5)).append(", tid: ").append(tid)
         append("  >>> ").append(t.getStrings(9).joinToString(" ")).append(" <<<\n")
-        t.getString(14).takeIf { it.isNotEmpty() }?.let { append("Abort message: '").append(it).append("'\n") }
+        t.getString(14).takeIf { it.isNotEmpty() }?.let { appendAbort(it) }
         t.getMessages(15).forEach { append("Cause: ").append(it.getString(1)).append("\n") }
-        for (thread in threads) {
+        threads.take(1 + OTHER_THREADS).forEachIndexed { index, thread ->
             append("\n--- tid ").append(thread.getLong(1)).append(" \"").append(thread.getString(2)).append("\" ---\n")
             thread.getStrings(7).forEach { append("  NOTE: ").append(it).append("\n") }
-            thread.getMessages(4).forEachIndexed { i, frame ->
+            val frames = thread.getMessages(4)
+            val shown = if (index == 0) frames else frames.take(OTHER_FRAMES)
+            shown.forEachIndexed { i, frame ->
                 append("  #").append(i.toString().padStart(2, '0'))
                 append(" pc ").append(java.lang.Long.toHexString(frame.getLong(1)).padStart(16, '0'))
                 append("  ").append(frame.getString(6))
@@ -110,10 +127,12 @@ object NativeExitCollector {
                 frame.getString(8).takeIf { it.isNotEmpty() }?.let { append(" (BuildId: ").append(it).append(")") }
                 append("\n")
             }
+            if (shown.size < frames.size) append("  ... ").append(frames.size - shown.size).append(" more frames\n")
         }
+        if (threads.size > 1 + OTHER_THREADS) append("\n... ").append(threads.size - 1 - OTHER_THREADS).append(" more threads\n")
         for (buffer in t.getMessages(18)) {
             append("\n--- log ").append(buffer.getString(1)).append(" ---\n")
-            for (log in buffer.getMessages(2)) {
+            for (log in buffer.getMessages(2).takeLast(LOG_LINES)) {
                 append(log.getString(1)).append(" ").append(log.getLong(2)).append(" ").append(log.getLong(3)).append(" ")
                 append("VDIWEF".getOrElse(log.getLong(4).toInt() - 2) { '?' }).append(" ")
                 append(log.getString(5)).append(": ").append(log.getString(6)).append("\n")

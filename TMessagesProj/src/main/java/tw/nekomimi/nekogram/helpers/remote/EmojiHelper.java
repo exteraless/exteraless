@@ -347,22 +347,45 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
         if (pack == null) {
             return null;
         }
-        Typeface typeface;
-        if (!typefaceCache.containsKey(pack.packId)) {
-            File emojiFile = new File(pack.fileLocation);
-            if (!emojiFile.exists()) {
-                return null;
-            }
-            try {
-                typeface = Typeface.createFromFile(emojiFile);
-                typefaceCache.put(pack.packId, typeface);
-            } catch (Exception e) {
-                FileLog.e("Failed to load emoji font: " + pack.fileLocation, e);
-                return null;
-            }
-        } else {
-            typeface = typefaceCache.get(pack.packId);
+        Typeface typeface = null;
+        if (pack instanceof EmojiPackInfo remotePack) {
+            typeface = loadTypeface(new File(getEmojiDir(remotePack.packId, remotePack.packVersion), EMOJI_FONT_NAME));
         }
+        if (typeface == null && pack.fileLocation != null) {
+            typeface = loadTypeface(new File(pack.fileLocation));
+        }
+        if (typeface == null && pack instanceof EmojiPackInfo) {
+            for (File dir : getAllVersions(pack.packId)) {
+                if (dir.getName().startsWith(pack.packId + "_v")) {
+                    typeface = loadTypeface(new File(dir, EMOJI_FONT_NAME));
+                    if (typeface != null) {
+                        break;
+                    }
+                }
+            }
+        }
+        return typeface;
+    }
+
+    private Typeface loadTypeface(File emojiFile) {
+        if (!emojiFile.isFile()) {
+            return null;
+        }
+        String key = emojiFile.getAbsolutePath() + ":" + emojiFile.length() + ":" + emojiFile.lastModified();
+        if (typefaceCache.containsKey(key)) {
+            return typefaceCache.get(key);
+        }
+        Typeface typeface = null;
+        try {
+            typeface = Typeface.createFromFile(emojiFile);
+        } catch (Exception e) {
+            FileLog.e("Failed to load emoji font: " + emojiFile.getAbsolutePath(), e);
+        }
+        if (Typeface.DEFAULT.equals(typeface)) {
+            FileLog.e("Emoji font could not be parsed: " + emojiFile.getAbsolutePath());
+            typeface = null;
+        }
+        typefaceCache.put(key, typeface);
         return typeface;
     }
 
@@ -525,7 +548,7 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
                 FileLog.e(e);
             }
             if (newFile.isFile() && newFile.exists() && newFile.canRead()) {
-                loadingEmojiPacks.remove(pack.fileLocation);
+                loadingEmojiPacks.remove(FileLoader.getAttachFileName(pack.getFileDocument()));
                 pack.fileLocation = newFile.toString();
             }
             if (isPackInstalled(pack)) {
@@ -1034,12 +1057,12 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
             pack.fileId = stream.readInt32(false);
             pack.previewId = stream.readInt32(false);
             pack.packVersion = stream.readInt32(false);
-            if ((pack.flags & 1) != 0) {
+            if ((pack.flags & 2) != 0) {
                 pack.previewDocument = TLRPC.Document.TLdeserialize(stream, stream.readInt32(false), false);
+            }
+            if ((pack.flags & 1) != 0) {
                 pack.fileSize = stream.readInt64(false);
                 pack.fileLocation = stream.readString(false);
-            }
-            if ((pack.flags & 2) != 0) {
                 pack.fileDocument = TLRPC.Document.TLdeserialize(stream, stream.readInt32(false), false);
             }
             return pack;
@@ -1053,12 +1076,12 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
             serializedData.writeInt32(fileId);
             serializedData.writeInt32(previewId);
             serializedData.writeInt32(packVersion);
-            if ((flags & 1) != 0) {
+            if ((flags & 2) != 0) {
                 previewDocument.serializeToStream(serializedData);
+            }
+            if ((flags & 1) != 0) {
                 serializedData.writeInt64(fileSize);
                 serializedData.writeString(fileLocation);
-            }
-            if ((flags & 2) != 0) {
                 fileDocument.serializeToStream(serializedData);
             }
         }

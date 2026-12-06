@@ -1,7 +1,5 @@
 package com.exteragram.messenger.utils.system;
 
-import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 
 import app.exteraless.utils.AppUtils;
@@ -12,16 +10,15 @@ public final class SystemUtils {
     }
 
     public static int getRoundVideoResolution() {
-        return AppUtils.getRoundVideoResolution(
-                MessagesController.getInstance(UserConfig.selectedAccount).roundVideoSize);
+        return AppUtils.getRoundVideoResolution(384);
     }
 
     public static int getRoundVideoBitrate() {
-        return MessagesController.getInstance(UserConfig.selectedAccount).roundVideoBitrate;
+        return 1000;
     }
 
     public static int getRoundAudioBitrate() {
-        return MessagesController.getInstance(UserConfig.selectedAccount).roundAudioBitrate;
+        return 64;
     }
 
     public static long getRoundVideoMaxDurationMs() {

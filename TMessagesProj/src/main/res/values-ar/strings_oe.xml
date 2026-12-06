@@ -35,6 +35,7 @@
     <string name="MainTabsHideCallsSettings">إخفاء تبويب المكالمات</string>
     <string name="MainTabsHideProfile">إخفاء تبويب الملف الشخصي</string>
     <string name="OEBotWebViewUpdate">تحديث WebView</string>
+    <string name="OEBotWebViewInitFailed">تعذّر تشغيل WebView. جرّب إعادة تشغيل التطبيق.\n\n%1$s\n%2$s</string>
     <string name="OEProfilerStart">تشغيل محلل التقطّع</string>
     <string name="OEProfilerStop">إيقاف المحلل ومشاركة التقرير</string>
     <string name="OEProfilerStarted">المحلل يعمل. استخدم التطبيق كالمعتاد ثم أوقفه من هنا.</string>

@@ -125,6 +125,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     private final boolean previewMode;
     private FrameLayout editorPanel;
     private PlayerStyleEditor styleEditor;
+    private PlayerQueueSheet queueSheet;
     private final GradientDrawable editorBackground = new GradientDrawable();
     private final GradientDrawable editorDoneBackground = new GradientDrawable();
     private TextView editorTitle;
@@ -1639,7 +1640,22 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     private void openQueue() {
-        new PlayerQueueSheet(getContext(), colors, resourcesProvider).show();
+        PlayerQueueSheet sheet = new PlayerQueueSheet(getContext(), colors, resourcesProvider);
+        sheet.setOnHideListener(d -> {
+            if (queueSheet == sheet) {
+                queueSheet = null;
+                updateQueueButton(true);
+            }
+        });
+        queueSheet = sheet;
+        sheet.show();
+        updateQueueButton(true);
+    }
+
+    private void updateQueueButton(boolean animated) {
+        boolean active = queueSheet != null;
+        queueButton.setActive(active, animated);
+        queueButton.setRadius(lyricsRadius(active), dp(26), animated);
     }
 
     private void openClassic() {
@@ -1866,6 +1882,9 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         smallArtist.setTextColor(c.onSurfaceVariant);
         likeButton.setColors(0, c.onSurfaceVariant, c.primaryContainer, c.onPrimaryContainer);
         lyricsView.setColors(c);
+        if (queueSheet != null) {
+            queueSheet.setColors(c);
+        }
         sourceView.setTextColor(c.onSurfaceVariant);
         seekBar.setColors(c.primary, c.secondaryContainer);
         timeNow.setTextColor(c.onSurfaceVariant);
@@ -2176,7 +2195,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         lyricsButton.setContentDescription(getString(R.string.OEPlayerLyrics));
         queueButton.setContentDescription(getString(R.string.OEPlayerQueue));
         speedButton.setRadius(dp(26), dp(islandActions ? 26 : 8), false);
-        queueButton.setRadius(dp(islandActions ? 26 : 8), dp(26), false);
+        queueButton.setRadius(lyricsRadius(queueSheet != null), dp(26), false);
         lyricsButton.setRadius(lyricsRadius(lyricsMode), false);
         updateSpeed();
         bindActionColors(colors);
@@ -2203,7 +2222,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         speedButton.setColors(background, c.onSurface, background, c.onSurface);
         speedButton.setBadgeColors(c.primary, c.onPrimary);
         lyricsButton.setColors(background, c.onSurface, c.primary, c.onPrimary);
-        queueButton.setColors(background, c.onSurface, background, c.onSurface);
+        queueButton.setColors(background, c.onSurface, c.primary, c.onPrimary);
     }
 
     private void updateSpin() {

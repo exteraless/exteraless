@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEStartupFolderOpen">Abrir ao iniciar</string>
+    <string name="OEStartupFolderDontOpen">Não abrir ao iniciar</string>
+    <string name="OEStartupFolderSet">O app abrirá **%1$s** ao iniciar</string>
+    <string name="OEStartupFolderReset">O app abrirá a primeira pasta ao iniciar</string>
+</resources>

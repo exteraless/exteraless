@@ -441,6 +441,8 @@ def _deny_internal_import(name, fromlist=()) -> None:
 _JAVA_CLASS_RULES = {
     "org.telegram.messenger.SendMessagesHelper": "messages.send",
     "org.telegram.messenger.MessagesStorage": "messages.read",
+    "com.radolyn.ayugram.database.": "messages.read",
+    "com.radolyn.ayugram.messages.": "messages.read",
     "org.telegram.tgnet.ConnectionsManager": ("messages.read", "messages.send"),
     "android.content.ContentResolver": "files",
     "android.provider.MediaStore": "files",
@@ -460,6 +462,7 @@ _JAVA_CLASS_RULES = {
     "java.nio.channels.SocketChannel": PERM_NETWORK,
     "java.nio.channels.DatagramChannel": PERM_NETWORK,
     "java.nio.channels.ServerSocketChannel": PERM_NETWORK,
+    "android.system.Os": "hooks",
 }
 
 #: Java-классы, которые плагину не отдаются ни при каком разрешении.
@@ -491,18 +494,29 @@ _JAVA_CLASS_DENIED = frozenset({
 _DENIED_CLASS_PACKAGES = frozenset(
     name.rpartition(".")[0] for name in _JAVA_CLASS_DENIED)
 
+_JAVA_CLASS_DENIED_PREFIXES = ("libcore.io.", "sun.nio.fs.")
+
+
+def _is_denied_java_class(name) -> bool:
+    return name in _JAVA_CLASS_DENIED or (type(name) is str
+                                          and name.startswith(_JAVA_CLASS_DENIED_PREFIXES))
+
+
+def _is_denied_java_package(name) -> bool:
+    return name in _DENIED_CLASS_PACKAGES or (name + ".").startswith(_JAVA_CLASS_DENIED_PREFIXES)
+
 
 def _deny_denied_java_class(name, fromlist=()) -> None:
     if type(name) is not str:
         return
-    if name not in _JAVA_CLASS_DENIED and name not in _DENIED_CLASS_PACKAGES:
+    if not _is_denied_java_class(name) and not _is_denied_java_package(name):
         return
     candidates = [name]
     if fromlist:
         candidates.extend(f"{name}.{item}" for item in fromlist
                           if isinstance(item, str) and item != "*")
     for candidate in candidates:
-        if candidate not in _JAVA_CLASS_DENIED:
+        if not _is_denied_java_class(candidate):
             continue
         if unsafe_mode() or _engine_lookup():
             return
@@ -553,7 +567,7 @@ def plain_java_class(name) -> bool:
         return False
     if name in _plain_java_classes:
         return True
-    if name in _JAVA_CLASS_DENIED or java_class_permission(name) is not None:
+    if _is_denied_java_class(name) or java_class_permission(name) is not None:
         return False
     from .class_aliases import is_plain
     if not is_plain(name):
@@ -612,7 +626,7 @@ def guard_java_class(name):
     """
     if unsafe_mode() or _engine_lookup():
         return True
-    if name in _JAVA_CLASS_DENIED:
+    if _is_denied_java_class(name):
         pid = plugin_frame_owner()
         if pid is not None:
             _log_once(f"{pid}|jclass|{name}",
@@ -679,7 +693,7 @@ def _reflection_verdict_uncached(name):
         name = resolve(name)
     except Exception:
         pass
-    if name in _JAVA_CLASS_DENIED:
+    if _is_denied_java_class(name):
         return "deny"
     if name in _UNSAFE_CLASSES:
         return "native"
@@ -1275,7 +1289,7 @@ def _plain_import(name) -> bool:
     if plain is None:
         root = name.partition(".")[0]
         plain = (name not in _INTERNAL_MODULES and name not in _INTERNAL_PARENTS
-                 and name not in _JAVA_CLASS_DENIED and name not in _DENIED_CLASS_PACKAGES
+                 and not _is_denied_java_class(name) and not _is_denied_java_package(name)
                  and root not in _GATED_ROOTS and root not in _JAVA_ROOTS)
         if len(_plain_imports) < 4096:
             _plain_imports[name] = plain
@@ -1348,7 +1362,7 @@ def _cacheable_java_import(module, name, fromlist) -> bool:
         if not isinstance(item, str) or item == "*":
             return False
         full = f"{name}.{item}"
-        if full in _JAVA_CLASS_DENIED or java_class_permission(full) is not None:
+        if _is_denied_java_class(full) or java_class_permission(full) is not None:
             return False
     return True
 
@@ -1580,13 +1594,18 @@ def _install_raw_thread_marking() -> None:
         print(f"[exteraless:plugin_loader] raw thread marking failed: {e}", file=sys.stderr)
 
 
-_MESSAGE_DATABASES = ("cache4.db",)
-
-
-def java_path_permission(plugin_id, path):
+def java_path_permission(plugin_id, path, write=False):
     if not plugin_id or not path:
         return None
     text = str(path)
+    if write:
+        try:
+            from .audit_gate import _is_runtime_file, _protected_reason
+            reason = _protected_reason(plugin_id, text)
+            if reason is not None and (reason != "app settings and databases" or _is_runtime_file(text)):
+                return PERM_HOOKS
+        except Exception:
+            pass
     try:
         from file_utils import _is_own_path
         if _is_own_path(plugin_id, text):
@@ -1600,14 +1619,12 @@ def java_path_permission(plugin_id, path):
     except Exception:
         pass
     try:
-        from .audit_gate import is_session_credential_path
-        if is_session_credential_path(text):
-            return PERM_HOOKS
+        from .audit_gate import protected_permission
+        protected = protected_permission(text)
+        if protected is not None:
+            return protected
     except Exception:
         pass
-    name = os.path.basename(text)
-    if any(name.startswith(db) for db in _MESSAGE_DATABASES):
-        return PERM_MESSAGES_READ
     return PERM_FILES
 
 
@@ -2321,8 +2338,16 @@ def _callable_interface_proxy(interface, fn):
             exec_body=lambda namespace: namespace.update({name: forward}))
         _CALLABLE_INTERFACE_PROXIES[key] = proxy_class
     proxy = proxy_class()
-    proxy._exteraless_callable = fn
+    proxy._exteraless_callable = _owned_callable(fn)
     return proxy
+
+
+def _owned_callable(fn):
+    try:
+        from . import lifecycle
+        return lifecycle.owned(fn)
+    except Exception:
+        return fn
 
 
 def _interface_call_fallback(cls, fn):
@@ -3763,6 +3788,14 @@ def _call_with_optional_arg(fn, arg):
         fn()
 
 
+def _deferred_owner_mark(fn, plugin_id):
+    try:
+        from . import lifecycle
+        return lifecycle.owner_mark(fn, plugin_id)
+    except Exception:
+        return contextlib.nullcontext()
+
+
 def notify_setting_changed(plugin_id: str, key: str, json_value: str) -> None:
     """Persist a changed setting (no UI reload) and invoke its on_change callback."""
     record = plugins.get(plugin_id)
@@ -3776,7 +3809,8 @@ def notify_setting_changed(plugin_id: str, key: str, json_value: str) -> None:
     callback = record.change_callbacks.get(key)
     if callback is not None:
         try:
-            _call_with_optional_arg(callback, value)
+            with _deferred_owner_mark(callback, plugin_id):
+                _call_with_optional_arg(callback, value)
         except PermissionError as e:  # отказ разрешения — не поломка плагина
             _log_permission_error(plugin_id, e)
     return None
@@ -3805,7 +3839,8 @@ def dispatch_setting_click(plugin_id: str, callback_id: str, view=None) -> None:
     callback = record.click_callbacks.get(callback_id)
     if callback is not None:
         try:
-            _call_with_optional_arg(callback, view)
+            with _deferred_owner_mark(callback, plugin_id):
+                _call_with_optional_arg(callback, view)
         except PermissionError as e:  # отказ разрешения — не поломка плагина
             _log_permission_error(plugin_id, e)
     return None

@@ -22,17 +22,22 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import app.exteraless.OpenExteraConfig
 import app.exteraless.proxy.ProxyDisableCondition
 import androidx.core.view.setPadding
+import com.google.android.gms.vision.Frame
+import com.google.android.gms.vision.barcode.Barcode
+import com.google.android.gms.vision.barcode.BarcodeDetector
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
-import com.google.zxing.NotFoundException
+import com.google.zxing.LuminanceSource
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.WriterException
 import com.google.zxing.common.GlobalHistogramBinarizer
+import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import org.telegram.messenger.AndroidUtilities
@@ -44,6 +49,7 @@ import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
 import org.telegram.messenger.SharedConfig
 import org.telegram.messenger.TelegramQRCodeWriter
+import org.telegram.messenger.Utilities
 import org.telegram.messenger.browser.Browser
 import tw.nekomimi.nekogram.ui.BottomBuilder
 import tw.nekomimi.nekogram.utils.AlertUtil.showToast
@@ -94,6 +100,37 @@ object ProxyUtil {
             NotificationCenter.getGlobalInstance()
                 .postNotificationName(NotificationCenter.proxySettingsChanged)
         }
+    }
+
+    @JvmStatic
+    fun clearProxyAutoDisabled() {
+        proxyAutoDisabled = false
+    }
+
+    @JvmStatic
+    fun checkProxyDisableConditions() {
+        if (OpenExteraConfig.hasProxyDisableConditions()) {
+            registerNetworkCallback()
+        } else {
+            applyProxyDisableConditions(false)
+        }
+    }
+
+    @JvmStatic
+    fun onProxyDisableConditionsChanged() {
+        if (!OpenExteraConfig.hasProxyDisableConditions()) {
+            applyProxyDisableConditions(false)
+            return
+        }
+        registerNetworkCallback()
+        val connectivityManager = ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val capabilities = try {
+            connectivityManager.activeNetwork?.let { connectivityManager.getNetworkCapabilities(it) }
+        } catch (_: Exception) {
+            null
+        }
+        if (capabilities == null) return
+        applyProxyDisableConditions(shouldDisableProxyOn(capabilities))
     }
 
     @JvmStatic
@@ -250,34 +287,102 @@ object ProxyUtil {
         }
     }
 
-    val qrReader = QRCodeReader()
-
     @JvmStatic
     fun tryReadQR(ctx: Activity, bitmap: Bitmap) {
 
-        val intArray = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(intArray, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        val source = RGBLuminanceSource(bitmap.width, bitmap.height, intArray)
+        Utilities.globalQueue.postRunnable {
 
-        try {
-
-            val result = try {
-                qrReader.decode(BinaryBitmap(GlobalHistogramBinarizer(source)), mapOf(
-                        DecodeHintType.TRY_HARDER to true
-                ))
-            } catch (_: NotFoundException) {
-                qrReader.decode(BinaryBitmap(GlobalHistogramBinarizer(source.invert())), mapOf(
-                        DecodeHintType.TRY_HARDER to true
-                ))
+            val text = try {
+                readQR(bitmap)
+            } catch (e: Throwable) {
+                FileLog.e(e)
+                null
             }
 
-            showLinkAlert(ctx, result.text)
-
-        } catch (_: Throwable) {
-
-            showToast(getString(R.string.NoQrFound))
+            AndroidUtilities.runOnUIThread {
+                try {
+                    if (text.isNullOrBlank()) {
+                        showToast(getString(R.string.NoQrFound))
+                    } else {
+                        showLinkAlert(ctx, text)
+                    }
+                } catch (e: Throwable) {
+                    FileLog.e(e)
+                    showToast(getString(R.string.NoQrFound))
+                }
+            }
 
         }
+
+    }
+
+    private fun readQR(bitmap: Bitmap): String? {
+
+        readQRVision(bitmap)?.let { return it }
+
+        val maxSide = maxOf(bitmap.width, bitmap.height)
+        val scales = mutableListOf(1f)
+        if (maxSide > 1280) scales.add(1024f / maxSide)
+        if (maxSide <= 1024) scales.add(2f)
+
+        for (scale in scales) {
+            val scaled = if (scale == 1f) bitmap else bitmap.scale((bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1))
+            val width = scaled.width
+            val height = scaled.height
+            val pixels = IntArray(width * height)
+            scaled.getPixels(pixels, 0, width, 0, 0, width, height)
+            if (scaled !== bitmap) scaled.recycle()
+            readQRZxing(RGBLuminanceSource(width, height, pixels))?.let { return it }
+        }
+
+        return null
+
+    }
+
+    private fun readQRZxing(source: LuminanceSource): String? {
+
+        val reader = QRCodeReader()
+        val hints = mapOf(DecodeHintType.TRY_HARDER to true)
+
+        for (luminance in arrayOf(source, source.invert())) {
+            for (binarizer in arrayOf(HybridBinarizer(luminance), GlobalHistogramBinarizer(luminance))) {
+                try {
+                    val text = reader.decode(BinaryBitmap(binarizer), hints).text
+                    if (!text.isNullOrBlank()) return text
+                } catch (_: Exception) {
+                } finally {
+                    reader.reset()
+                }
+            }
+        }
+
+        return null
+
+    }
+
+    private fun readQRVision(bitmap: Bitmap): String? {
+
+        val detector = try {
+            BarcodeDetector.Builder(ApplicationLoader.applicationContext).setBarcodeFormats(Barcode.QR_CODE).build()
+        } catch (e: Throwable) {
+            FileLog.e(e)
+            return null
+        }
+
+        try {
+            if (!detector.isOperational) return null
+            val codes = detector.detect(Frame.Builder().setBitmap(bitmap).build()) ?: return null
+            for (i in 0 until codes.size()) {
+                val text = codes.valueAt(i).rawValue?.trim()
+                if (!text.isNullOrEmpty()) return text
+            }
+        } catch (e: Throwable) {
+            FileLog.e(e)
+        } finally {
+            detector.release()
+        }
+
+        return null
 
     }
 

@@ -123,8 +123,23 @@ public final class DeletedReplyQuote {
         CharSequence quoted = replyQuote != null ? replyQuote.getText() : source.messageText;
         String body = quoted == null ? "" : quoted.toString();
         String header = author.name;
-        String quote = header + "\n" + body;
         String reply = params.message != null ? params.message : params.caption;
+        MessagesController controller = MessagesController.getInstance(currentAccount);
+        int limit = params.message != null ? controller.getMaxMessageLength() : controller.getCaptionMaxLengthLimit();
+        int room = limit - header.length() - 1 - (TextUtils.isEmpty(reply) ? 0 : reply.length() + 1);
+        if (room < 0) {
+            params.replyToMsg = params.replyToTopMsg;
+            params.replyQuote = null;
+            return;
+        }
+        if (body.length() > room) {
+            int cut = room;
+            if (cut > 0 && Character.isHighSurrogate(body.charAt(cut - 1))) {
+                cut--;
+            }
+            body = body.substring(0, cut);
+        }
+        String quote = header + "\n" + body;
         String prefix = TextUtils.isEmpty(reply) ? quote : quote + "\n";
 
         if (params.entities == null) {

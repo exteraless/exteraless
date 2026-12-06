@@ -21,11 +21,18 @@ SOURCE_ROOTS = (JAVA_ROOT,) + MODULE_ROOTS
 
 
 def find_java_source(fqcn):
-    rel = os.path.join(*fqcn.split(".")) + ".java"
+    outer, _, nested = fqcn.partition("$")
+    rel = os.path.join(*outer.split(".")) + ".java"
     for root in SOURCE_ROOTS:
         path = os.path.join(root, rel)
         if os.path.isfile(path):
-            return path
+            if not nested:
+                return path
+            with open(path, encoding="utf-8", errors="ignore") as handle:
+                source = handle.read()
+            if all(re.search(r"\b(?:class|interface|enum|record)\s+" + re.escape(name) + r"\b", source)
+                   for name in nested.split("$")):
+                return path
     return None
 
 

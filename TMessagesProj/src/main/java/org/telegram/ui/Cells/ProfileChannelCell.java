@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
@@ -27,6 +28,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
+import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -310,9 +312,6 @@ public class ProfileChannelCell extends FrameLayout implements Theme.Colorable {
                         }
                     }
                     cursor.dispose();
-                    if (!messages.isEmpty() && messages.get(0).id != message_id) {
-                        messages.clear();
-                    }
 
                     if (!messages.isEmpty()) {
                         if (!usersToLoad.isEmpty()) {
@@ -331,35 +330,28 @@ public class ProfileChannelCell extends FrameLayout implements Theme.Colorable {
                 }
                 AndroidUtilities.runOnUIThread(() -> {
                     if (thisSearchId != searchId) return;
-                    if (!messages.isEmpty()) {
-                        messageObjects.clear();
-                        Collections.sort(messages, Comparator.comparingInt(msg -> msg.id));
-                        final TLRPC.Message lastMessage = messages.get(messages.size() - 1);
-                        final long grouped_id = lastMessage.grouped_id;
-                        if (grouped_id != 0) {
-                            for (TLRPC.Message message : messages) {
-                                if (message.grouped_id == grouped_id) {
-                                    messageObjects.add(new MessageObject(currentAccount, message, false, true));
-                                }
-                            }
-                        } else {
-                            messageObjects.add(new MessageObject(currentAccount, lastMessage, false, true));
-                        }
-
-                        if (!messageObjects.isEmpty()) {
-                            done(false);
-                            return;
-                        }
+                    if (message_id > 0 && !messages.isEmpty() && messages.get(0).id == message_id && setMessages(messages)) {
+                        done(false);
+                        return;
                     }
 
-                    final TLRPC.TL_channels_getMessages req = new TLRPC.TL_channels_getMessages();
-                    req.channel = MessagesController.getInstance(currentAccount).getInputChannel(channel_id);
-                    for (int i = 10; i >= 0; --i) {
-                        final int id = message_id - i;
-                        if (id >= 0)
-                            req.id.add(id);
+                    final TLObject request;
+                    if (message_id > 0) {
+                        final TLRPC.TL_channels_getMessages req = new TLRPC.TL_channels_getMessages();
+                        req.channel = MessagesController.getInstance(currentAccount).getInputChannel(channel_id);
+                        for (int i = 10; i >= 0; --i) {
+                            final int id = message_id - i;
+                            if (id > 0)
+                                req.id.add(id);
+                        }
+                        request = req;
+                    } else {
+                        final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+                        req.peer = MessagesController.getInstance(currentAccount).getInputPeer(-channel_id);
+                        req.limit = 10;
+                        request = req;
                     }
-                    ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, err) -> AndroidUtilities.runOnUIThread(() -> {
+                    ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, err) -> AndroidUtilities.runOnUIThread(() -> {
                         if (response instanceof TLRPC.messages_Messages) {
                             final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
                             MessagesController.getInstance(currentAccount).putUsers(res.users, false);
@@ -369,43 +361,48 @@ public class ProfileChannelCell extends FrameLayout implements Theme.Colorable {
 
                             if (thisSearchId != searchId) return;
 
-                            if (!res.messages.isEmpty()) {
-                                messageObjects.clear();
-                                Collections.sort(res.messages, Comparator.comparingInt(msg -> msg.id));
-                                final TLRPC.Message lastMessage = res.messages.get(res.messages.size() - 1);
-                                final long grouped_id = lastMessage.grouped_id;
-                                if (grouped_id != 0) {
-                                    for (TLRPC.Message message : res.messages) {
-                                        if (message.grouped_id == grouped_id) {
-                                            messageObjects.add(new MessageObject(currentAccount, message, false, true));
-                                        }
-                                    }
-                                } else {
-                                    messageObjects.add(new MessageObject(currentAccount, lastMessage, false, true));
-                                }
-
-                                if (!messageObjects.isEmpty()) {
-                                    done(false);
-                                }
-                            }
+                            setMessages(res.messages);
+                            done(false);
                         } else {
                             if (thisSearchId != searchId) return;
-                            done(true);
+                            done(!setMessages(messages));
                         }
                     }));
                 });
             });
         }
 
+        private boolean setMessages(ArrayList<TLRPC.Message> messages) {
+            messageObjects.clear();
+            if (messages.isEmpty()) {
+                return false;
+            }
+            final ArrayList<TLRPC.Message> sorted = new ArrayList<>(messages);
+            Collections.sort(sorted, Comparator.comparingInt(msg -> msg.id));
+            final TLRPC.Message lastMessage = sorted.get(sorted.size() - 1);
+            final long grouped_id = lastMessage.grouped_id;
+            if (grouped_id != 0) {
+                for (TLRPC.Message message : sorted) {
+                    if (message.grouped_id == grouped_id) {
+                        messageObjects.add(new MessageObject(currentAccount, message, false, true));
+                    }
+                }
+            } else {
+                messageObjects.add(new MessageObject(currentAccount, lastMessage, false, true));
+            }
+            return !messageObjects.isEmpty();
+        }
+
         public void fetchChannelMsg(TLRPC.ChatFull chatFull) {
-            if (chatFull == null || chatFull.linked_chat_id == 0) {
+            if (chatFull == null || chatFull.linked_chat_id == 0 || ChatObject.isMegagroup(MessagesController.getInstance(currentAccount).getChat(chatFull.linked_chat_id))) {
                 searchId++;
                 loaded = true;
                 messageObjects.clear();
                 done(false);
                 return;
             }
-            fetch(chatFull.linked_chat_id, 0);
+            final TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).dialogs_dict.get(-chatFull.linked_chat_id);
+            fetch(chatFull.linked_chat_id, dialog != null ? dialog.top_message : 0);
         }
 
         private ArrayList<Runnable> callbacks = new ArrayList<>();

@@ -33,6 +33,9 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
     private M3CircularProgress m3;
     private LoadingIndicator m3IndicatorView;
     private Drawable m3Drawable;
+    private boolean m3Animating;
+    private int m3FramesWithoutDraw;
+    private static final int M3_IDLE_FRAMES = 60;
 
     public CircularProgressDrawable() {
         this(0xffffffff);
@@ -74,14 +77,17 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
             m3IndicatorView.setIndicatorSize((int) size);
             m3IndicatorView.setIndicatorColor(currentColor);
             m3Drawable = m3IndicatorView.getDrawable();
+            m3Animating = false;
+            m3FramesWithoutDraw = 0;
             if (m3Drawable != null) {
                 m3Drawable.setCallback(this);
-                m3Drawable.setVisible(isVisible(), false);
+                m3Drawable.setVisible(false, false);
                 updateIndicatorBounds();
             }
         } else {
             m3Drawable = null;
             m3IndicatorView = null;
+            m3Animating = false;
         }
         if (previous != null && previous != m3Drawable) {
             previous.setVisible(false, false);
@@ -153,7 +159,8 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
             if (getCallback() == null && !isVisible()) {
                 setVisible(true, false);
             }
-            m3Drawable.setVisible(isVisible(), false);
+            setM3Animating(isVisible());
+            m3FramesWithoutDraw = 0;
             m3Drawable.draw(canvas);
             return;
         }
@@ -209,17 +216,32 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
         m3Drawable.setBounds(x, y, x + side, y + side);
     }
 
+    private void setM3Animating(boolean animating) {
+        if (m3Drawable == null || m3Animating == animating) {
+            return;
+        }
+        m3Animating = animating;
+        m3FramesWithoutDraw = 0;
+        m3Drawable.setVisible(animating, false);
+    }
+
     @Override
     public boolean setVisible(boolean visible, boolean restart) {
         final boolean changed = super.setVisible(visible, restart);
-        if (m3Drawable != null) {
-            m3Drawable.setVisible(visible, restart);
+        if (!visible) {
+            setM3Animating(false);
+        } else if (restart && m3Animating && m3Drawable != null) {
+            m3Drawable.setVisible(true, true);
         }
         return changed;
     }
 
     @Override
     public void invalidateDrawable(@NonNull Drawable who) {
+        if (who == m3Drawable && m3Animating && ++m3FramesWithoutDraw > M3_IDLE_FRAMES) {
+            setM3Animating(false);
+            return;
+        }
         invalidateSelf();
     }
 

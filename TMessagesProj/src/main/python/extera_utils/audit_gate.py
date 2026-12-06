@@ -129,7 +129,8 @@ _NETWORK = {
     "telnetlib.Telnet.open": "connect to the network",
 }
 
-# Разрешение files: доступ к базам данных приложения идёт мимо open()
+# Разрешение files (база сообщений — messages.read, файлы сессии — hooks):
+# доступ к базам данных приложения идёт мимо open()
 # (sqlite3 открывает файл сам, из C), поэтому событие своё.
 _DATABASE = {
     "sqlite3.connect": "open a database",
@@ -414,6 +415,44 @@ def is_session_credential_path(path: Optional[str]) -> bool:
     return "/shared_prefs/" in text
 
 
+_MESSAGE_DATABASE = "cache4.db"
+
+
+def is_message_database_path(path: Optional[str]) -> bool:
+    if not path:
+        return False
+    text = str(path)
+    try:
+        text = os.path.realpath(text)
+    except Exception:
+        pass
+    if not os.path.basename(text).startswith(_MESSAGE_DATABASE):
+        return False
+    plugins_dir = _storage_paths()[1]
+    return plugins_dir is None or _within(text, os.path.dirname(plugins_dir))
+
+
+def protected_permission(path: Optional[str]) -> Optional[str]:
+    if is_session_credential_path(path):
+        return "hooks"
+    if is_message_database_path(path):
+        return "messages.read"
+    return None
+
+
+def _sqlite_path(text: Optional[str]) -> Optional[str]:
+    if not text or not text.startswith("file:"):
+        return text
+    rest = text[5:].split("#", 1)[0].split("?", 1)[0]
+    if rest.startswith("//"):
+        rest = "/" + rest[2:].partition("/")[2]
+    try:
+        from urllib.parse import unquote
+        return unquote(rest)
+    except Exception:
+        return rest
+
+
 def _is_own_file(plugin_id: str, path: Optional[str]) -> bool:
     if not path:
         return False
@@ -660,11 +699,14 @@ def _check(event, args, loader):
 
     if event in _DATABASE:
         path = _as_text(_arg(args, 0))
+        if event == "sqlite3.connect":
+            path = _sqlite_path(path)
         if _is_own_file(plugin_id, path) or _is_runtime_file(path):
             return
-        allowed = loader.has_permission(loader.PERM_FILES, plugin_id)
+        permission = protected_permission(path) or loader.PERM_FILES
+        allowed = loader.has_permission(permission, plugin_id)
         _record(plugin_id, event, path, allowed)
-        loader.require_permission(loader.PERM_FILES, _DATABASE[event],
+        loader.require_permission(permission, _DATABASE[event],
                                    detail=path, plugin_id=plugin_id)
         return
 
@@ -679,18 +721,20 @@ def _check(event, args, loader):
             path = _as_text(_arg(args, one)) if one is not None else None
             if path is None:
                 continue
-            session = is_session_credential_path(path)
-            if not session and event == "open" \
+            protected = protected_permission(path)
+            if protected is None and event == "open" \
                     and getattr(loader._context_state, "open_checked", None) == path:
                 continue
             if _is_own_file(plugin_id, path):
                 continue  # свой каталог плагину открыт всегда
             if _is_runtime_file(path):
                 continue  # это загрузка модуля интерпретатором
-            if session:
-                allowed = loader.has_permission(loader.PERM_HOOKS, plugin_id)
+            if protected is not None:
+                allowed = loader.has_permission(protected, plugin_id)
                 _record(plugin_id, event, path, allowed)
-                loader.require_permission(loader.PERM_HOOKS, "read session files",
+                loader.require_permission(protected, "read session files"
+                                           if protected == loader.PERM_HOOKS
+                                           else "read the message database",
                                            detail=path, plugin_id=plugin_id)
                 continue
             if outside is None:
@@ -808,7 +852,7 @@ def _write_targets(event, args):
     for index in _WRITE_TARGETS.get(event, ()):
         path = _as_text(_arg(args, index))
         if path is not None:
-            targets.append(path)
+            targets.append(_sqlite_path(path) if event == "sqlite3.connect" else path)
     for index in _DIR_FD_ARGS.get(event, ()):
         directory = _fd_path(_arg(args, index))
         if directory is not None:

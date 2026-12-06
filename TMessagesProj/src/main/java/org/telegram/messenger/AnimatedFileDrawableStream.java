@@ -76,7 +76,7 @@ public class AnimatedFileDrawableStream implements FileLoadOperationStream {
                                 return 0;
                             }
                         }
-                        if (loadOperation.isPaused() || lastOffset != offset || preview) {
+                        if (loadOperation.isPaused() || loadOperation.isCanceled() || lastOffset != offset || preview) {
                             FileLoadOperation loadOperation = FileLoader.getInstance(currentAccount).loadStreamFile(this, document, location, parentObject, offset, preview, loadingPriority);
                             if (this.loadOperation != loadOperation) {
                                 this.loadOperation.removeStreamListener(this);

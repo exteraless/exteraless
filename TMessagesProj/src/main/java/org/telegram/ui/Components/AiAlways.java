@@ -204,7 +204,7 @@ public class AiAlways {
     // ---------------------------------------------------------------- the rewrite (the sheet's own request)
 
     /** Rewrites {@code text} with the stored setting. {@code done(result, error)} on the UI thread; returns the request id. */
-    public static int request(int account, CharSequence text, Setting s, Utilities.Callback2<CharSequence, TLRPC.TL_error> done) {
+    public static Runnable request(int account, CharSequence text, Setting s, Utilities.Callback2<CharSequence, TLRPC.TL_error> done) {
         final TLRPC.TL_textWithEntities from = new TLRPC.TL_textWithEntities();
         final CharSequence[] message = new CharSequence[]{text};
         from.entities = MediaDataController.getInstance(account).getEntities(message, true);
@@ -215,13 +215,25 @@ public class AiAlways {
         req.emojify = s.emojify;
         req.translate_to_lang = s.lang;
         req.tone = s.tone instanceof TL_aicompose.inputAiComposeToneSingleUse ? s.tone : normalizeTone(s.tone);
-        return ConnectionsManager.getInstance(account).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
+        if (app.exteraless.ai.TelegramAiReplacement.replacesEditor(account)) {
+            return app.exteraless.ai.TelegramAiReplacement.compose(req, findTone(account, req.tone), null,
+                res -> {
+                    if (res == null || res.result_text == null) {
+                        done.run(null, new TLRPC.TL_error());
+                        return;
+                    }
+                    done.run(MessageObject.formatTextWithEntities(res.result_text), null);
+                },
+                (code, error) -> done.run(null, new TLRPC.TL_error()));
+        }
+        final int reqId = ConnectionsManager.getInstance(account).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
             if (err != null || res == null || res.result_text == null) {
                 done.run(null, err != null ? err : new TLRPC.TL_error());
                 return;
             }
             done.run(MessageObject.formatTextWithEntities(res.result_text), null);
         });
+        return () -> ConnectionsManager.getInstance(account).cancelRequest(reqId, true);
     }
 
     // ---------------------------------------------------------------- send button effects
@@ -285,6 +297,24 @@ public class AiAlways {
             return 3.5f * b * (float) Math.sin(2 * Math.PI * t / 1.7f + 1.1f + .5f * Math.sin(2 * Math.PI * t / 2.9f));
         }
 
+        /** [AI-SEND-PREVIEW] other buttons drawing this same effect (the long-press preview's copy): the same stars, same
+         *  places, same clock — nothing jumps when the preview opens or closes */
+        private final java.util.ArrayList<View> mirrors = new java.util.ArrayList<>();
+
+        public void addMirror(View v) {
+            if (v != null && !mirrors.contains(v)) mirrors.add(v);
+            if (v != null) v.invalidate();
+        }
+
+        public void removeMirror(View v) {
+            mirrors.remove(v);
+        }
+
+        private void invalidateAll() {
+            view.invalidate();
+            for (int i = 0; i < mirrors.size(); i++) mirrors.get(i).invalidate();
+        }
+
         public SendFx(View view) {
             this.view = view;
             final java.util.Random tr = new java.util.Random(0x7A11L);
@@ -314,7 +344,7 @@ public class AiAlways {
         public void setSparkles(boolean on) {
             if (sparkles == on) return;
             sparkles = on;
-            view.invalidate();
+            invalidateAll();
         }
 
         public void setBusy(boolean on) {
@@ -322,14 +352,14 @@ public class AiAlways {
             busy = on;
             if (on) busyStart = SystemClock.uptimeMillis();
             busyT.setDuration(on ? 300 : 560);
-            view.invalidate();
+            invalidateAll();
         }
 
         /** The whole rewrite (request + reflow + send): sparkles stay away even after the wave eased out. */
         public void setHold(boolean on) {
             if (hold == on) return;
             hold = on;
-            view.invalidate();
+            invalidateAll();
         }
 
         public boolean isBusy() {
@@ -491,7 +521,7 @@ public class AiAlways {
                 c.drawCircle(hx, hy, dp(1.7f), headPaint);
                 c.restore();
             }
-            if (s > 0.003f || b > 0.003f || sparkleT.isInProgress() || busyT.isInProgress()) view.invalidate();
+            if (s > 0.003f || b > 0.003f || sparkleT.isInProgress() || busyT.isInProgress()) invalidateAll();
         }
 
         /** Once per circle size: grid points inside the circle whose star (of size candMax) stays clear of the plane. */

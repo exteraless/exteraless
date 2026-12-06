@@ -22,6 +22,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -31,6 +32,8 @@ import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.LaunchActivity;
+
+import com.google.gson.JsonObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -54,6 +57,8 @@ import xyz.nextalone.nagram.NaConfig;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
+import tw.nekomimi.nekogram.utils.FileUtil;
+import tw.nekomimi.nekogram.utils.GsonUtil;
 
 /**
  * Экран «Other» раздела openExtera — повторяет Other из exteraGram
@@ -340,31 +345,47 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
             return;
         }
         Uri uri = data.getData();
-        String name = MediaController.getFileName(uri);
-        boolean json = name != null && name.toLowerCase(Locale.ROOT).endsWith(".json");
-        File file = new File(AndroidUtilities.getCacheDir(),
-                UUID.randomUUID().toString().replace("-", "") + (json ? ".nekox-settings.json" : EtgBackup.EXTENSION));
-        try (InputStream input = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
-            if (input == null) {
-                return;
-            }
-            try (OutputStream output = new FileOutputStream(file)) {
-                byte[] buffer = new byte[4096];
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, read);
+        Utilities.globalQueue.postRunnable(() -> {
+            String name = MediaController.getFileName(uri);
+            boolean json = name != null && name.toLowerCase(Locale.ROOT).endsWith(".json");
+            File file = new File(AndroidUtilities.getCacheDir(),
+                    UUID.randomUUID().toString().replace("-", "") + (json ? ".nekox-settings.json" : EtgBackup.EXTENSION));
+            JsonObject parsed = null;
+            Exception failure = null;
+            try (InputStream input = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
+                if (input == null) {
+                    return;
                 }
-                output.flush();
+                try (OutputStream output = new FileOutputStream(file)) {
+                    byte[] buffer = new byte[4096];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        output.write(buffer, 0, read);
+                    }
+                    output.flush();
+                }
+                parsed = json ? GsonUtil.toJsonObject(FileUtil.readUtf8String(file)) : EtgBackup.readBackup(file);
+            } catch (Exception e) {
+                failure = e;
+            } finally {
+                file.delete();
             }
-        } catch (Exception e) {
-            AlertUtil.showSimpleAlert(getParentActivity(), e);
-            return;
-        }
-        if (json) {
-            SettingsBackupHelper.importSettings(getParentActivity(), file);
-        } else {
-            EtgBackupUi.confirmImport(this, file);
-        }
+            final JsonObject backup = parsed;
+            final Exception error = failure;
+            AndroidUtilities.runOnUIThread(() -> {
+                Activity activity = getParentActivity();
+                if (activity == null) {
+                    return;
+                }
+                if (error != null) {
+                    AlertUtil.showSimpleAlert(activity, error);
+                } else if (json) {
+                    SettingsBackupHelper.importSettings(activity, backup);
+                } else {
+                    EtgBackupUi.confirmImport(this, backup);
+                }
+            });
+        });
     }
 
     private void showResetSettingsDialog() {

@@ -32,7 +32,6 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
-import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -205,9 +204,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         if (!NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool()) {
             cellGroup.rows.remove(saveDeletedMessageInBotChatRow);
         }
-        if (NaConfig.INSTANCE.getBackAnimationStyle().Int() != ActionBarLayout.BACK_ANIMATION_SPRING) {
-            cellGroup.rows.remove(springAnimationCrossfadeRow);
-        }
+        cellGroup.rows.remove(springAnimationCrossfadeRow);
         checkStoriesRows();
         checkUseDeletedIconRows();
         checkSaveBotMsgRows();
@@ -268,24 +265,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 checkUseDeletedIconRows();
             } else if (key.equals(NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().getKey())) {
                 checkSaveBotMsgRows();
-            } else if (key.equals(NaConfig.INSTANCE.getBackAnimationStyle().getKey())) {
-                final int style = (int) newValue;
-                if (style != ActionBarLayout.BACK_ANIMATION_SPRING) {
-                    if (cellGroup.rows.contains(springAnimationCrossfadeRow)) {
-                        final int index = cellGroup.rows.indexOf(springAnimationCrossfadeRow);
-                        cellGroup.rows.remove(springAnimationCrossfadeRow);
-                        listAdapter.notifyItemRemoved(index);
-                    }
-                } else {
-                    if (!cellGroup.rows.contains(springAnimationCrossfadeRow)) {
-                        final int index = cellGroup.rows.indexOf(backAnimationStyleRow) + 1;
-                        cellGroup.rows.add(index, springAnimationCrossfadeRow);
-                        listAdapter.notifyItemInserted(index);
-                    }
-                }
-                tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
-            } else if (key.equals(NaConfig.INSTANCE.getSpringAnimationCrossfade().getKey())) {
-                tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
             } else if (key.equals(NaConfig.INSTANCE.getPerformanceClass().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
             } else if (key.equals(NaConfig.INSTANCE.getPlayerDecoder().getKey())) {

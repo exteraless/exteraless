@@ -90,6 +90,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import tw.nekomimi.nekogram.NekoConfig;
 
 /**
  * Who to send a gift to: Premium and gifts, or Stars. One tap opens the gift for that user.
@@ -781,9 +782,11 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
                 BulletinFactory.of(container, resourcesProvider)
                     .createSimpleBulletin(R.raw.chats_infotip, LocaleController.formatPluralString("BotMultiContactsSelectorLimit", multiSelect.maxCount))
                     .show(true);
-                try {
-                    container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-                } catch (Exception ignore) {}
+                if (!NekoConfig.disableVibration.Bool()) {
+                    try {
+                        container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    } catch (Exception ignore) {}
+                }
                 return;
             }
             selected.put(user.id, user);

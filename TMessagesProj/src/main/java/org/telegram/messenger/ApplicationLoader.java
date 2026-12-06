@@ -82,6 +82,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
     @SuppressLint("StaticFieldLeak")
     public static volatile Context applicationContext;
     public static volatile NetworkInfo currentNetworkInfo;
+    private static volatile boolean lastNetworkOnline = true;
     public static volatile Handler applicationHandler;
     public static final CountDownLatch countDownLatch = new CountDownLatch(1);
 
@@ -251,6 +252,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
                     } catch (Throwable ignore) {
 
                     }
+                    lastNetworkOnline = isNetworkOnline();
 
                     boolean isSlow = isConnectionSlow();
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -261,6 +263,24 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             };
             IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
             ApplicationLoader.applicationContext.registerReceiver(networkStateReceiver, filter);
+            // the last CONNECTIVITY_ACTION can arrive before getActiveNetworkInfo reports the network as usable,
+            // e.g. a vpn default network only regains its underlying network after the broadcast
+            connectivityManager.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onBlockedStatusChanged(@NonNull Network network, boolean blocked) {
+                    AndroidUtilities.runOnUIThread(() -> networkStateReceiver.onReceive(applicationContext, null));
+                }
+
+                // is called when the app default network or the vpn's underlying network changes.
+                // may be called frequently (e.g. for bandwidth estimates on mobile data), so only recheck
+                // when we think we're offline
+                @Override
+                public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
+                    if (!lastNetworkOnline) {
+                        AndroidUtilities.runOnUIThread(() -> networkStateReceiver.onReceive(applicationContext, null));
+                    }
+                }
+            });
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -324,6 +344,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             if (user != null) {
                 MessagesController.getInstance(a).putUser(user, true);
                 SendMessagesHelper.getInstance(a).checkUnsentMessages();
+                FeedReports.resume(a);
             }
         }
 
@@ -342,8 +363,10 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         FileLog.trimLogsDirInBackground();
         // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
         // frame does not wait for it.
-        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(
-                () -> org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext)), 3000);
+        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
+            org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
+            org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
+        }), 3000);
     }
 
     public ApplicationLoader() {
@@ -405,6 +428,12 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             applicationContext = getApplicationContext();
         }
 
+        try {
+            app.exteraless.plugins.PluginsController.warmUpHooks(applicationContext);
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
 
         try {
@@ -440,7 +469,6 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         LauncherIconController.tryFixLauncherIconIfNeeded();
         ProxyRotationController.init();
         app.exteraless.proxy.ProxyPingController.init();
-        app.exteraless.links.LinkCleaner.preloadIfEnabled();
         app.exteraless.appearance.M3CircularProgress.prewarm();
 
         //if (BuildConfig.DEBUG_PRIVATE_VERSION) {
@@ -459,6 +487,9 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
 
     private static void startPushServiceInternal() {
         SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
+        if (!preferences.contains("pushService")) {
+            preferences = MessagesController.getGlobalNotificationsSettings();
+        }
         final int pushServiceType = NaConfig.INSTANCE.getPushServiceType().Int();
         final boolean remoteFailed = TextUtils.isEmpty(SharedConfig.pushString)
                 && ("__FIREBASE_FAILED__".equals(SharedConfig.pushStringStatus)
@@ -468,10 +499,13 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         boolean enabled;
         if (remotePush) {
             enabled = false;
+            if (MessagesController.getGlobalNotificationsSettings().contains("pushService")) {
+                AndroidUtilities.runOnUIThread(tw.nekomimi.nekogram.utils.AndroidUtil::clearInAppPush);
+            }
         } else if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
         } else if (!remoteFailed && PushListenerController.getProvider().hasServices()) {
-            return;
+            enabled = false;
         } else {
             enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
             SharedPreferences.Editor editor = preferences.edit();
@@ -507,6 +541,11 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             alarm.cancel(pintent);
             if (pendingIntent != null) {
                 alarm.cancel(pendingIntent);
+            }
+            PendingIntent foregroundIntent = PendingIntent.getForegroundService(applicationContext, 0, new Intent(applicationContext, NotificationsService.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_NO_CREATE);
+            if (foregroundIntent != null) {
+                alarm.cancel(foregroundIntent);
+                foregroundIntent.cancel();
             }
         });
     }
@@ -544,6 +583,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             if (getPushProvider().hasServices()) {
                 getPushProvider().onRequestPushToken();
                 AndroidUtilities.runOnUIThread(ApplicationLoader::checkPushTokenTimeout, PUSH_TOKEN_TIMEOUT_MS);
+                startPushService();
             } else {
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d("No valid " + getPushProvider().getLogTitle() + " APK found.");

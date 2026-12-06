@@ -27,7 +27,7 @@ public class ReactionFilter {
     }
 
     public static boolean shouldFilter(int currentAccount, long dialogId) {
-        if (dialogId >= 0L || !AyuFilter.shouldHideSenders()) {
+        if (dialogId >= 0L || !AyuFilter.shouldHideSenders() || AyuFilter.isDialogExcluded(dialogId)) {
             return false;
         }
         int account = currentAccount >= 0 ? currentAccount : UserConfig.selectedAccount;

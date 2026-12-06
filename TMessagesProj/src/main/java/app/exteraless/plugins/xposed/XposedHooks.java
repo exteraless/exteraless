@@ -110,6 +110,9 @@ public final class XposedHooks {
             }
             initAttempted = true;
             SharedPreferences preferences = PluginsController.getInstance().getPreferences();
+            if (preferences == null && ApplicationLoader.applicationContext != null) {
+                preferences = ApplicationLoader.applicationContext.getSharedPreferences(PluginsConstants.PREFS_NAME, android.content.Context.MODE_PRIVATE);
+            }
             if (preferences != null) {
                 final long installStamp = installStamp();
                 if (preferences.getBoolean(PluginsConstants.KEY_NATIVE_HOOKS_BROKEN, false)) {

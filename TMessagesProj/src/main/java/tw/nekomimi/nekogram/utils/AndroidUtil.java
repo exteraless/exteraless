@@ -119,6 +119,7 @@ public class AndroidUtil {
         if (fcm) {
             NaConfig.INSTANCE.getPushServiceType().setConfigInt(1);
             NaConfig.INSTANCE.getPushServiceTypeInAppDialog().setConfigBool(false);
+            clearInAppPush();
         } else {
             SharedPreferences.Editor editor = MessagesController.getGlobalNotificationsSettings().edit();
             editor.putBoolean("pushService", true).apply();
@@ -126,6 +127,28 @@ public class AndroidUtil {
             NaConfig.INSTANCE.getPushServiceType().setConfigInt(0);
             NaConfig.INSTANCE.getPushServiceTypeInAppDialog().setConfigBool(true);
         }
+    }
+
+    public static void clearInAppPush() {
+        MessagesController.getGlobalNotificationsSettings().edit().remove("pushService").remove("pushConnection").apply();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated()) {
+                ConnectionsManager connectionsManager = ConnectionsManager.getInstance(a);
+                connectionsManager.setPushConnectionEnabled(connectionsManager.isPushConnectionEnabled());
+            }
+        }
+        ApplicationLoader.startPushService();
+    }
+
+    public static void hapticTap(View view, int feedbackConstant) {
+        hapticTap(view, feedbackConstant, 0);
+    }
+
+    public static void hapticTap(View view, int feedbackConstant, int flags) {
+        if (view == null || NekoConfig.disableVibration.Bool()) {
+            return;
+        }
+        view.performHapticFeedback(feedbackConstant, flags);
     }
 
     public static void disableHapticFeedback(View view) {

@@ -265,6 +265,11 @@ public class AyuFilter {
             return false;
         }
 
+        long dialogId = msg.getDialogId();
+        if (isDialogExcluded(dialogId)) {
+            return false;
+        }
+
         var text = getMessageText(msg, group);
         if (TextUtils.isEmpty(text)) {
             return false;
@@ -275,11 +280,6 @@ public class AyuFilter {
         }
         if (chatFilterEntries == null) {
             getChatFilterEntries();
-        }
-
-        long dialogId = msg.getDialogId();
-        if (isDialogExcluded(dialogId)) {
-            return false;
         }
 
         LruCache<Integer, Boolean> dialogCache = filteredCache.computeIfAbsent(dialogId, k -> new LruCache<>(PER_DIALOG_CACHE_LIMIT));
@@ -420,31 +420,47 @@ public class AyuFilter {
     }
 
     private static HashSet<Long> getExcludedDialogs() {
-        if (excludedDialogs == null) {
+        HashSet<Long> result = excludedDialogs;
+        if (result == null) {
             synchronized (cacheLock) {
-                if (excludedDialogs == null) {
+                result = excludedDialogs;
+                if (result == null) {
+                    LinkedHashSet<Long> set = new LinkedHashSet<>();
                     try {
                         String str = NaConfig.INSTANCE.getRegexFiltersExcludedDialogs().String();
                         Long[] arr = new Gson().fromJson(str, Long[].class);
-                        excludedDialogs = new HashSet<>();
                         if (arr != null) {
-                            excludedDialogs.addAll(Arrays.asList(arr));
+                            for (Long id : arr) {
+                                if (id != null && id != 0L) {
+                                    set.add(id);
+                                }
+                            }
                         }
                     } catch (Exception e) {
-                        excludedDialogs = new HashSet<>();
+                        set.clear();
                     }
+                    excludedDialogs = set;
+                    result = set;
                 }
             }
         }
-        return excludedDialogs;
+        return result;
     }
 
     public static boolean isDialogExcluded(long dialogId) {
         return getExcludedDialogs().contains(dialogId);
     }
 
+    public static ArrayList<Long> getExcludedDialogsList() {
+        return new ArrayList<>(getExcludedDialogs());
+    }
+
+    public static int getExcludedDialogsCount() {
+        return getExcludedDialogs().size();
+    }
+
     public static void setDialogExcluded(long dialogId, boolean excluded) {
-        HashSet<Long> set = new HashSet<>(getExcludedDialogs());
+        HashSet<Long> set = new LinkedHashSet<>(getExcludedDialogs());
         boolean changed;
         if (excluded) {
             changed = set.add(dialogId);
