@@ -2197,7 +2197,7 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return false;
             }
-            var doubleTapAction = message.isOutOwner() ? NaConfig.INSTANCE.getDoubleTapActionOut().Int() : NaConfig.INSTANCE.getDoubleTapAction().Int();
+            var doubleTapAction = getDoubleTapAction(message);
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_NONE) {
                 return false;
             }
@@ -2300,7 +2300,7 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return;
             }
-            var doubleTapAction = messageObject.isOutOwner() ? NaConfig.INSTANCE.getDoubleTapActionOut().Int() : NaConfig.INSTANCE.getDoubleTapAction().Int();
+            var doubleTapAction = getDoubleTapAction(messageObject);
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_NONE) {
                 return;
             }
@@ -2376,6 +2376,11 @@ public class ChatActivity extends BaseFragment implements
             }
         }
     };
+
+    private static int getDoubleTapAction(MessageObject message) {
+        boolean own = message.isOutOwner() || message.messageOwner != null && message.messageOwner.out && message.messageOwner.post;
+        return own ? NaConfig.INSTANCE.getDoubleTapActionOut().Int() : NaConfig.INSTANCE.getDoubleTapAction().Int();
+    }
 
     private boolean canSaveByDoubleTap(MessageObject message, boolean noforwards) {
         if (message == null || noforwards || message.isSponsored() || chatMode == MODE_SCHEDULED
