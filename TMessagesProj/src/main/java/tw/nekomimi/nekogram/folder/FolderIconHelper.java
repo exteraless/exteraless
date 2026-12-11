@@ -3,6 +3,8 @@ package tw.nekomimi.nekogram.folder;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.graphics.drawable.Drawable;
+
 import androidx.core.util.Pair;
 
 import org.telegram.messenger.MessagesController;
@@ -112,6 +114,13 @@ public class FolderIconHelper {
 
     public static int getIconWidth() {
         return dp(28);
+    }
+
+    public static void setTabIconBounds(Drawable icon, int size) {
+        int intrinsic = icon.getIntrinsicWidth();
+        int iconSize = intrinsic > 0 ? Math.min(size, intrinsic) : size;
+        int offset = (size - iconSize) / 2;
+        icon.setBounds(offset, offset, offset + iconSize, offset + iconSize);
     }
 
     public static int getPadding() {
