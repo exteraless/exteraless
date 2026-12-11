@@ -864,7 +864,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     selectedPaint.setStyle(Paint.Style.STROKE);
                     selectedPaint.setStrokeWidth(dp(1.33f));
                     selectedPaint.setColor(getThemedColor(Theme.key_featuredStickers_addButton));
-                    canvas.drawCircle(getWidth() / 2.0f, getHeight() / 2.0f, dp(16), selectedPaint);
+                    final float r = AppearanceConfig.getAvatarCorners(dp(32));
+                    AndroidUtilities.rectTmp.set(getWidth() / 2.0f - dp(16), getHeight() / 2.0f - dp(16), getWidth() / 2.0f + dp(16), getHeight() / 2.0f + dp(16));
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, selectedPaint);
                 }
                 super.dispatchDraw(canvas);
             }
