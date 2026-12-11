@@ -2655,7 +2655,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (!isSearchFieldVisible && (chatAvatarContainer == null || chatAvatarContainer.isAvatarCentered() && chatAvatarContainer.hasVisibleAvatar()) && menu != null && menu.isCenteredTitle()) {
             defaultMenuWidth = Math.max(defaultMenuWidth, dp(46));
         }
-        final int actionMenuWidth = Math.max(0, actionMode != null ? actionMode.getItemsWidth() - dp(1) - dp(1) : 0);
+        final int actionMenuWidth = Math.max(0, actionMode != null ? actionMode.getItemsWidth(true) - dp(1) - dp(1) : 0);
         final int searchMenuWidth = dp(46);
         final int width = /*isSearchFieldVisible ? searchMenuWidth :*/ (actionModeVisible ? actionMenuWidth : defaultMenuWidth);
 
