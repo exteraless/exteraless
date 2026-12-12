@@ -381,52 +381,85 @@ public class TranscribeHelper {
     }
 
     private static void extractAudio(String inputFilePath, String outputFilePath) throws IOException {
+        var outputFile = new File(outputFilePath);
+        var tempFile = new File(outputFilePath + ".tmp");
+        outputFile.delete();
+        tempFile.delete();
         var extractor = new MediaExtractor();
-        extractor.setDataSource(inputFilePath);
+        MediaMuxer muxer = null;
+        boolean done = false;
+        try {
+            extractor.setDataSource(inputFilePath);
 
-        MediaFormat audioFormat = null;
-        int audioTrackIndex = -1;
-        for (int i = 0; i < extractor.getTrackCount(); i++) {
-            var format = extractor.getTrackFormat(i);
-            var mime = format.getString(MediaFormat.KEY_MIME);
-            if (mime != null && mime.startsWith("audio/")) {
-                audioFormat = format;
-                audioTrackIndex = i;
-                break;
-            }
-        }
-
-        if (audioFormat == null) {
-            throw new IOException("No audio track found in " + inputFilePath);
-        }
-
-        var muxer = new MediaMuxer(outputFilePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-        var trackIndex = muxer.addTrack(audioFormat);
-        muxer.start();
-
-        extractor.selectTrack(audioTrackIndex);
-
-        var bufferInfo = new MediaCodec.BufferInfo();
-        var buffer = ByteBuffer.allocate(65536);
-
-        while (true) {
-            var sampleSize = extractor.readSampleData(buffer, 0);
-            if (sampleSize < 0) {
-                break;
+            MediaFormat audioFormat = null;
+            int audioTrackIndex = -1;
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                var format = extractor.getTrackFormat(i);
+                var mime = format.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("audio/")) {
+                    audioFormat = format;
+                    audioTrackIndex = i;
+                    break;
+                }
             }
 
-            bufferInfo.offset = 0;
-            bufferInfo.size = sampleSize;
-            bufferInfo.presentationTimeUs = extractor.getSampleTime();
-            bufferInfo.flags = 0;
+            if (audioFormat == null) {
+                throw new IOException("No audio track found in " + inputFilePath);
+            }
 
-            muxer.writeSampleData(trackIndex, buffer, bufferInfo);
-            extractor.advance();
+            muxer = new MediaMuxer(tempFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            var trackIndex = muxer.addTrack(audioFormat);
+            muxer.start();
+
+            extractor.selectTrack(audioTrackIndex);
+
+            var bufferInfo = new MediaCodec.BufferInfo();
+            var buffer = ByteBuffer.allocate(65536);
+
+            while (true) {
+                var sampleSize = extractor.readSampleData(buffer, 0);
+                if (sampleSize < 0) {
+                    break;
+                }
+
+                bufferInfo.offset = 0;
+                bufferInfo.size = sampleSize;
+                bufferInfo.presentationTimeUs = extractor.getSampleTime();
+                bufferInfo.flags = 0;
+
+                muxer.writeSampleData(trackIndex, buffer, bufferInfo);
+                extractor.advance();
+            }
+
+            muxer.stop();
+            done = true;
+        } finally {
+            if (muxer != null) {
+                try {
+                    muxer.release();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+            try {
+                extractor.release();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            if (!done) {
+                tempFile.delete();
+            }
         }
+        if (!tempFile.renameTo(outputFile)) {
+            tempFile.delete();
+            throw new IOException("Unable to move extracted audio to " + outputFilePath);
+        }
+    }
 
-        muxer.stop();
-        muxer.release();
-        extractor.release();
+    private static void deleteExtractedAudio(String audioPath, String sourcePath) {
+        if (audioPath != null && !audioPath.equals(sourcePath)) {
+            new File(audioPath).delete();
+        }
     }
 
     public static void sendRequest(String path, boolean video, BiConsumer<String, Exception> callback) {
@@ -497,45 +530,52 @@ public class TranscribeHelper {
             return;
         }
         executorService.submit(() -> {
-            String audioPath;
-            if (video) {
-                var audioFile = new File(path + ".m4a");
-                try {
-                    extractAudio(path, audioFile.getAbsolutePath());
-                } catch (IOException e) {
-                    FileLog.e(e);
-                }
-                audioPath = audioFile.exists() ? audioFile.getAbsolutePath() : path;
-            } else {
-                audioPath = path;
-            }
-
-            byte[] audioBytes;
             try {
-                audioBytes = Files.readAllBytes(new File(audioPath).toPath());
-            } catch (IOException e) {
-                callback.accept(null, e);
-                return;
-            }
-            String base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP);
-            String jsonBody = "{\"audio\":\"" + base64Audio + "\"}";
-
-            var client = getOkHttpClient();
-            var request = new Request.Builder()
-                    .url("https://api.cloudflare.com/client/v4/accounts/" + NaConfig.INSTANCE.getTranscribeProviderCfAccountID().String() + "/ai/run/@cf/openai/whisper-large-v3-turbo")
-                    .header("Authorization", "Bearer " + NaConfig.INSTANCE.getTranscribeProviderCfApiToken().String())
-                    .header("Content-Type", "application/json")
-                    .post(RequestBody.create(jsonBody, MediaType.get("application/json")));
-            try (var response = client.newCall(request.build()).execute()) {
-                var body = response.body().string();
-                var whisperResponse = gson.fromJson(body, WhisperResponse.class);
-                if (whisperResponse.success && whisperResponse.result != null) {
-                    callback.accept(whisperResponse.result.text, null);
+                String audioPath;
+                if (video) {
+                    var audioFile = new File(path + ".m4a");
+                    try {
+                        extractAudio(path, audioFile.getAbsolutePath());
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    audioPath = audioFile.exists() ? audioFile.getAbsolutePath() : path;
                 } else {
-                    var errors = whisperResponse.errors;
-                    callback.accept(null, new Exception(errors.size() == 1 ? errors.get(0).message : errors.toString()));
+                    audioPath = path;
+                }
+
+                byte[] audioBytes;
+                try {
+                    audioBytes = Files.readAllBytes(new File(audioPath).toPath());
+                } catch (IOException e) {
+                    callback.accept(null, e);
+                    return;
+                } finally {
+                    deleteExtractedAudio(audioPath, path);
+                }
+                String base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP);
+                String jsonBody = "{\"audio\":\"" + base64Audio + "\"}";
+
+                var client = getOkHttpClient();
+                var request = new Request.Builder()
+                        .url("https://api.cloudflare.com/client/v4/accounts/" + NaConfig.INSTANCE.getTranscribeProviderCfAccountID().String() + "/ai/run/@cf/openai/whisper-large-v3-turbo")
+                        .header("Authorization", "Bearer " + NaConfig.INSTANCE.getTranscribeProviderCfApiToken().String())
+                        .header("Content-Type", "application/json")
+                        .post(RequestBody.create(jsonBody, MediaType.get("application/json")));
+                try (var response = client.newCall(request.build()).execute()) {
+                    var body = response.body().string();
+                    var whisperResponse = gson.fromJson(body, WhisperResponse.class);
+                    if (whisperResponse.success && whisperResponse.result != null) {
+                        callback.accept(whisperResponse.result.text, null);
+                    } else {
+                        var errors = whisperResponse.errors;
+                        callback.accept(null, new Exception(errors.size() == 1 ? errors.get(0).message : errors.toString()));
+                    }
+                } catch (Exception e) {
+                    callback.accept(null, e);
                 }
             } catch (Exception e) {
+                FileLog.e(e);
                 callback.accept(null, e);
             }
         });
@@ -561,7 +601,7 @@ public class TranscribeHelper {
                     var audioFile = new File(path + ".m4a");
                     try {
                         extractAudio(path, audioFile.getAbsolutePath());
-                    } catch (IOException e) {
+                    } catch (Exception e) {
                         FileLog.e(e);
                     }
                     audioPath = audioFile.exists() ? audioFile.getAbsolutePath() : path;
@@ -569,10 +609,15 @@ public class TranscribeHelper {
                     audioPath = path;
                 }
                 File audioFile = new File(audioPath);
-                if (!audioFile.exists()) {
-                    throw new IOException("Audio file not found: " + audioPath);
+                byte[] audioBytes;
+                try {
+                    if (!audioFile.exists()) {
+                        throw new IOException("Audio file not found: " + audioPath);
+                    }
+                    audioBytes = Files.readAllBytes(audioFile.toPath());
+                } finally {
+                    deleteExtractedAudio(audioPath, path);
                 }
-                byte[] audioBytes = Files.readAllBytes(audioFile.toPath());
                 String base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP);
                 GeminiRequest.InlineData inlineData = new GeminiRequest.InlineData(video ? "audio/m4a" : "audio/ogg", base64Audio);
                 GeminiRequest.Part audioPart = new GeminiRequest.Part(null, inlineData);
@@ -651,7 +696,7 @@ public class TranscribeHelper {
                     var audioFile = new File(path + ".m4a");
                     try {
                         extractAudio(path, audioFile.getAbsolutePath());
-                    } catch (IOException e) {
+                    } catch (Exception e) {
                         FileLog.e("OpenAI Compatible: Audio extraction failed", e);
                     }
                     audioPathToUse = audioFile.exists() ? audioFile.getAbsolutePath() : path;
@@ -660,10 +705,15 @@ public class TranscribeHelper {
                 }
 
                 File audioFile = new File(audioPathToUse);
-                if (!audioFile.exists()) {
-                    throw new IOException("Audio file not found: " + audioPathToUse);
+                byte[] audioBytes;
+                try {
+                    if (!audioFile.exists()) {
+                        throw new IOException("Audio file not found: " + audioPathToUse);
+                    }
+                    audioBytes = Files.readAllBytes(audioFile.toPath());
+                } finally {
+                    deleteExtractedAudio(audioPathToUse, path);
                 }
-                byte[] audioBytes = Files.readAllBytes(audioFile.toPath());
                 String base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP);
 
                 List<String> modalities = null;

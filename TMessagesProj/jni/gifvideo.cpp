@@ -140,7 +140,7 @@ void custom_log(void *ptr, int level, const char* fmt, va_list vl){
     av_log_format_line(ptr, level, fmt, vl2, line, sizeof(line), &print_prefix);
     va_end(vl2);
 
-    LOGE(line);
+    LOGE("%s", line);
 }
 
 static enum AVPixelFormat get_format(AVCodecContext *ctx,
@@ -732,6 +732,63 @@ extern "C" JNIEXPORT void JNICALL Java_org_telegram_ui_Components_AnimatedFileNa
     }
 }
 
+static inline const libyuv::YuvConstants *yvuConstantsForFrame(AVFrame *frame) {
+    bool fullRange = frame->format == AV_PIX_FMT_YUVJ420P || frame->format == AV_PIX_FMT_YUVJ444P || frame->color_range == AVCOL_RANGE_JPEG;
+    switch (frame->colorspace) {
+        case AVCOL_SPC_BT709:
+            return fullRange ? &libyuv::kYvuF709Constants : &libyuv::kYvuH709Constants;
+        case AVCOL_SPC_BT2020_NCL:
+        case AVCOL_SPC_BT2020_CL:
+            return fullRange ? &libyuv::kYvuV2020Constants : &libyuv::kYvu2020Constants;
+        default:
+            return fullRange ? &libyuv::kYvuJPEGConstants : &libyuv::kYvuI601Constants;
+    }
+}
+
+static inline bool convertFrameWithLibyuv(AVFrame *frame, uint8_t *pixels, int32_t stride, int32_t width, int32_t height) {
+    switch (frame->format) {
+        case AV_PIX_FMT_YUV420P:
+        case AV_PIX_FMT_YUVJ420P:
+            return libyuv::I420ToARGBMatrix(
+                frame->data[0], frame->linesize[0],
+                frame->data[2], frame->linesize[2],
+                frame->data[1], frame->linesize[1],
+                pixels, stride,
+                yvuConstantsForFrame(frame),
+                width, height
+            ) == 0;
+        case AV_PIX_FMT_YUVA420P:
+            return libyuv::I420AlphaToARGBMatrix(
+                frame->data[0], frame->linesize[0],
+                frame->data[2], frame->linesize[2],
+                frame->data[1], frame->linesize[1],
+                frame->data[3], frame->linesize[3],
+                pixels, stride,
+                yvuConstantsForFrame(frame),
+                width, height,
+                1
+            ) == 0;
+        case AV_PIX_FMT_YUV444P:
+        case AV_PIX_FMT_YUVJ444P:
+            return libyuv::I444ToARGBMatrix(
+                frame->data[0], frame->linesize[0],
+                frame->data[2], frame->linesize[2],
+                frame->data[1], frame->linesize[1],
+                pixels, stride,
+                yvuConstantsForFrame(frame),
+                width, height
+            ) == 0;
+        case AV_PIX_FMT_BGRA:
+            return libyuv::ABGRToARGB(
+                frame->data[0], frame->linesize[0],
+                pixels, stride,
+                width, height
+            ) == 0;
+        default:
+            return false;
+    }
+}
+
 static inline void writeFrameToBitmap(JNIEnv *env, VideoInfo *info, AVFrame *frame, jintArray data, jobject bitmap) {
     if (env->IsSameObject(bitmap, NULL)) {
         push_time(env, info, frame, data);
@@ -774,8 +831,13 @@ static inline void writeFrameToBitmap(JNIEnv *env, VideoInfo *info, AVFrame *fra
         return;
     }
 
+    bool converted = false;
+    if (frame->width == bitmapWidth && frame->height == bitmapHeight) {
+        converted = convertFrameWithLibyuv(frame, (uint8_t *) pixels, bitmapStride, bitmapWidth, bitmapHeight);
+    }
+
     SwsContext* sws_ctx = nullptr;
-    if (frame->format > AV_PIX_FMT_NONE && frame->format < AV_PIX_FMT_NB && frame->format != AV_PIX_FMT_YUVA420P) {
+    if (!converted && frame->format > AV_PIX_FMT_NONE && frame->format < AV_PIX_FMT_NB && frame->format != AV_PIX_FMT_YUVA420P) {
         sws_ctx = info->sws_ctx_holder.get(
             frame->width,
             frame->height,
@@ -783,7 +845,7 @@ static inline void writeFrameToBitmap(JNIEnv *env, VideoInfo *info, AVFrame *fra
             bitmapWidth,
             bitmapHeight,
             AV_PIX_FMT_RGBA);
-    } else if (info->video_dec_ctx->pix_fmt > AV_PIX_FMT_NONE && info->video_dec_ctx->pix_fmt < AV_PIX_FMT_NB && frame->format != AV_PIX_FMT_YUVA420P) {
+    } else if (!converted && info->video_dec_ctx->pix_fmt > AV_PIX_FMT_NONE && info->video_dec_ctx->pix_fmt < AV_PIX_FMT_NB && frame->format != AV_PIX_FMT_YUVA420P) {
         sws_ctx = info->sws_ctx_holder.get(
             info->video_dec_ctx->width,
             info->video_dec_ctx->height,
@@ -807,61 +869,6 @@ static inline void writeFrameToBitmap(JNIEnv *env, VideoInfo *info, AVFrame *fra
             dst_data,
             dst_stride
         );
-    } else if (frame->width == bitmapWidth && frame->height == bitmapHeight) {
-        if (frame->format == AV_PIX_FMT_YUVA420P) {
-            libyuv::I420AlphaToARGBMatrix(
-                frame->data[0], frame->linesize[0],
-                frame->data[2], frame->linesize[2],
-                frame->data[1], frame->linesize[1],
-                frame->data[3], frame->linesize[3],
-                (uint8_t *) pixels,
-                bitmapStride,
-                &libyuv::kYvuI601Constants,
-                bitmapWidth,
-                bitmapHeight,
-                1
-            );
-        } else if (frame->format == AV_PIX_FMT_YUV444P) {
-            libyuv::H444ToARGB(
-                frame->data[0], frame->linesize[0],
-                frame->data[2], frame->linesize[2],
-                frame->data[1], frame->linesize[1],
-                (uint8_t *) pixels,
-                bitmapStride,
-                bitmapWidth,
-                bitmapHeight
-            );
-        } else if (frame->format == AV_PIX_FMT_YUV420P || frame->format == AV_PIX_FMT_YUVJ420P) {
-            if (frame->colorspace == AVColorSpace::AVCOL_SPC_BT709) {
-                libyuv::H420ToARGB(
-                    frame->data[0], frame->linesize[0],
-                    frame->data[2], frame->linesize[2],
-                    frame->data[1], frame->linesize[1],
-                    (uint8_t *) pixels,
-                    bitmapStride,
-                    bitmapWidth,
-                    bitmapHeight
-                );
-            } else {
-                libyuv::I420ToARGB(
-                    frame->data[0], frame->linesize[0],
-                    frame->data[2], frame->linesize[2],
-                    frame->data[1], frame->linesize[1],
-                    (uint8_t *) pixels,
-                    bitmapStride,
-                    bitmapWidth,
-                    bitmapHeight
-                );
-            }
-        } else if (frame->format == AV_PIX_FMT_BGRA) {
-            libyuv::ABGRToARGB(
-                frame->data[0], frame->linesize[0],
-                (uint8_t *) pixels,
-                bitmapStride,
-                bitmapWidth,
-                bitmapHeight
-            );
-        }
     } else if (sws_ctx != nullptr && ((intptr_t) pixels) % 16 != 0) {
         // fallback if pixels not aligned
         int alignedStride = FFALIGN(bitmapWidth * 4, 16);
@@ -995,8 +1002,9 @@ extern "C" JNIEXPORT jint JNICALL Java_org_telegram_ui_Components_AnimatedFileNa
     AVFrame *frame = info->reader->frame();
     if (bitmap != nullptr) {
         writeFrameToBitmap(env, info, frame, data, bitmap);
+    } else {
+        push_time(env, info, frame, data);
     }
-    push_time(env, info, frame, data);
     return 1;
 }
 

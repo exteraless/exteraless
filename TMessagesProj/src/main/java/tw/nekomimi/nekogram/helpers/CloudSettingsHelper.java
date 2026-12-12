@@ -22,6 +22,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -55,6 +56,7 @@ public class CloudSettingsHelper {
     private static final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekocloud", Context.MODE_PRIVATE);
     private final SparseArray<Long> cloudSyncedDate = new SparseArray<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private DispatchQueue cloudSettingsQueue;
     private long localSyncedDate = preferences.getLong("updated_at", -1);
     private boolean autoSync = preferences.getBoolean("auto_sync", false);
     private boolean includeApiKeys = preferences.getBoolean("include_api_keys", false);
@@ -295,15 +297,33 @@ public class CloudSettingsHelper {
         handler.postDelayed(cloudSyncRunnable, 1200);
     }
 
-    private void syncToCloud(Utilities.Callback2<Boolean, String> callback) {
-        try {
-            String settingsJson = SettingsBackupHelper.backupSettingsJson(true, 0, includeApiKeys);
-            String payload = gzipBase64Encode(settingsJson);
-            int numChunks = (int) Math.ceil((double) payload.length() / MAX_CHUNK_CHARS);
-            syncChunk(payload, 0, numChunks, MAX_CHUNK_CHARS, callback);
-        } catch (Exception error) {
-            callback.run(false, error.toString());
+    private synchronized DispatchQueue getCloudSettingsQueue() {
+        if (cloudSettingsQueue == null) {
+            cloudSettingsQueue = new DispatchQueue("cloudSettingsQueue");
         }
+        return cloudSettingsQueue;
+    }
+
+    private void syncToCloud(Utilities.Callback2<Boolean, String> callback) {
+        final boolean withApiKeys = includeApiKeys;
+        getCloudSettingsQueue().postRunnable(() -> {
+            final String payload;
+            try {
+                String settingsJson = SettingsBackupHelper.backupSettingsJson(true, 0, withApiKeys);
+                payload = gzipBase64Encode(settingsJson);
+            } catch (Exception error) {
+                AndroidUtilities.runOnUIThread(() -> callback.run(false, error.toString()));
+                return;
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    int numChunks = (int) Math.ceil((double) payload.length() / MAX_CHUNK_CHARS);
+                    syncChunk(payload, 0, numChunks, MAX_CHUNK_CHARS, callback);
+                } catch (Exception error) {
+                    callback.run(false, error.toString());
+                }
+            });
+        });
     }
 
     private void syncChunk(String setting, int index, int numChunks, int chunkSize, Utilities.Callback2<Boolean, String> callback) {
@@ -364,21 +384,26 @@ public class CloudSettingsHelper {
                     callback.run(false, chunksError);
                     return;
                 }
-                try {
-                    String json;
-                    if (SETTINGS_ENCODING_GZIP_BASE64_V1.equals(encoding)) {
-                        json = gzipBase64Decode(payload);
-                    } else {
-                        json = payload;
+                getCloudSettingsQueue().postRunnable(() -> {
+                    try {
+                        String json;
+                        if (SETTINGS_ENCODING_GZIP_BASE64_V1.equals(encoding)) {
+                            json = gzipBase64Decode(payload);
+                        } else {
+                            json = payload;
+                        }
+                        SettingsBackupHelper.importSettings(GsonUtil.toJsonObject(json));
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                        AndroidUtilities.runOnUIThread(() -> callback.run(false, e.getLocalizedMessage()));
+                        return;
                     }
-                    SettingsBackupHelper.importSettings(GsonUtil.toJsonObject(json));
-                    localSyncedDate = System.currentTimeMillis();
-                    preferences.edit().putLong("updated_at", localSyncedDate).apply();
-                    callback.run(true, null);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                    callback.run(false, e.getLocalizedMessage());
-                }
+                    AndroidUtilities.runOnUIThread(() -> {
+                        localSyncedDate = System.currentTimeMillis();
+                        preferences.edit().putLong("updated_at", localSyncedDate).apply();
+                        callback.run(true, null);
+                    });
+                });
             });
         });
     }

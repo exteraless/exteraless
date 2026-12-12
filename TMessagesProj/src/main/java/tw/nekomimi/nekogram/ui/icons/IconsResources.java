@@ -9,13 +9,10 @@ import androidx.annotation.Nullable;
 
 import app.exteraless.icons.IconPackManager;
 
-import xyz.nextalone.nagram.NaConfig;
-
 @SuppressLint("UseCompatLoadingForDrawables")
 public class IconsResources extends Resources {
 
     public static final int ICON_REPLACE_SOLAR = 1;
-    private int _iconsType = -1;
     private final LruCache<Long, Drawable.ConstantState> constantStates = new LruCache<>(300);
 
     public IconsResources(Resources resources) {
@@ -55,8 +52,7 @@ public class IconsResources extends Resources {
      */
     @Nullable
     public Drawable getOriginalDrawableForDensity(int id, int density, @Nullable Theme theme) {
-        int converted = getConversion(id);
-        long key = ((long) converted << 32) | (density & 0xffffffffL);
+        long key = ((long) id << 32) | (density & 0xffffffffL);
         Drawable.ConstantState state = constantStates.get(key);
         if (state != null) {
             return state.newDrawable(this).mutate();
@@ -65,30 +61,12 @@ public class IconsResources extends Resources {
         // super.getDrawable(...) звать нельзя — он внутри вызывает виртуальный
         // getDrawableForDensity, попадает обратно в наш override и уходит в рекурсию.
         // density == 0 базовый Resources трактует как «без переопределения плотности».
-        Drawable drawable = super.getDrawableForDensity(converted, density, theme);
+        Drawable drawable = super.getDrawableForDensity(id, density, theme);
         Drawable.ConstantState loaded = drawable != null ? drawable.getConstantState() : null;
         if (loaded == null || loaded.canApplyTheme()) {
             return drawable;
         }
         constantStates.put(key, loaded);
         return loaded.newDrawable(this).mutate();
-    }
-
-    private int getConversion(int icon) {
-        return getConversion(icon, -1);
-    }
-
-    private int getConversion(int icon, int forcedIconsType) {
-        if (_iconsType == -1) {
-            _iconsType = NaConfig.INSTANCE.getIconReplacements().Int();
-        }
-
-        int consideredIconsType = forcedIconsType == -1 ? _iconsType : forcedIconsType;
-
-        if (consideredIconsType == ICON_REPLACE_SOLAR) {
-            return SolarIcons.Companion.getConversion(icon);
-        }
-
-        return icon;
     }
 }

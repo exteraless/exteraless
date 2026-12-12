@@ -54,6 +54,13 @@ public final class PluginSinkGate {
      */
     private static final ThreadLocal<Boolean> INSIDE = new ThreadLocal<>();
 
+    private static final InheritableThreadLocal<Boolean> JAVA_STARTED = new InheritableThreadLocal<Boolean>() {
+        @Override
+        protected Boolean childValue(Boolean parentValue) {
+            return Boolean.TRUE;
+        }
+    };
+
     /**
      * Классы, недоступные плагину ни при каких разрешениях.
      *
@@ -1788,7 +1795,20 @@ public final class PluginSinkGate {
         INSIDE.remove();
     }
 
+    static void seedThreadOrigin() {
+        if (JAVA_STARTED.get() == null) {
+            JAVA_STARTED.set(Boolean.FALSE);
+        }
+    }
+
     private static boolean calledFromNative() {
+        Boolean javaStarted = JAVA_STARTED.get();
+        if (Boolean.TRUE.equals(javaStarted)) {
+            return false;
+        }
+        if (javaStarted == null) {
+            JAVA_STARTED.set(Boolean.FALSE);
+        }
         Thread thread = Thread.currentThread();
         if (thread.getClass() != Thread.class) {
             return false;

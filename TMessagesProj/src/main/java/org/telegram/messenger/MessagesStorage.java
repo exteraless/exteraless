@@ -2353,7 +2353,7 @@ public class MessagesStorage extends BaseController {
                 database.commitTransaction();
                 database.executeFast("PRAGMA journal_size_limit = 0").stepThis().dispose();
                 database.executeFast("VACUUM").stepThis().dispose();
-                database.executeFast("PRAGMA journal_size_limit = -1").stepThis().dispose();
+                database.executeFast("PRAGMA journal_size_limit = 10485760").stepThis().dispose();
 
                 getMessagesController().getTopicsController().databaseCleared();
                 AndroidUtilities.runOnUIThread(() -> {
@@ -2463,7 +2463,7 @@ public class MessagesStorage extends BaseController {
                 SQLiteCursor cursor = database.queryFinalized("SELECT did, pinned FROM topics WHERE did = " + dialogId + " AND topic_id = " + topic.id);
                 boolean exist = cursor.next();
                 if (exist) {
-                    pinnedValues.put(i, cursor.intValue(2));
+                    pinnedValues.put(i, cursor.intValue(1));
                 }
                 cursor.dispose();
                 cursor = null;
@@ -2531,7 +2531,7 @@ public class MessagesStorage extends BaseController {
                     SQLitePreparedStatement state_media_holes = database.executeFast("REPLACE INTO media_holes_topics VALUES(?, ?, ?, ?, ?)");
                     createFirstHoles(dialogId, state_holes, state_media_holes, topic.top_message, topicId);
                     state_holes.dispose();
-                    state_holes.dispose();
+                    state_media_holes.dispose();
                 }
             }
             resetAllUnreadCounters(false);
@@ -2645,6 +2645,7 @@ public class MessagesStorage extends BaseController {
         storageQueue.postRunnable(() -> {
             ArrayList<TLRPC.TL_forumTopic> topics = null;
             SQLiteCursor cursor = null;
+            SQLiteCursor cursor2 = null;
             try {
                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT top_message, data, topic_message, unread_count, max_read_id, unread_mentions, unread_reactions, read_outbox, pinned, total_messages_count, nopaid_messages_exception, unread_poll_votes FROM topics WHERE did = %d ORDER BY pinned ASC", dialogId));
 
@@ -2700,7 +2701,7 @@ public class MessagesStorage extends BaseController {
 
 
                 if (topics != null && !topics.isEmpty()) {
-                    SQLiteCursor cursor2 = database.queryFinalized("SELECT mid, data, replydata FROM messages_v2 WHERE uid = " + dialogId + " AND mid IN (" + TextUtils.join(",", topMessageIds) + ")");
+                    cursor2 = database.queryFinalized("SELECT mid, data, replydata FROM messages_v2 WHERE uid = " + dialogId + " AND mid IN (" + TextUtils.join(",", topMessageIds) + ")");
                     while (cursor2.next()) {
                         int messageId = cursor2.intValue(0);
                         NativeByteBuffer data = cursor2.byteBufferValue(1);
@@ -2745,6 +2746,7 @@ public class MessagesStorage extends BaseController {
                     }
 
                     cursor2.dispose();
+                    cursor2 = null;
                     if (!topMessageIds.isEmpty()) {
                         cursor2 = database.queryFinalized("SELECT mid, data FROM messages_topics WHERE uid = " + dialogId + " AND mid IN (" + TextUtils.join(",", topMessageIds) + ")");
                         try {
@@ -2772,6 +2774,8 @@ public class MessagesStorage extends BaseController {
                         } catch (Exception e) {
                             checkSQLException(e);
                         }
+                        cursor2.dispose();
+                        cursor2 = null;
                     }
                     for (TLRPC.TL_forumTopic topic : topics) {
                         long fromId = DialogObject.getPeerDialogId(topic.from_id);
@@ -2818,6 +2822,9 @@ public class MessagesStorage extends BaseController {
                 if (cursor != null) {
                     cursor.dispose();
                 }
+                if (cursor2 != null) {
+                    cursor2.dispose();
+                }
             }
             callback.accept(topics);
         });
@@ -2827,6 +2834,8 @@ public class MessagesStorage extends BaseController {
         if (topics == null) {
             return;
         }
+        SQLiteCursor cursor = null;
+        NativeByteBuffer data = null;
         try {
             LongSparseArray<ArrayList<TopicsController.TopicUpdate>> topicsByGroupedId = new LongSparseArray<>();
 
@@ -2847,21 +2856,24 @@ public class MessagesStorage extends BaseController {
             for (int i = 0; i < topicsByGroupedId.size(); i++) {
                 long groupId = topicsByGroupedId.keyAt(i);
                 ArrayList<TopicsController.TopicUpdate> topicsToUpdate = topicsByGroupedId.valueAt(i);
-                SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %s AND group_id = %s ORDER BY +date DESC, +mid DESC", topicsToUpdate.get(0).dialogId, groupId));
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %s AND group_id = %s ORDER BY +date DESC, +mid DESC", topicsToUpdate.get(0).dialogId, groupId));
 
                 ArrayList<MessageObject> messageObjects = null;
                 while (cursor.next()) {
-                    NativeByteBuffer data = cursor.byteBufferValue(0);
+                    data = cursor.byteBufferValue(0);
                     TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                     if (message != null) {
                         message.readAttachPath(data, UserConfig.getInstance(currentAccount).clientUserId);
                     }
+                    data.reuse();
+                    data = null;
                     if (messageObjects == null) {
                         messageObjects = new ArrayList<>();
                     }
                     messageObjects.add(new MessageObject(currentAccount, message, false, false));
                 }
                 cursor.dispose();
+                cursor = null;
                 for (int k = 0; k < topicsToUpdate.size(); k++) {
                     topicsToUpdate.get(k).groupedMessages = messageObjects;
                 }
@@ -2869,6 +2881,13 @@ public class MessagesStorage extends BaseController {
             }
         } catch (Throwable e) {
             checkSQLException(e);
+        } finally {
+            if (data != null) {
+                data.reuse();
+            }
+            if (cursor != null) {
+                cursor.dispose();
+            }
         }
     }
 
@@ -2876,6 +2895,8 @@ public class MessagesStorage extends BaseController {
         if (topics == null) {
             return;
         }
+        SQLiteCursor cursor = null;
+        NativeByteBuffer data = null;
         try {
 
             LongSparseArray<ArrayList<TLRPC.TL_forumTopic>> topicsByGroupedId = new LongSparseArray<>();
@@ -2897,21 +2918,24 @@ public class MessagesStorage extends BaseController {
             for (int i = 0; i < topicsByGroupedId.size(); i++) {
                 long groupId = topicsByGroupedId.keyAt(i);
                 ArrayList<TLRPC.TL_forumTopic> topicsToUpdate = topicsByGroupedId.valueAt(i);
-                SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %s AND group_id = %s ORDER BY +date DESC, +mid DESC", dialogId, groupId));
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %s AND group_id = %s ORDER BY +date DESC, +mid DESC", dialogId, groupId));
 
                 ArrayList<MessageObject> messageObjects = null;
                 while (cursor.next()) {
-                    NativeByteBuffer data = cursor.byteBufferValue(0);
+                    data = cursor.byteBufferValue(0);
                     TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                     if (message != null) {
                         message.readAttachPath(data, UserConfig.getInstance(currentAccount).clientUserId);
                     }
+                    data.reuse();
+                    data = null;
                     if (messageObjects == null) {
                         messageObjects = new ArrayList<>();
                     }
                     messageObjects.add(new MessageObject(currentAccount, message, false, false));
                 }
                 cursor.dispose();
+                cursor = null;
                 for (int k = 0; k < topicsToUpdate.size(); k++) {
                     topicsToUpdate.get(k).groupedMessages = messageObjects;
                 }
@@ -2919,6 +2943,13 @@ public class MessagesStorage extends BaseController {
             }
         } catch (Throwable e) {
             checkSQLException(e);
+        } finally {
+            if (data != null) {
+                data.reuse();
+            }
+            if (cursor != null) {
+                cursor.dispose();
+            }
         }
 
     }
@@ -13427,7 +13458,7 @@ public class MessagesStorage extends BaseController {
                 }
                 if (withTransaction) {
                     database.beginTransaction();
-                    databaseInTransaction = false;
+                    databaseInTransaction = true;
                 }
                 LongSparseArray<TLRPC.Message> messagesMap = new LongSparseArray<>();
                 LongSparseIntArray messagesCounts = new LongSparseIntArray();
@@ -14587,6 +14618,7 @@ public class MessagesStorage extends BaseController {
                 state_topics_update.dispose();
             }
             if (cursor != null) {
+                cursor.dispose();
                 cursor = null;
             }
             if (reportMessagesDelivery != null) {
@@ -15063,36 +15095,16 @@ public class MessagesStorage extends BaseController {
     }
 
     public void markMessageAsSendErrorWithParams(TLRPC.Message msg, long errorAllowedPriceStars, long errorNewPriceStars) {
-        final long selfId = getUserConfig().getClientUserId();
         storageQueue.postRunnable(() -> {
-            SQLiteCursor cursor = null;
             try {
                 final long messageId = msg.id;
                 final long dialogId = MessageObject.getDialogId(msg);
                 for (int i = 0; i < 2; ++i) {
                     final String table = i == 0 ? "messages_v2" : "messages_topics";
-
-                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE mid = %d AND uid = %d LIMIT 1", messageId, dialogId));
-                    if (cursor.next()) {
-                        NativeByteBuffer data = cursor.byteBufferValue(0);
-                        if (data != null) {
-                            TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-                            message.readAttachPath(data, selfId);
-                            data.reuse();
-
-
-                        }
-                    }
-
-                    database.executeFast(String.format(Locale.US, "UPDATE "+table+" SET send_state = 2 WHERE mid = %d AND uid = %d", messageId, dialogId)).stepThis().dispose();
                     database.executeFast(String.format(Locale.US, "UPDATE "+table+" SET send_state = 2 WHERE mid = %d AND uid = %d", messageId, dialogId)).stepThis().dispose();
                 }
             } catch (Exception e) {
                 checkSQLException(e);
-            } finally {
-                if (cursor != null) {
-                    cursor.dispose();
-                }
             }
         });
     }
@@ -15790,6 +15802,7 @@ public class MessagesStorage extends BaseController {
                     // save deleted messages from encrypted chats
                     if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
                         var ayuMessagesController = AyuMessagesController.getInstance();
+                        ArrayList<AyuSavePreferences> ayuPrefsList = new ArrayList<>();
                         for (int a = 0, N = dialogs.size(); a < N; a++) {
                             long dialogId = dialogs.keyAt(a);
                             ArrayList<Integer> mids = dialogs.valueAt(a);
@@ -15799,10 +15812,11 @@ public class MessagesStorage extends BaseController {
                                     msg.dialog_id = dialogId;
                                     var prefs = new AyuSavePreferences(msg, currentAccount);
                                     prefs.setDialogId(dialogId);
-                                    ayuMessagesController.onMessageDeleted(prefs, true);
+                                    ayuPrefsList.add(prefs);
                                 }
                             }
                         }
+                        ayuMessagesController.onMessagesDeleted(ayuPrefsList);
                     }
                     for (int a = 0, N = dialogs.size(); a < N; a++) {
                         long dialogId = dialogs.keyAt(a);
@@ -17999,6 +18013,8 @@ public class MessagesStorage extends BaseController {
                     }
                     state_media.dispose();
                     state_media = null;
+                    state_media_topics.dispose();
+                    state_media_topics = null;
                     if (state_webpage != null) {
                         state_webpage.dispose();
                         state_webpage = null;
@@ -18070,6 +18086,9 @@ public class MessagesStorage extends BaseController {
                 }
                 if (state_media != null) {
                     state_media.dispose();
+                }
+                if (state_media_topics != null) {
+                    state_media_topics.dispose();
                 }
                 if (state_polls != null) {
                     state_polls.dispose();

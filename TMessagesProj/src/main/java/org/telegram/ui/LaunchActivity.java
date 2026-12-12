@@ -7405,12 +7405,19 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
-        app.exteraless.icons.picker.IconPickerController.onDestroy();
+        if (instance == this) {
+            app.exteraless.icons.picker.IconPickerController.onDestroy();
+        }
         app.exteraless.plugins.PluginsController.getInstance().executeOnAppEvent(app.exteraless.plugins.PluginsConstants.EVENT_APP_STOP);
         GramWalletStorageAuth.onActivityDestroyed(this);
         PipCoordinator.getInstance().onActivityDestroy(this);
-        isActive = false;
         activeInstanceCount--;
+        if (instance == this || activeInstanceCount <= 0) {
+            isActive = false;
+        }
+        if (staticInstanceForAlerts == this) {
+            staticInstanceForAlerts = null;
+        }
         if (debugThemeReceiver != null) {
             unregisterReceiver(debugThemeReceiver);
             debugThemeReceiver = null;
@@ -7460,8 +7467,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         VideoAds.dropCache();
 
+        clearFragments();
         if (instance == this) {
-            clearFragments();
             instance = null;
         }
         super.onDestroy();

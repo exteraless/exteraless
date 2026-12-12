@@ -175,7 +175,12 @@ public class PluginsActivity extends BaseFragment {
         PluginsController controller = PluginsController.getInstance();
         if (rescan && controller.isEngineEnabled()) {
             // Движок стартует асинхронно; rescan сам выйдет, если он ещё не поднялся.
-            controller.rescanPlugins();
+            controller.rescanPlugins(() -> {
+                if (!isFinished && fragmentView != null) {
+                    refreshPlugins(false);
+                    updateRows();
+                }
+            });
         }
         plugins.clear();
         plugins.addAll(controller.getPluginsSnapshot());
@@ -836,7 +841,7 @@ public class PluginsActivity extends BaseFragment {
         updateRows();
         if (PluginsController.getInstance().isEngineEnabled()) {
             PluginsController.getInstance().rescanPlugins(() -> {
-                if (fragmentView == null) {
+                if (isFinished || fragmentView == null) {
                     return;
                 }
                 refreshPlugins(false);

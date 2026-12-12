@@ -459,6 +459,7 @@ extern "C" JNIEXPORT jobjectArray Java_org_telegram_messenger_MrzRecognizer_bina
 	}
 
 	std::vector<jobjectArray> result;
+	bool failed=false;
 	jclass rectClass=env->FindClass("android/graphics/Rect");
 	jmethodID rectConstructor=env->GetMethodID(rectClass, "<init>", "(IIII)V");
 	// using the areas found above, do the same thing but horizontally and between them in an attempt to ultimately find the bounds of the MRZ characters
@@ -508,6 +509,9 @@ extern "C" JNIEXPORT jobjectArray Java_org_telegram_messenger_MrzRecognizer_bina
 							break;
 						}else{
 							// restart the search because now we've (hopefully) found the real padding
+							for(jobject rect : rects){
+								env->DeleteLocalRef(rect);
+							}
 							rects.erase(rects.begin(), rects.end());
 						}
 					}
@@ -543,14 +547,26 @@ extern "C" JNIEXPORT jobjectArray Java_org_telegram_messenger_MrzRecognizer_bina
 							continue;
 						if(rects.size()<44){
 							jobject rect=env->NewObject(rectClass, rectConstructor, h->second, top, nextH->first, bottom);
+							if(rect==NULL){
+								failed=true;
+								break;
+							}
 							rects.push_back(rect);
 						}
 					}
 				}
-				jobjectArray lineArray=env->NewObjectArray(static_cast<jsize>(rects.size()), rectClass, NULL);
+				jobjectArray lineArray=failed ? NULL : env->NewObjectArray(static_cast<jsize>(rects.size()), rectClass, NULL);
+				if(lineArray==NULL){
+					for(jobject rect : rects){
+						env->DeleteLocalRef(rect);
+					}
+					failed=true;
+					break;
+				}
 				int i=0;
 				for(std::vector<jobject>::iterator r=rects.begin();r!=rects.end();++r){
 					env->SetObjectArrayElement(lineArray, i, *r);
+					env->DeleteLocalRef(*r);
 					i++;
 				}
 				result.push_back(lineArray);
@@ -563,14 +579,20 @@ extern "C" JNIEXPORT jobjectArray Java_org_telegram_messenger_MrzRecognizer_bina
 
 	AndroidBitmap_unlockPixels(env, inBmp);
 	AndroidBitmap_unlockPixels(env, outBmp);
+	env->DeleteLocalRef(rectClass);
 
-	if(result.empty())
-		return NULL;
-
-	jobjectArray resultArray=env->NewObjectArray(static_cast<jsize>(result.size()), env->GetObjectClass(result[0]), NULL);
+	jobjectArray resultArray=NULL;
+	if(!failed && !result.empty()){
+		jclass lineArrayClass=env->GetObjectClass(result[0]);
+		resultArray=env->NewObjectArray(static_cast<jsize>(result.size()), lineArrayClass, NULL);
+		env->DeleteLocalRef(lineArrayClass);
+	}
 	int i=0;
 	for(std::vector<jobjectArray>::iterator a=result.begin();a!=result.end();++a){
-		env->SetObjectArrayElement(resultArray, static_cast<jsize>(result.size()-i-1), *a);
+		if(resultArray!=NULL){
+			env->SetObjectArrayElement(resultArray, static_cast<jsize>(result.size()-i-1), *a);
+		}
+		env->DeleteLocalRef(*a);
 		i++;
 	}
 	return resultArray;
@@ -617,6 +639,7 @@ extern "C" JNIEXPORT jstring Java_org_telegram_messenger_MrzRecognizer_performRe
 		if(row!=numRows-1)
 			res+="\n";
 	}
+	AndroidBitmap_unlockPixels(env, bitmap);
 	genann_free(ann);
 	return env->NewStringUTF(res.c_str());
 }

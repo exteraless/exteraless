@@ -1208,6 +1208,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private boolean manualRecording;
     private Timer progressTimer = null;
     private final Object progressTimerSync = new Object();
+    private static final long SAVE_POSITION_INTERVAL = 5000;
     private boolean downloadingCurrentMessage;
     private boolean playMusicAgain;
     private PlaylistGlobalSearchParams playlistGlobalSearchParams;
@@ -1669,6 +1670,34 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         return videoPlayer;
     }
 
+    private static void savePlaybackPosition(String key, float value) {
+        Utilities.globalQueue.postRunnable(() -> {
+            SharedPreferences.Editor editor = ApplicationLoader.applicationContext.getSharedPreferences("media_saved_pos", Activity.MODE_PRIVATE).edit();
+            editor.putFloat(key, value).apply();
+        });
+    }
+
+    private void syncProgressBeforePause() {
+        if (audioPlayer == null || playingMessageObject == null || seekToProgressPending != 0) {
+            return;
+        }
+        long duration = audioPlayer.getDuration();
+        long progress = audioPlayer.getCurrentPosition();
+        if (duration <= 0 || duration == C.TIME_UNSET || progress < 0) {
+            return;
+        }
+        float value = Math.min(1f, progress / (float) duration);
+        lastProgress = progress;
+        playingMessageObject.audioProgress = value;
+        playingMessageObject.audioProgressSec = (int) (progress / 1000);
+        playingMessageObject.audioPositionMs = progress;
+        playingMessageObject.audioDurationMs = duration;
+        if (shouldSavePositionForCurrentAudio != null) {
+            lastSaveTime = SystemClock.elapsedRealtime();
+            savePlaybackPosition(shouldSavePositionForCurrentAudio, value);
+        }
+    }
+
     private void startProgressTimer(final MessageObject currentPlayingMessageObject) {
         synchronized (progressTimerSync) {
             if (progressTimer != null) {
@@ -1721,13 +1750,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                     currentPlayingMessageObject.audioPositionMs = lastProgress;
                                     currentPlayingMessageObject.audioDurationMs = duration;
                                     currentPlayingMessageObject.bufferedProgress = bufferedValue;
-                                    if (value >= 0 && shouldSavePositionForCurrentAudio != null && SystemClock.elapsedRealtime() - lastSaveTime >= 1000) {
-                                        final String saveFor = shouldSavePositionForCurrentAudio;
+                                    if (value >= 0 && shouldSavePositionForCurrentAudio != null && SystemClock.elapsedRealtime() - lastSaveTime >= SAVE_POSITION_INTERVAL) {
                                         lastSaveTime = SystemClock.elapsedRealtime();
-                                        Utilities.globalQueue.postRunnable(() -> {
-                                            SharedPreferences.Editor editor = ApplicationLoader.applicationContext.getSharedPreferences("media_saved_pos", Activity.MODE_PRIVATE).edit();
-                                            editor.putFloat(saveFor, value).commit();
-                                        });
+                                        savePlaybackPosition(shouldSavePositionForCurrentAudio, value);
                                     }
                                     NotificationCenter.getInstance(currentPlayingMessageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingProgressDidChanged, currentPlayingMessageObject.getId(), value);
                                 } catch (Exception e) {
@@ -4016,7 +4041,15 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         if (tag != playerNum) {
                             return;
                         }
-                        if (playbackState == ExoPlayer.STATE_ENDED || (playbackState == ExoPlayer.STATE_IDLE || playbackState == ExoPlayer.STATE_BUFFERING) && playWhenReady && messageObject.audioProgress >= 0.999f) {
+                        float stateProgress = messageObject.audioProgress;
+                        if (playbackState != ExoPlayer.STATE_ENDED && (playbackState == ExoPlayer.STATE_IDLE || playbackState == ExoPlayer.STATE_BUFFERING) && playWhenReady && audioPlayer != null && seekToProgressPending == 0) {
+                            long stateDuration = audioPlayer.getDuration();
+                            long statePosition = audioPlayer.getCurrentPosition();
+                            if (stateDuration > 0 && stateDuration != C.TIME_UNSET && statePosition >= 0) {
+                                stateProgress = Math.max(stateProgress, statePosition / (float) stateDuration);
+                            }
+                        }
+                        if (playbackState == ExoPlayer.STATE_ENDED || (playbackState == ExoPlayer.STATE_IDLE || playbackState == ExoPlayer.STATE_BUFFERING) && playWhenReady && stateProgress >= 0.999f) {
                             messageObject.audioProgress = 1f;
                             NotificationCenter.getInstance(messageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingProgressDidChanged, messageObject.getId(), 0);
                             final boolean restored = restoreMusicPlaylistState();
@@ -4062,6 +4095,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
                     @Override
                     public boolean needUpdate() {
+                        if (ApplicationLoader.mainInterfacePaused || !ApplicationLoader.isScreenOn) {
+                            return false;
+                        }
                         return Theme.getCurrentAudiVisualizerDrawable().getParentView() != null;
                     }
                 });
@@ -4496,6 +4532,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             return false;
         }
         stopProgressTimer();
+        syncProgressBeforePause();
         try {
             if (audioPlayer != null) {
                 if (smoothFade && !CastSync.isActive() && !playingMessageObject.isVoice() && (playingMessageObject.getDuration() * (1f - playingMessageObject.audioProgress) > 1) && LaunchActivity.isResumed) {
@@ -7268,20 +7305,23 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
      * Some encoders(e.g. OMX.Exynos) can forcibly raise bitrate during encoder initialization.
      */
     public static int extractRealEncoderBitrate(int width, int height, int bitrate, boolean tryHevc) {
-        String cacheKey = width + "" + height + "" + bitrate;
+        String cacheKey = width + "x" + height + "_" + bitrate + "_" + (tryHevc ? 1 : 0);
         Integer cachedBitrate = cachedEncoderBitrates.get(cacheKey);
         if (cachedBitrate != null) return cachedBitrate;
+        MediaCodec encoder = null;
         try {
-            MediaCodec encoder = null;
+            String mime = MediaController.VIDEO_MIME_TYPE;
             if (tryHevc) {
                 try {
                     encoder = MediaCodec.createEncoderByType("video/hevc");
+                    mime = "video/hevc";
                 } catch (Exception ignore) {}
             }
             if (encoder == null) {
                 encoder = MediaCodec.createEncoderByType(MediaController.VIDEO_MIME_TYPE);
+                mime = MediaController.VIDEO_MIME_TYPE;
             }
-            MediaFormat outputFormat = MediaFormat.createVideoFormat(MediaController.VIDEO_MIME_TYPE, width, height);
+            MediaFormat outputFormat = MediaFormat.createVideoFormat(mime, width, height);
             outputFormat.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
             outputFormat.setInteger("max-bitrate", bitrate);
             outputFormat.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
@@ -7290,10 +7330,16 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             encoder.configure(outputFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
             int encoderBitrate = (int) (encoder.getOutputFormat().getInteger(MediaFormat.KEY_BIT_RATE));
             cachedEncoderBitrates.put(cacheKey, encoderBitrate);
-            encoder.release();
             return encoderBitrate;
         } catch (Exception e) {
+            cachedEncoderBitrates.put(cacheKey, bitrate);
             return bitrate;
+        } finally {
+            if (encoder != null) {
+                try {
+                    encoder.release();
+                } catch (Exception ignore) {}
+            }
         }
     }
 

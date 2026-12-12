@@ -35,15 +35,29 @@ import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider;
 import org.osmdroid.views.overlay.mylocation.IMyLocationProvider;
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 
 public class OSMDroidMapsProvider implements IMapsProvider {
 
+    private static boolean configured;
+
+    private static synchronized void ensureConfigured() {
+        if (configured) {
+            return;
+        }
+        org.osmdroid.config.Configuration.getInstance().setUserAgentValue("exteraless/" + BuildConfig.VERSION_NAME + " (+https://github.com/exteraless/exteraless)");
+        final File osmdroidBasePath = new File(ApplicationLoader.applicationContext.getCacheDir(), "osmdroid");
+        org.osmdroid.config.Configuration.getInstance().setOsmdroidBasePath(osmdroidBasePath);
+        org.osmdroid.config.Configuration.getInstance().setOsmdroidTileCache(new File(osmdroidBasePath, "tiles"));
+        configured = true;
+    }
+
     @Override
     public void initializeMaps(Context context) {
-
+        ensureConfigured();
     }
 
     @Override
@@ -127,6 +141,7 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         private Runnable onLayoutListener;
 
         private OSMDroidMapView(Context context) {
+            ensureConfigured();
             mapView = new MapView(context) {
                 @Override
                 public boolean dispatchTouchEvent(MotionEvent ev) {

@@ -29,6 +29,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_wallet;
 
 import java.io.InputStream;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
@@ -39,22 +40,29 @@ public class BillingUtilities {
 
     @SuppressWarnings("ConstantConditions")
     public static void extractCurrencyExp(Map<String, Integer> currencyExpMap) {
-        if (!currencyExpMap.isEmpty()) {
-            return;
-        }
-        try {
-            Context ctx = ApplicationLoader.applicationContext;
-            InputStream in = ctx.getAssets().open(CURRENCY_FILE);
-            JSONObject obj = new JSONObject(new String(Util.toByteArray(in), Charsets.UTF_8));
-            Iterator<String> it = obj.keys();
-            while (it.hasNext()) {
-                String key = it.next();
-                JSONObject currency = obj.optJSONObject(key);
-                currencyExpMap.put(key, currency.optInt(CURRENCY_EXP));
+        synchronized (currencyExpMap) {
+            if (!currencyExpMap.isEmpty()) {
+                return;
             }
-            in.close();
-        } catch (Exception e) {
-            FileLog.e(e);
+            Context ctx = ApplicationLoader.applicationContext;
+            if (ctx == null) {
+                return;
+            }
+            try (InputStream in = ctx.getAssets().open(CURRENCY_FILE)) {
+                JSONObject obj = new JSONObject(new String(Util.toByteArray(in), Charsets.UTF_8));
+                Map<String, Integer> parsed = new HashMap<>();
+                Iterator<String> it = obj.keys();
+                while (it.hasNext()) {
+                    String key = it.next();
+                    JSONObject currency = obj.optJSONObject(key);
+                    if (currency != null) {
+                        parsed.put(key, currency.optInt(CURRENCY_EXP));
+                    }
+                }
+                currencyExpMap.putAll(parsed);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
         }
     }
 

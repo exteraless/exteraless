@@ -19,7 +19,6 @@ import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
-import org.telegram.messenger.Utilities;
 import org.telegram.messenger.secretmedia.EncryptedFileInputStream;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLObject;
@@ -840,7 +839,7 @@ public abstract class AyuMessageUtils {
                 String attachmentsPath = AyuMessagesController.attachmentsPath.getAbsolutePath();
                 if (from.exists() && !from.getAbsolutePath().startsWith(attachmentsPath)) {
                     File to = new File(attachmentsPath, baseName);
-                    Utilities.globalQueue.postRunnable(() -> {
+                    AyuMessagesController.ayuIoQueue.postRunnable(() -> {
                         File result = processAttachment(from, to);
                         File resolved;
                         if (result != null && !"/".equals(result.getAbsolutePath()) && result.exists()) {
@@ -864,7 +863,7 @@ public abstract class AyuMessageUtils {
             if (found != null) {
                 // update mediaPath in db when we discover an attachments copy
                 final String newPath = found.getAbsolutePath();
-                Utilities.globalQueue.postRunnable(() -> AyuMessagesController.getInstance().updateMediaPath(userId, dialogId, messageId, newPath));
+                AyuMessagesController.ayuIoQueue.postRunnable(() -> AyuMessagesController.getInstance().updateMediaPath(userId, dialogId, messageId, newPath));
                 return newPath;
             }
         } catch (Exception e) {

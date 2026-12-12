@@ -158,6 +158,13 @@ public abstract class CameraZoomSliderView extends View {
     private final RectF rulerTouchBounds = new RectF();
     private final RectF selectorBounds = new RectF();
     private final RectF bubbleBounds = new RectF();
+    private LinearGradient edgeFadeGradient;
+    private float edgeFadeLeft = Float.NaN;
+    private float edgeFadeRight = Float.NaN;
+    private final float[] bubbleCacheValues = {Float.NaN, Float.NaN};
+    private final String[] bubbleCacheTexts = new String[2];
+    private Locale bubbleCacheLocale;
+    private int bubbleCacheNext;
 
     private final SparseArray<String> primaryLabels = new SparseArray<>();
     private final int touchSlop;
@@ -448,7 +455,25 @@ public abstract class CameraZoomSliderView extends View {
     }
 
     private String formatBubble(float value) {
-        return formatZoomNumber(value) + "×";
+        final Locale locale = Locale.getDefault();
+        if (!locale.equals(bubbleCacheLocale)) {
+            bubbleCacheLocale = locale;
+            bubbleCacheValues[0] = Float.NaN;
+            bubbleCacheValues[1] = Float.NaN;
+            bubbleCacheTexts[0] = null;
+            bubbleCacheTexts[1] = null;
+        }
+        final float normalized = normalizeDisplayZoom(value);
+        for (int i = 0; i < 2; i++) {
+            if (bubbleCacheValues[i] == normalized && bubbleCacheTexts[i] != null) {
+                return bubbleCacheTexts[i];
+            }
+        }
+        final String text = formatZoomNumber(value) + "×";
+        bubbleCacheValues[bubbleCacheNext] = normalized;
+        bubbleCacheTexts[bubbleCacheNext] = text;
+        bubbleCacheNext = 1 - bubbleCacheNext;
+        return text;
     }
 
     private String formatRuler(float value) {
@@ -570,17 +595,28 @@ public abstract class CameraZoomSliderView extends View {
             && drawPillBackground(canvas, controlBounds, AndroidUtilities.dp(24f));
         final float compactAlpha = clamp(1f - expandedProgress, 0f, 1f);
         final float expandedAlpha = clamp(expandedProgress, 0f, 1f);
-        final int layer = canvas.saveLayer(0f, 0f, getWidth(), getHeight(), null);
+        final float contentTop = Math.max(0f, controlBounds.top - AndroidUtilities.dp(8f) - getBubbleHeight() - AndroidUtilities.dp(1f));
+        final int layer = canvas.saveLayer(0f, contentTop, getWidth(), getHeight(), null);
         if (compactAlpha > 0.001f) {
-            final int save = canvas.saveLayerAlpha(0f, 0f, getWidth(), getHeight(), Math.round(compactAlpha * 255f));
+            final int compactLayerAlpha = Math.round(compactAlpha * 255f);
+            final int save = compactLayerAlpha < 255
+                ? canvas.saveLayerAlpha(0f, compactBounds.top, getWidth(), compactBounds.bottom, compactLayerAlpha)
+                : -1;
             drawToggleRow(canvas, 1f);
-            canvas.restoreToCount(save);
+            if (save != -1) {
+                canvas.restoreToCount(save);
+            }
         }
         if (expandedAlpha > 0.001f) {
-            final int save = canvas.saveLayerAlpha(0f, 0f, getWidth(), getHeight(), Math.round(expandedAlpha * 255f));
+            final int expandedLayerAlpha = Math.round(expandedAlpha * 255f);
+            final int save = expandedLayerAlpha < 255
+                ? canvas.saveLayerAlpha(0f, contentTop, getWidth(), Math.max(controlBounds.bottom, rulerBounds.bottom), expandedLayerAlpha)
+                : -1;
             drawBubble(canvas, 1f);
             drawRuler(canvas, 1f);
-            canvas.restoreToCount(save);
+            if (save != -1) {
+                canvas.restoreToCount(save);
+            }
         }
         if (!pillDrawn) {
             drawProtectionBackground(canvas);
@@ -666,9 +702,14 @@ public abstract class CameraZoomSliderView extends View {
         markerPaint.setStrokeWidth(AndroidUtilities.dp(4f));
         canvas.drawLine(centerX, markerBottom - AndroidUtilities.dp(12f), centerX, markerBottom, markerPaint);
 
-        edgeFadePaint.setShader(new LinearGradient(rulerBounds.left, 0f, rulerBounds.right, 0f,
-            new int[]{0x33000000, 0xff000000, 0xff000000, 0x33000000},
-            new float[]{0f, 1f / 3f, 2f / 3f, 1f}, Shader.TileMode.CLAMP));
+        if (edgeFadeGradient == null || edgeFadeLeft != rulerBounds.left || edgeFadeRight != rulerBounds.right) {
+            edgeFadeGradient = new LinearGradient(rulerBounds.left, 0f, rulerBounds.right, 0f,
+                new int[]{0x33000000, 0xff000000, 0xff000000, 0x33000000},
+                new float[]{0f, 1f / 3f, 2f / 3f, 1f}, Shader.TileMode.CLAMP);
+            edgeFadeLeft = rulerBounds.left;
+            edgeFadeRight = rulerBounds.right;
+        }
+        edgeFadePaint.setShader(edgeFadeGradient);
         edgeFadePaint.setXfermode(DST_IN_XFERMODE);
         canvas.drawRect(rulerBounds.left, controlBounds.top, rulerBounds.right, controlBounds.bottom, edgeFadePaint);
         edgeFadePaint.setShader(null);
@@ -697,10 +738,13 @@ public abstract class CameraZoomSliderView extends View {
         bubblePaint.setColor(secondaryFixedColor);
         bubbleTextPaint.setColor(onSecondaryFixedColor);
         final float baseline = bubbleBounds.top + AndroidUtilities.dp(6f) - metrics.ascent;
-        final int save = canvas.saveLayerAlpha(0f, 0f, getWidth(), getHeight(), Math.round(bubbleAlpha * 255f));
+        final int bubbleLayerAlpha = Math.round(bubbleAlpha * 255f);
+        final int save = bubbleLayerAlpha < 255 ? canvas.saveLayerAlpha(bubbleBounds, bubbleLayerAlpha) : -1;
         canvas.drawRoundRect(bubbleBounds, halfHeight, halfHeight, bubblePaint);
         canvas.drawText(text, bubbleBounds.centerX(), baseline, bubbleTextPaint);
-        canvas.restoreToCount(save);
+        if (save != -1) {
+            canvas.restoreToCount(save);
+        }
     }
 
     @Override

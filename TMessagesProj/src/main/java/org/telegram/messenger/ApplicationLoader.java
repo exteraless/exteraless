@@ -106,6 +106,26 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
     private static IMapsProvider mapsProvider;
     private static ILocationServiceProvider locationServiceProvider;
     private Thread.UncaughtExceptionHandler systemUncaughtExceptionHandler;
+    private boolean auxiliaryProcess;
+
+    private static boolean isRestartHelperProcess() {
+        String processName = null;
+        if (Build.VERSION.SDK_INT >= 28) {
+            processName = Application.getProcessName();
+        } else {
+            try (java.io.FileInputStream in = new java.io.FileInputStream("/proc/self/cmdline")) {
+                byte[] buffer = new byte[256];
+                int read = in.read(buffer);
+                int length = 0;
+                while (length < read && buffer[length] != 0) {
+                    length++;
+                }
+                processName = new String(buffer, 0, length);
+            } catch (Throwable ignore) {
+            }
+        }
+        return processName != null && processName.endsWith(":nagramx");
+    }
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -356,10 +376,14 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
 
         MediaController.getInstance();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
-            ContactsController.getInstance(a).checkAppAccount();
+            if (a == 0 || a == UserConfig.selectedAccount || UserConfig.getInstance(a).isClientActivated()) {
+                ContactsController.getInstance(a).checkAppAccount();
+            }
             DownloadController.getInstance(a);
         }
-        BillingController.getInstance().startConnection();
+        if (!BuildVars.useInvoiceBilling()) {
+            BillingController.getInstance().startConnection();
+        }
         FileLog.trimLogsDirInBackground();
         // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
         // frame does not wait for it.
@@ -367,6 +391,14 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
             org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
         }), 3000);
+    }
+
+    public static void ensureMlKitInitialized() {
+        try {
+            com.google.mlkit.common.sdkinternal.MlKitContext.initializeIfNeeded(applicationContext);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     public ApplicationLoader() {
@@ -391,6 +423,11 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
 
         // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
+            auxiliaryProcess = true;
+            return;
+        }
+        if (isRestartHelperProcess()) {
+            auxiliaryProcess = true;
             return;
         }
         installCrashReportFilter();
@@ -461,12 +498,10 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
 
         applicationHandler = new Handler(applicationContext.getMainLooper());
 
-        org.osmdroid.config.Configuration.getInstance().setUserAgentValue("exteraless/" + BuildConfig.VERSION_NAME + " (+https://github.com/exteraless/exteraless)");
-        final File osmdroidBasePath = new File(ApplicationLoader.applicationContext.getCacheDir(), "osmdroid");
-        org.osmdroid.config.Configuration.getInstance().setOsmdroidBasePath(osmdroidBasePath);
-        org.osmdroid.config.Configuration.getInstance().setOsmdroidTileCache(new File(osmdroidBasePath, "tiles"));
-
-        LauncherIconController.tryFixLauncherIconIfNeeded();
+        Utilities.globalQueue.postRunnable(() -> {
+            LauncherIconController.tryFixLauncherIconIfNeeded();
+            ensureMlKitInitialized();
+        });
         ProxyRotationController.init();
         app.exteraless.proxy.ProxyPingController.init();
         app.exteraless.appearance.M3CircularProgress.prewarm();
@@ -553,6 +588,9 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (auxiliaryProcess) {
+            return;
+        }
         try {
             if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
                 org.telegram.ui.QrShare.QrGlass.clearCache();
@@ -568,6 +606,9 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        if (auxiliaryProcess) {
+            return;
+        }
         try {
             LocaleController.getInstance().onDeviceConfigurationChange(newConfig);
             AndroidUtilities.checkDisplaySize(applicationContext, newConfig);

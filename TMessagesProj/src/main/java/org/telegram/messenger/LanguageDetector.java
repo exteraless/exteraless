@@ -18,9 +18,7 @@ public class LanguageDetector {
 
     public static void detectLanguage(String text, StringCallback onSuccess, ExceptionCallback onFail, boolean initializeFirst) {
         try {
-            if (initializeFirst) {
-                com.google.mlkit.common.sdkinternal.MlKitContext.zza(ApplicationLoader.applicationContext);
-            }
+            ApplicationLoader.ensureMlKitInitialized();
             com.google.mlkit.nl.languageid.LanguageIdentification.getClient()
                     .identifyLanguage(text)
                     .addOnSuccessListener(str -> {

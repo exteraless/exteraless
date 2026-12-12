@@ -615,6 +615,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     static {
         final int cores = Runtime.getRuntime().availableProcessors();
         mediaSendThreadPool = new ThreadPoolExecutor(cores, cores, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+        mediaSendThreadPool.allowCoreThreadTimeOut(true);
     }
 
     private static class MediaSendPrepareWorker {

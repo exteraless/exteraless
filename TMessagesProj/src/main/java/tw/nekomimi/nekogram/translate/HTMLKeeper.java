@@ -26,7 +26,6 @@ import android.text.util.Linkify;
 import androidx.core.text.HtmlCompat;
 import androidx.core.util.Pair;
 
-import org.apache.commons.text.StringEscapeUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.tgnet.TLRPC;
@@ -36,12 +35,132 @@ import org.telegram.ui.Components.TextStyleSpan;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** @noinspection UnnecessaryUnicodeEscape, SequencedCollectionMethodCanBeUsed */
 public class HTMLKeeper {
     final private static String[] list_html_params = new String[]{"b", "i", "u", "s", "tt", "a", "q", "tg-emoji", "blockquote", "tg-pre"};
+    private static final String[] OPEN_TAGS = new String[list_html_params.length];
+    private static final String[] CLOSE_TAGS = new String[list_html_params.length];
+    private static final String[][] STRANGE_SPACE_OPEN = new String[list_html_params.length][];
+    private static final String[][] STRANGE_SPACE_CLOSE = new String[list_html_params.length][];
+    private static final String[] SPACED_OPEN = new String[list_html_params.length];
+    private static final String[] SPACED_OPEN_FIXED = new String[list_html_params.length];
+    private static final String[] SPACED_CLOSE = new String[list_html_params.length];
+    private static final String[] SPACED_CLOSE_FIXED = new String[list_html_params.length];
+    private static final String[] DOUBLE_OPEN_PREFIX = new String[list_html_params.length];
+    private static final String[] DOUBLE_CLOSE_PREFIX = new String[list_html_params.length];
+    private static final String[][] DOUBLE_OPEN = new String[list_html_params.length][list_html_params.length];
+    private static final String[][] DOUBLE_OPEN_FIXED = new String[list_html_params.length][list_html_params.length];
+    private static final String[][] DOUBLE_CLOSE = new String[list_html_params.length][list_html_params.length];
+    private static final String[][] DOUBLE_CLOSE_FIXED = new String[list_html_params.length][list_html_params.length];
+
+    static {
+        for (int a = 0; a < list_html_params.length; a++) {
+            String p = list_html_params[a];
+            OPEN_TAGS[a] = "<" + p + ">";
+            CLOSE_TAGS[a] = "</" + p + ">";
+            STRANGE_SPACE_OPEN[a] = new String[]{"< " + p + ">", "<" + p + " >", "< " + p + " >"};
+            STRANGE_SPACE_CLOSE[a] = new String[]{"</ " + p + ">", "< / " + p + ">", "< /" + p + ">", "< /" + p + " >", "</" + p + " >", "< / " + p + " >"};
+            SPACED_OPEN[a] = " <" + p + "> ";
+            SPACED_OPEN_FIXED[a] = " <" + p + ">";
+            SPACED_CLOSE[a] = " </" + p + "> ";
+            SPACED_CLOSE_FIXED[a] = "</" + p + "> ";
+            DOUBLE_OPEN_PREFIX[a] = "<" + p + "-";
+            DOUBLE_CLOSE_PREFIX[a] = "</" + p + "-";
+            for (int b = 0; b < list_html_params.length; b++) {
+                String q = list_html_params[b];
+                DOUBLE_OPEN[a][b] = "<" + p + "-" + q + ">";
+                DOUBLE_OPEN_FIXED[a][b] = "<" + p + "><" + q + ">";
+                DOUBLE_CLOSE[a][b] = "</" + p + "-" + q + ">";
+                DOUBLE_CLOSE_FIXED[a][b] = "</" + q + "></" + p + ">";
+            }
+        }
+    }
+
+    private static void appendEscapedHtml(StringBuilder out, CharSequence text, int start, int end) {
+        for (int i = start; i < end; i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case '&' -> out.append("&amp;");
+                case '<' -> out.append("&lt;");
+                case '>' -> out.append("&gt;");
+                case '"' -> out.append("&quot;");
+                default -> out.append(c);
+            }
+        }
+    }
+
+    private static String escapeHtml(String text) {
+        StringBuilder out = new StringBuilder(text.length() + 16);
+        appendEscapedHtml(out, text, 0, text.length());
+        return out.toString();
+    }
+
+    private static int decodeEntity(String name) {
+        switch (name) {
+            case "amp":
+                return '&';
+            case "lt":
+                return '<';
+            case "gt":
+                return '>';
+            case "quot":
+                return '"';
+            case "apos":
+                return '\'';
+            case "nbsp":
+                return '\u00A0';
+        }
+        if (name.length() < 2 || name.charAt(0) != '#') {
+            return -1;
+        }
+        boolean hex = name.charAt(1) == 'x' || name.charAt(1) == 'X';
+        int from = hex ? 2 : 1;
+        if (from >= name.length()) {
+            return -1;
+        }
+        int value = 0;
+        for (int i = from; i < name.length(); i++) {
+            int digit = Character.digit(name.charAt(i), hex ? 16 : 10);
+            if (digit < 0) {
+                return -1;
+            }
+            value = value * (hex ? 16 : 10) + digit;
+            if (value > Character.MAX_CODE_POINT) {
+                return -1;
+            }
+        }
+        return value;
+    }
+
+    private static String unescapeHtml(String text) {
+        int amp = text.indexOf('&');
+        if (amp < 0) {
+            return text;
+        }
+        StringBuilder out = new StringBuilder(text.length());
+        out.append(text, 0, amp);
+        int i = amp;
+        int n = text.length();
+        while (i < n) {
+            char c = text.charAt(i);
+            if (c == '&') {
+                int semicolon = text.indexOf(';', i + 1);
+                if (semicolon > i + 1 && semicolon - i <= 10) {
+                    int codePoint = decodeEntity(text.substring(i + 1, semicolon));
+                    if (codePoint >= 0) {
+                        out.appendCodePoint(codePoint);
+                        i = semicolon + 1;
+                        continue;
+                    }
+                }
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
+    }
 
     private static final Pattern PATTERN_A_HREF = Pattern.compile("<a href=\".*?\">");
     private static final Pattern PATTERN_SPAN_COLOR_TO_Q = Pattern.compile("<span style=\"color:.*?;\">(.*?)</span>");
@@ -87,7 +206,7 @@ public class HTMLKeeper {
                 }
             }
 
-            out.append(StringEscapeUtils.escapeHtml4(text.subSequence(i, next).toString()));
+            appendEscapedHtml(out, text, i, next);
 
             lastActiveSpans = currentActiveSpans;
         }
@@ -113,14 +232,15 @@ public class HTMLKeeper {
         } else if (span instanceof StrikethroughSpan) {
             out.append("<s>");
         } else if (span instanceof URLSpan) {
-            out.append("<a href=\"").append(StringEscapeUtils.escapeHtml4(((URLSpan) span).getURL())).append("\">");
+            String url = ((URLSpan) span).getURL();
+            out.append("<a href=\"").append(url != null ? escapeHtml(url) : "null").append("\">");
         } else if (span instanceof ForegroundColorSpan) {
             out.append("<q>");
         } else if (span instanceof BlockquoteSpan) {
             out.append("<blockquote>");
         } else if (span instanceof PreSpan) {
             String language = ((PreSpan) span).language;
-            out.append("<tg-pre language=\"").append(StringEscapeUtils.escapeHtml4(language != null ? language : "")).append("\">");
+            out.append("<tg-pre language=\"").append(escapeHtml(language != null ? language : "")).append("\">");
         }
     }
 
@@ -235,7 +355,7 @@ public class HTMLKeeper {
         if (!includeLink) {
             html_result = PATTERN_A_HREF.matcher(html_result).replaceAll("<a>");
             html_result = PATTERN_SPAN_COLOR_TO_Q.matcher(html_result).replaceAll("<q>$1</q>");
-            html_result = StringEscapeUtils.unescapeHtml4(html_result);
+            html_result = unescapeHtml(html_result);
         } else {
             html_result = html_result.replace("&#8233;", "\u2029");
         }
@@ -362,26 +482,27 @@ public class HTMLKeeper {
 
     // VARIOUS HTML FIXERS
     private static String fixStrangeSpace(String string) {
-        for (String list_param : list_html_params) {
-            String fixedStart = String.format(Locale.US, "<%s>", list_param);
-            String fixedEnd = String.format(Locale.US, "</%s>", list_param);
-            string = string.replace(String.format(Locale.US, "< %s>", list_param), fixedStart);
-            string = string.replace(String.format(Locale.US, "<%s >", list_param), fixedStart);
-            string = string.replace(String.format(Locale.US, "< %s >", list_param), fixedStart);
-            string = string.replace(String.format(Locale.US, "</ %s>", list_param), fixedEnd);
-            string = string.replace(String.format(Locale.US, "< / %s>", list_param), fixedEnd);
-            string = string.replace(String.format(Locale.US, "< /%s>", list_param), fixedEnd);
-            string = string.replace(String.format(Locale.US, "< /%s >", list_param), fixedEnd);
-            string = string.replace(String.format(Locale.US, "</%s >", list_param), fixedEnd);
-            string = string.replace(String.format(Locale.US, "< / %s >", list_param), fixedEnd);
+        if (string.indexOf("< ") < 0 && string.indexOf(" >") < 0 && string.indexOf("</ ") < 0) {
+            return string;
+        }
+        for (int a = 0; a < list_html_params.length; a++) {
+            for (String variant : STRANGE_SPACE_OPEN[a]) {
+                string = string.replace(variant, OPEN_TAGS[a]);
+            }
+            for (String variant : STRANGE_SPACE_CLOSE[a]) {
+                string = string.replace(variant, CLOSE_TAGS[a]);
+            }
         }
         return string;
     }
 
     private static String fixDoubleSpace(String string) {
-        for (String list_param : list_html_params) {
-            string = string.replace(" <" + list_param + "> ", " <" + list_param + ">");
-            string = string.replace(" </" + list_param + "> ", "</" + list_param + "> ");
+        if (string.indexOf(" <") < 0 && string.indexOf("> ") < 0) {
+            return string;
+        }
+        for (int a = 0; a < list_html_params.length; a++) {
+            string = string.replace(SPACED_OPEN[a], SPACED_OPEN_FIXED[a]);
+            string = string.replace(SPACED_CLOSE[a], SPACED_CLOSE_FIXED[a]);
         }
         string = string.replace("<a> ", "<a>");
         string = string.replace(" </a>", "</a> ");
@@ -389,10 +510,16 @@ public class HTMLKeeper {
     }
 
     private static String fixDoubleHtmlElement(String string) {
-        for (String list_param : list_html_params) {
-            for (String list_param2 : list_html_params) {
-                string = string.replace("<" + list_param + "-" + list_param2 + ">", "<" + list_param + "><" + list_param2 + ">");
-                string = string.replace("</" + list_param + "-" + list_param2 + ">", "</" + list_param2 + "></" + list_param + ">");
+        if (string.indexOf('-') < 0) {
+            return string;
+        }
+        for (int a = 0; a < list_html_params.length; a++) {
+            if (string.indexOf(DOUBLE_OPEN_PREFIX[a]) < 0 && string.indexOf(DOUBLE_CLOSE_PREFIX[a]) < 0) {
+                continue;
+            }
+            for (int b = 0; b < list_html_params.length; b++) {
+                string = string.replace(DOUBLE_OPEN[a][b], DOUBLE_OPEN_FIXED[a][b]);
+                string = string.replace(DOUBLE_CLOSE[a][b], DOUBLE_CLOSE_FIXED[a][b]);
             }
         }
         return string;

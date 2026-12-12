@@ -2021,8 +2021,9 @@ int32_t ConnectionsManager::sendRequestInternal(TLObject *object, onCompleteFunc
     if (cancelledIterator != tokensToBeCancelled.end()) {
         if (LOGS_ENABLED) DEBUG_D("(3) request is cancelled before sending, token %d", request->requestToken);
         tokensToBeCancelled.erase(cancelledIterator);
+        int32_t cancelledToken = request->requestToken;
         delete request;
-        return request->requestToken;
+        return cancelledToken;
     }
     if (!currentUserId && !(flags & RequestFlagWithoutLogin)) {
         if (LOGS_ENABLED) DEBUG_D("can't do request without login %s, reschedule token %d", typeid(*object).name(), request->requestToken);
@@ -2054,6 +2055,7 @@ int32_t ConnectionsManager::sendRequest(TLObject *object, onCompleteFunc onCompl
             if (LOGS_ENABLED) DEBUG_D("(1) request is cancelled before sending, token %d", requestToken);
             tokensToBeCancelled.erase(cancelledIterator);
             delete request;
+            return;
         }
         if (!currentUserId && !(flags & RequestFlagWithoutLogin)) {
             if (LOGS_ENABLED) DEBUG_D("can't do request without login %s, reschedule token %d", typeid(*object).name(), requestToken);
@@ -2216,6 +2218,9 @@ bool ConnectionsManager::cancelRequestInternal(int32_t token, int64_t messageId,
             request->cancelled = true;
             const char* type = request->rawRequest == nullptr ? "" : typeid(*request->rawRequest).name();
             if (LOGS_ENABLED) DEBUG_D("cancelled queued rpc request %p - %s of messageId 0x%" PRIx64, request->rawRequest, type, request->messageId);
+            if (onCancelled != nullptr) {
+                onCancelled();
+            }
             requestsQueue.erase(iter);
             if (removeFromClass) {
                 removeRequestFromGuid(token);
@@ -2230,6 +2235,9 @@ bool ConnectionsManager::cancelRequestInternal(int32_t token, int64_t messageId,
             request->cancelled = true;
             const char* type = request->rawRequest == nullptr ? "" : typeid(*request->rawRequest).name();
             if (LOGS_ENABLED) DEBUG_D("cancelled waiting login rpc request %p - %s", request->rawRequest, type);
+            if (onCancelled != nullptr) {
+                onCancelled();
+            }
             waitingLoginRequests.erase(iter);
             if (removeFromClass) {
                 removeRequestFromGuid(token);
@@ -2314,6 +2322,10 @@ bool ConnectionsManager::cancelRequestInternal(int32_t token, int64_t messageId,
     if (token != 0 && connectionState == ConnectionStateWaitingForNetwork) {
         if (LOGS_ENABLED) DEBUG_D("request is tried to be cancelled, but it does not even exist, token %d", token);
         tokensToBeCancelled.insert(token);
+    }
+
+    if (onCancelled != nullptr) {
+        onCancelled();
     }
 
     return false;

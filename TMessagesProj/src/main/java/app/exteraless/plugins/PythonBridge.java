@@ -47,6 +47,10 @@ public final class PythonBridge {
         controller().replacePluginSettings(pluginId, json);
     }
 
+    public static void clearSettings(String pluginId, boolean reloadSettings) {
+        controller().clearPluginSettingsPreferences(pluginId, reloadSettings);
+    }
+
     // ---------- логирование ----------
 
     public static void log(String pluginId, String message) {

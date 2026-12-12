@@ -51,6 +51,8 @@ import org.telegram.messenger.SharedConfig
 import org.telegram.messenger.TelegramQRCodeWriter
 import org.telegram.messenger.Utilities
 import org.telegram.messenger.browser.Browser
+import org.telegram.tgnet.ConnectionsManager
+import org.telegram.utils.proxy.ProxySettings
 import tw.nekomimi.nekogram.ui.BottomBuilder
 import tw.nekomimi.nekogram.utils.AlertUtil.showToast
 import java.io.File
@@ -58,7 +60,11 @@ import java.io.File
 
 object ProxyUtil {
 
+    @Volatile
     private var networkCallbackRegistered = false
+
+    @Volatile
+    private var lastDisableDecision: Boolean? = null
 
     private const val PROXY_AUTO_DISABLED_KEY = "oe_proxy_auto_disabled"
 
@@ -102,6 +108,20 @@ object ProxyUtil {
         }
     }
 
+    private fun onNetworkCapabilities(capabilities: NetworkCapabilities, force: Boolean) {
+        val disable = shouldDisableProxyOn(capabilities)
+        if (!force && lastDisableDecision == disable) return
+        lastDisableDecision = disable
+        applyProxyDisableConditions(disable)
+    }
+
+    @JvmStatic
+    fun applyProxySettings(enable: Boolean, settings: ProxySettings?) {
+        Utilities.globalQueue.postRunnable {
+            ConnectionsManager.setProxySettings(enable, settings)
+        }
+    }
+
     @JvmStatic
     fun clearProxyAutoDisabled() {
         proxyAutoDisabled = false
@@ -119,6 +139,7 @@ object ProxyUtil {
     @JvmStatic
     fun onProxyDisableConditionsChanged() {
         if (!OpenExteraConfig.hasProxyDisableConditions()) {
+            lastDisableDecision = null
             applyProxyDisableConditions(false)
             return
         }
@@ -130,10 +151,11 @@ object ProxyUtil {
             null
         }
         if (capabilities == null) return
-        applyProxyDisableConditions(shouldDisableProxyOn(capabilities))
+        onNetworkCapabilities(capabilities, true)
     }
 
     @JvmStatic
+    @Synchronized
     fun registerNetworkCallback() {
         if (networkCallbackRegistered) return
         networkCallbackRegistered = true
@@ -142,15 +164,40 @@ object ProxyUtil {
         val networkCallback: ConnectivityManager.NetworkCallback =
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    val networkCapabilities =
-                        connectivityManager.getNetworkCapabilities(network) ?: return
-                    applyProxyDisableConditions(shouldDisableProxyOn(networkCapabilities))
+                    val networkCapabilities = try {
+                        connectivityManager.getNetworkCapabilities(network)
+                    } catch (_: Exception) {
+                        null
+                    } ?: return
+                    onNetworkCapabilities(networkCapabilities, true)
+                }
+
+                override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                    onNetworkCapabilities(networkCapabilities, false)
+                }
+
+                override fun onLost(network: Network) {
+                    lastDisableDecision = null
+                    val active = try {
+                        connectivityManager.activeNetwork
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (active == null || active == network) return
+                    val networkCapabilities = try {
+                        connectivityManager.getNetworkCapabilities(active)
+                    } catch (_: Exception) {
+                        null
+                    } ?: return
+                    onNetworkCapabilities(networkCapabilities, false)
                 }
             }
 
         try {
             connectivityManager.registerDefaultNetworkCallback(networkCallback)
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {
+            networkCallbackRegistered = false
+        }
     }
 
     @JvmStatic

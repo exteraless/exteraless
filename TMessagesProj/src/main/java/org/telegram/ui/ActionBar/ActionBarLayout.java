@@ -1554,6 +1554,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerView.setTranslationX(0);
         containerViewBack.setTranslationX(0);
         containerView.setLayerType(LAYER_TYPE_NONE, null);
+        containerViewBack.setLayerType(LAYER_TYPE_NONE, null);
         setInnerTranslationX(0);
         if (USE_ACTIONBAR_CROSSFADE) {
             invalidateActionBars();
@@ -1822,8 +1823,6 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerView.setTranslationX(0);
         containerViewBack.setTranslationX(0);
         setInnerTranslationX(predictiveBackAnimation.getSlideDistance());
-        containerView.invalidate();
-        containerViewBack.invalidate();
         invalidate();
     }
 
@@ -1853,8 +1852,6 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 predictiveBackAnimation.updateCommitProgress((float) anm.getAnimatedValue());
                 containerView.setAlpha(predictiveBackAnimation.getClosingAlpha());
                 setInnerTranslationX(slideDistance + (containerView.getMeasuredWidth() - slideDistance) * anm.getAnimatedFraction());
-                containerView.invalidate();
-                containerViewBack.invalidate();
                 invalidate();
             });
             animator.setDuration(predictiveBackAnimation.getPostCommitDuration());
@@ -4394,12 +4391,16 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             canvas.restore();
 
             if (useBackDrawable) {
+                final float menuLeft = AndroidUtilities.dp(16 - 0.5f);
+                final float menuTop = AndroidUtilities.dp(16) + (fgActionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
+                final int menuPad = AndroidUtilities.dp(6);
                 AndroidUtilities.rectTmp.set(0, 0, getWidth(), bgActionBar.getY() + bgActionBar.getHeight());
+                AndroidUtilities.rectTmp.intersect(menuLeft - menuPad, menuTop - menuPad, menuLeft + menuDrawable.getIntrinsicWidth() + menuPad, menuTop + menuDrawable.getIntrinsicHeight() + menuPad);
                 float progress = backDrawableForcedProgress != null ? backDrawableForcedProgress : swipeProgress;
                 float bgAlpha = 1f - (bgActionBar.getY() / -(bgActionBar.getHeight() - AndroidUtilities.statusBarHeight));
                 float fgAlpha = 1f - (fgActionBar.getY() / -(fgActionBar.getHeight() - AndroidUtilities.statusBarHeight));
                 canvas.saveLayerAlpha(AndroidUtilities.rectTmp, (int) (AndroidUtilities.lerp(bgAlpha, fgAlpha, 1f - swipeProgress) * 0xFF), Canvas.ALL_SAVE_FLAG);
-                canvas.translate(AndroidUtilities.dp(16 - 0.5f), AndroidUtilities.dp(16) + (fgActionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0));
+                canvas.translate(menuLeft, menuTop);
                 int color = ColorUtils.blendARGB(bgActionBar.getItemsColor(), fgActionBar.getItemsColor(), backDrawableReverse ? swipeProgress : 1f - swipeProgress);
                 menuDrawable.setIconColor(color);
                 menuDrawable.setRotation(backDrawableReverse ? progress : 1f - progress, false);

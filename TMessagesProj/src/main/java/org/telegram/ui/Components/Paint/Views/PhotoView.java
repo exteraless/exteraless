@@ -25,6 +25,7 @@ import com.google.mlkit.vision.segmentation.subject.SubjectSegmenter;
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaController;
@@ -167,6 +168,7 @@ public class PhotoView extends EntityView {
     public void segmentImage(Bitmap source) {
         if (segmentingLoaded || segmentingLoading || source == null) return;
         if (Build.VERSION.SDK_INT < 24) return;
+        ApplicationLoader.ensureMlKitInitialized();
         SubjectSegmenter segmenter = SubjectSegmentation.getClient(new SubjectSegmenterOptions.Builder().enableForegroundBitmap().build());
         segmentingLoading = true;
         InputImage inputImage = InputImage.fromBitmap(source, orientation);

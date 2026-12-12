@@ -162,6 +162,7 @@ public class PluginsWatchdog {
 
     /** Файл-маркер и его текущее содержимое (чтобы не писать одно и то же). */
     private volatile RandomAccessFile markerFile;
+    private final Object markerLock = new Object();
     private volatile String persistedMarker;
     private volatile ScheduledFuture<?> pendingMarkerClear;
     private volatile boolean dying;
@@ -243,6 +244,7 @@ public class PluginsWatchdog {
         frozenExecutions.clear();
         executingPlugins.clear();
         clearMarkerNow();
+        closeMarkerFile();
     }
 
     // ---------- горячий путь ----------
@@ -467,24 +469,46 @@ public class PluginsWatchdog {
         if (pluginId.equals(persistedMarker)) {
             return;
         }
-        try {
-            RandomAccessFile file = markerFile;
-            if (file == null) {
-                File path = markerPath();
-                if (path == null) {
-                    return;
-                }
-                file = new RandomAccessFile(path, "rw");
-                markerFile = file;
+        synchronized (markerLock) {
+            if (pluginId.equals(persistedMarker)) {
+                return;
             }
-            byte[] bytes = pluginId.getBytes(StandardCharsets.UTF_8);
-            file.seek(0);
-            file.write(bytes);
-            file.setLength(bytes.length);
-            persistedMarker = pluginId;
-        } catch (Throwable t) {
-            FileLog.e("PluginsWatchdog: cannot write crash marker", t);
-            markerFile = null;
+            try {
+                RandomAccessFile file = markerFile;
+                if (file == null) {
+                    File path = markerPath();
+                    if (path == null) {
+                        return;
+                    }
+                    file = new RandomAccessFile(path, "rw");
+                    markerFile = file;
+                }
+                byte[] bytes = pluginId.getBytes(StandardCharsets.UTF_8);
+                file.seek(0);
+                file.write(bytes);
+                file.setLength(bytes.length);
+                persistedMarker = pluginId;
+            } catch (Throwable t) {
+                FileLog.e("PluginsWatchdog: cannot write crash marker", t);
+                closeMarkerFileLocked();
+            }
+        }
+    }
+
+    private void closeMarkerFile() {
+        synchronized (markerLock) {
+            closeMarkerFileLocked();
+        }
+    }
+
+    private void closeMarkerFileLocked() {
+        RandomAccessFile file = markerFile;
+        markerFile = null;
+        if (file != null) {
+            try {
+                file.close();
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -517,14 +541,19 @@ public class PluginsWatchdog {
         if (persistedMarker == null || dying) {
             return;
         }
-        try {
-            RandomAccessFile file = markerFile;
-            if (file != null) {
-                file.setLength(0);
+        synchronized (markerLock) {
+            if (persistedMarker == null || dying) {
+                return;
             }
-            persistedMarker = null;
-        } catch (Throwable t) {
-            FileLog.e("PluginsWatchdog: cannot clear crash marker", t);
+            try {
+                RandomAccessFile file = markerFile;
+                if (file != null) {
+                    file.setLength(0);
+                }
+                persistedMarker = null;
+            } catch (Throwable t) {
+                FileLog.e("PluginsWatchdog: cannot clear crash marker", t);
+            }
         }
     }
 
@@ -598,7 +627,6 @@ public class PluginsWatchdog {
      */
     public void handlePluginError(String pluginId, Throwable t) {
         FileLog.e("PluginsWatchdog: plugin " + pluginId + " threw", t);
-        notePluginExit(pluginId);
     }
 
     private void disablePluginPref(String pluginId) {
@@ -731,9 +759,11 @@ public class PluginsWatchdog {
     private void recordUncaught(Throwable error, PluginsController controller) {
         String culprit = findPluginInTrace(error, controller.plugins.keySet());
         if (culprit != null) {
-            dying = true;
-            persistedMarker = null;
-            noteMarker(culprit);
+            synchronized (markerLock) {
+                dying = true;
+                persistedMarker = null;
+                noteMarker(culprit);
+            }
             FileLog.e("PluginsWatchdog: uncaught exception thrown through plugin " + culprit);
             return;
         }

@@ -37,6 +37,9 @@ public class FabShapeCell extends LinearLayout {
         private final PreviewBackgroundDrawable backgroundDrawable = new PreviewBackgroundDrawable(12f);
         private final RectF rect = new RectF();
         private final boolean squareFab;
+        private Drawable icon;
+        private PorterDuffColorFilter iconFilter;
+        private int iconFilterColor;
 
         private float progress;
         private ValueAnimator animator;
@@ -105,10 +108,18 @@ public class FabShapeCell extends LinearLayout {
             float fabCorners = AndroidUtilities.dp(squareFab ? 9 : 100);
             canvas.drawRoundRect(rect, fabCorners, fabCorners, Theme.dialogs_onlineCirclePaint);
 
-            Drawable icon = ContextCompat.getDrawable(getContext(), R.drawable.filled_fab_compose_32);
+            if (icon == null) {
+                Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.filled_fab_compose_32);
+                icon = drawable == null ? null : drawable.mutate();
+                iconFilter = null;
+            }
             if (icon != null) {
-                icon.setColorFilter(new PorterDuffColorFilter(
-                        Theme.getColor(Theme.key_chats_actionIcon), PorterDuff.Mode.SRC_IN));
+                int iconColor = Theme.getColor(Theme.key_chats_actionIcon);
+                if (iconFilter == null || iconFilterColor != iconColor) {
+                    iconFilter = new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
+                    iconFilterColor = iconColor;
+                    icon.setColorFilter(iconFilter);
+                }
                 icon.setBounds(getMeasuredWidth() - AndroidUtilities.dp(37), getMeasuredHeight() - AndroidUtilities.dp(37),
                         getMeasuredWidth() - AndroidUtilities.dp(17), getMeasuredHeight() - AndroidUtilities.dp(17));
                 icon.draw(canvas);

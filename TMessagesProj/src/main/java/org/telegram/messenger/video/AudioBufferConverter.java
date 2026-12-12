@@ -19,6 +19,8 @@ public class AudioBufferConverter {
 
     private final AudioRemixer mRemixer;
     private final AudioResampler mResampler;
+    private ShortBuffer mRemixBuffer;
+    private ShortBuffer mOutputBuffer;
 
     public AudioBufferConverter() {
         // Create remixer and resampler.
@@ -51,8 +53,11 @@ public class AudioBufferConverter {
 
         // Do the remixing.
         int remixSize = mRemixer.getRemixedSize(inputSize, inputChannelCount, outputChannelCount);
-        ShortBuffer remixedBuffer = createBuffer(remixSize);
+        ShortBuffer remixedBuffer = mRemixBuffer = obtainBuffer(mRemixBuffer, remixSize);
         mRemixer.remix(inputBuffer, inputChannelCount, remixedBuffer, outputChannelCount);
+        while (remixedBuffer.hasRemaining()) {
+            remixedBuffer.put((short) 0);
+        }
         remixedBuffer.rewind();
 
         // Do the resampling.
@@ -62,7 +67,7 @@ public class AudioBufferConverter {
         // To be safe we add 10 but 1 is enough may be. Not sure.
         resampleSize += 10;
 
-        ShortBuffer outputBuffer = createBuffer(resampleSize);
+        ShortBuffer outputBuffer = mOutputBuffer = obtainBuffer(mOutputBuffer, resampleSize);
         mResampler.resample(remixedBuffer, inputSampleRate, outputBuffer, outputSampleRate, outputChannelCount);
         outputBuffer.limit(outputBuffer.position());
         outputBuffer.rewind();
@@ -82,10 +87,12 @@ public class AudioBufferConverter {
         }
     }
 
-    private ShortBuffer createBuffer(int capacity) {
-        ShortBuffer buffer = ByteBuffer.allocateDirect(capacity * BYTES_PER_SHORT)
-                .order(ByteOrder.nativeOrder())
-                .asShortBuffer();
+    private static ShortBuffer obtainBuffer(ShortBuffer buffer, int capacity) {
+        if (buffer == null || buffer.capacity() < capacity) {
+            buffer = ByteBuffer.allocateDirect(capacity * BYTES_PER_SHORT)
+                    .order(ByteOrder.nativeOrder())
+                    .asShortBuffer();
+        }
         buffer.clear();
         buffer.limit(capacity);
         return buffer;

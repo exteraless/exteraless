@@ -1,7 +1,6 @@
 package app.exteraless.chats;
 
 import android.animation.ValueAnimator;
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -38,6 +37,9 @@ public class StickerShapeCell extends LinearLayout {
         private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Rect messageBounds = new Rect();
+        private ShapeDrawable messageDrawable;
+        private int messageRadius = -1;
         private float progress;
 
         public StickerShape(Context context, boolean rounded, boolean roundedAsMsg) {
@@ -89,14 +91,16 @@ public class StickerShapeCell extends LinearLayout {
             } else if (isRounded) {
                 canvas.drawRoundRect(rect, AndroidUtilities.dp(6), AndroidUtilities.dp(6), Theme.dialogs_onlineCirclePaint);
             } else {
-                @SuppressLint("DrawAllocation") Rect bounds = new Rect();
-                rect.round(bounds);
+                rect.round(messageBounds);
                 int rad = AndroidUtilities.dp(SharedConfig.bubbleRadius);
-                @SuppressLint("DrawAllocation") ShapeDrawable drawable = new ShapeDrawable(new RoundRectShape(
-                        new float[]{rad, rad, rad, rad, rad, rad, rad / 3f, rad / 3f}, null, null));
-                drawable.getPaint().setColor(Theme.dialogs_onlineCirclePaint.getColor());
-                drawable.setBounds(bounds);
-                drawable.draw(canvas);
+                if (messageDrawable == null || messageRadius != rad) {
+                    messageDrawable = new ShapeDrawable(new RoundRectShape(
+                            new float[]{rad, rad, rad, rad, rad, rad, rad / 3f, rad / 3f}, null, null));
+                    messageRadius = rad;
+                }
+                messageDrawable.getPaint().setColor(Theme.dialogs_onlineCirclePaint.getColor());
+                messageDrawable.setBounds(messageBounds);
+                messageDrawable.draw(canvas);
             }
         }
 

@@ -2092,6 +2092,7 @@ public class SecretChatHelper extends BaseController {
                         savedMessageIds.add(message.id);
                     }
                     data.reuse();
+                    data = null;
                 }
             }
             if (!savedMessageIds.isEmpty()) {

@@ -7537,6 +7537,21 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    private SparseArray<TLRPC.Message> collectLoadedDialogMessages(ArrayList<Integer> messageIds) {
+        SparseArray<TLRPC.Message> result = new SparseArray<>();
+        for (int a = 0, N = messageIds.size(); a < N; a++) {
+            Integer msgId = messageIds.get(a);
+            if (msgId == null) {
+                continue;
+            }
+            MessageObject obj = dialogMessagesByIds.get(msgId);
+            if (obj != null && obj.messageOwner != null) {
+                result.put(msgId, obj.messageOwner);
+            }
+        }
+        return result;
+    }
+
     public void deleteMessages(ArrayList<Integer> messages, ArrayList<Long> randoms, TLRPC.EncryptedChat encryptedChat, long dialogId, int topicId, boolean forAll, int mode) {
         deleteMessages(messages, randoms, encryptedChat, dialogId, forAll, mode, false, 0, null, topicId);
     }
@@ -7575,26 +7590,28 @@ public class MessagesController extends BaseController implements NotificationCe
             if (DialogObject.isEncryptedDialog(dialogId) && messages != null && !messages.isEmpty()) { // process TTL messages from secrets
                 final ArrayList<Integer> messagesCopy = new ArrayList<>(messages);
                 final long dialogIdFinal = dialogId;
+                final SparseArray<TLRPC.Message> loadedMessages = collectLoadedDialogMessages(messagesCopy);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
+                    ArrayList<AyuSavePreferences> ayuPrefsList = new ArrayList<>();
                     for (int a = 0; a < messagesCopy.size(); a++) {
                         int msgId = messagesCopy.get(a);
                         if (AyuState.isDeletePermitted(dialogIdFinal, msgId)) {
                             continue;
                         }
-                        MessageObject obj = dialogMessagesByIds.get(msgId);
-                        TLRPC.Message msg;
-                        if (obj == null) {
-                            msg = MessageHelper.getInstance(currentAccount).getMessage(dialogIdFinal, msgId);
+                        TLRPC.Message owner = loadedMessages.get(msgId);
+                        if (owner == null) {
+                            TLRPC.Message msg = MessageHelper.getInstance(currentAccount).getMessage(dialogIdFinal, msgId);
                             if (msg != null) {
-                                obj = new MessageObject(currentAccount, msg, false, false);
+                                owner = new MessageObject(currentAccount, msg, false, false).messageOwner;
                             }
                         }
-                        if (obj != null) {
-                            var prefs = new AyuSavePreferences(obj.messageOwner, currentAccount);
+                        if (owner != null) {
+                            var prefs = new AyuSavePreferences(owner, currentAccount);
                             prefs.setDialogId(dialogIdFinal);
-                            ayuMessagesController.onMessageDeleted(prefs);
+                            ayuPrefsList.add(prefs);
                         }
                     }
+                    ayuMessagesController.onMessagesDeleted(ayuPrefsList);
                     AndroidUtilities.runOnUIThread(() -> {
                         getNotificationCenter().postNotificationName(AyuConstants.MESSAGES_DELETED_NOTIFICATION, dialogIdFinal, messagesCopy);
                     });
@@ -7602,23 +7619,26 @@ public class MessagesController extends BaseController implements NotificationCe
             } else if (messages != null && !messages.isEmpty() && (taskId != 0 || cacheOnly)) { // process TTL messages
                 final ArrayList<Integer> messagesCopy = new ArrayList<>(messages);
                 final long dialogIdFinal = dialogId;
+                final SparseArray<TLRPC.Message> loadedMessages = collectLoadedDialogMessages(messagesCopy);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                     var invalidate = new ArrayList<Integer>();
+                    ArrayList<AyuSavePreferences> ayuPrefsList = new ArrayList<>();
                     for (var msgId : messagesCopy) {
                         if (AyuState.isDeletePermitted(dialogIdFinal, msgId)) {
                             continue;
                         }
-                        MessageObject obj = dialogMessagesByIds.get(msgId);
-                        TLRPC.Message msg = obj != null ? obj.messageOwner : MessageHelper.getInstance(currentAccount).getMessage(dialogIdFinal, msgId);
+                        TLRPC.Message loaded = loadedMessages.get(msgId);
+                        TLRPC.Message msg = loaded != null ? loaded : MessageHelper.getInstance(currentAccount).getMessage(dialogIdFinal, msgId);
                         if (msg != null) {
                             if (msg.ttl > 0 || msg.ttl_period > 0) {
                                 invalidate.add(msgId);
                                 var prefs = new AyuSavePreferences(msg, currentAccount);
                                 prefs.setDialogId(dialogIdFinal);
-                                ayuMessagesController.onMessageDeleted(prefs);
+                                ayuPrefsList.add(prefs);
                             }
                         }
                     }
+                    ayuMessagesController.onMessagesDeleted(ayuPrefsList);
                     AndroidUtilities.runOnUIThread(() -> {
                         getNotificationCenter().postNotificationName(AyuConstants.MESSAGES_DELETED_NOTIFICATION, dialogIdFinal, invalidate);
                     });
@@ -7636,7 +7656,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 var existingMessageIds = ayuMessagesController.getExistingMessageIds(userId, dialogId, permittedForAyuDeletion);
                 if (!existingMessageIds.isEmpty()) {
-                    Utilities.globalQueue.postRunnable(() -> ayuMessagesController.deleteMessages(userId, dialogId, existingMessageIds));
+                    ayuMessagesController.deleteMessages(userId, dialogId, existingMessageIds);
                     ayuDeletedMessagesCount = existingMessageIds.size();
                 }
             }
@@ -18584,11 +18604,13 @@ public class MessagesController extends BaseController implements NotificationCe
                     for (var dialogId : dialogIds) {
                         var messagesToSave = MessageHelper.getInstance(currentAccount).getMessagesStorageMessages(dialogId, messageIds);
                         if (messagesToSave != null && !messagesToSave.isEmpty()) {
+                            ArrayList<AyuSavePreferences> ayuPrefsList = new ArrayList<>(messagesToSave.size());
                             for (var msg : messagesToSave) {
                                 var topicId = MessageObject.getTopicId(currentAccount, msg, isForum(dialogId));
                                 var prefs = new AyuSavePreferences(msg, currentAccount, dialogId, topicId, msg.id, (int)(currentTime / 1000));
-                                ayuMessagesController.onMessageDeleted(prefs);
+                                ayuPrefsList.add(prefs);
                             }
+                            ayuMessagesController.onMessagesDeleted(ayuPrefsList);
                         }
                         notificationsToSend.put(dialogId, messageIds);
                     }

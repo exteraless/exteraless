@@ -15,6 +15,7 @@ import com.caverock.androidsvg.SVG;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.Utilities;
 
@@ -31,6 +32,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import tw.nekomimi.nekogram.ui.icons.IconsResources;
 
@@ -109,6 +111,7 @@ public class IconPackManager {
                 }
             }
             synchronized (this) {
+                prewarmGeneration.incrementAndGet();
                 activePacks.clear();
                 activePacks.addAll(packs);
                 rebuildOwnerMap();
@@ -665,7 +668,22 @@ public class IconPackManager {
 
     // ---- Прогрев кэша ----
 
-    private volatile boolean prewarmScheduled;
+    private final AtomicInteger prewarmGeneration = new AtomicInteger();
+    private volatile DispatchQueue prewarmQueue;
+
+    private DispatchQueue getPrewarmQueue() {
+        DispatchQueue queue = prewarmQueue;
+        if (queue == null) {
+            synchronized (this) {
+                queue = prewarmQueue;
+                if (queue == null) {
+                    queue = new DispatchQueue("iconPackPrewarmQueue", true, android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                    prewarmQueue = queue;
+                }
+            }
+        }
+        return queue;
+    }
 
     /**
      * Прогрев кэша: заранее декодирует иконки активных паков в фоне, чтобы первое открытие
@@ -673,61 +691,59 @@ public class IconPackManager {
      * Порт {@code IconManager.launchPrewarm} / {@code prefetchCustomPacks}.
      */
     public void launchPrewarm() {
-        if (prewarmScheduled || !IconPacksConfig.enabled()) {
+        if (!IconPacksConfig.enabled()) {
             return;
         }
-        prewarmScheduled = true;
-        Utilities.globalQueue.postRunnable(() -> {
-            try {
-                ensureInitialized();
-                Resources res = ApplicationLoader.applicationContext.getResources();
-                IconsResources iconsResources = res instanceof IconsResources ? (IconsResources) res : null;
-                int density = AndroidUtilities.displayMetrics.densityDpi;
-                int warmed = 0;
-                for (String name : new ArrayList<>(iconOwnerMap.keySet())) {
-                    int resId = getResourceId(name);
-                    if (resId == 0) {
+        final int generation = prewarmGeneration.incrementAndGet();
+        getPrewarmQueue().postRunnable(() -> prewarm(generation));
+    }
+
+    private void prewarm(int generation) {
+        try {
+            ensureInitialized();
+            Resources res = ApplicationLoader.applicationContext.getResources();
+            IconsResources iconsResources = res instanceof IconsResources ? (IconsResources) res : null;
+            int density = AndroidUtilities.displayMetrics.densityDpi;
+            for (String name : new ArrayList<>(iconOwnerMap.keySet())) {
+                // не занимать очередь надолго
+                if (generation != prewarmGeneration.get()) {
+                    return;
+                }
+                int resId = getResourceId(name);
+                if (resId == 0) {
+                    continue;
+                }
+                long key = cacheKey(resId, density);
+                synchronized (this) {
+                    if (resolvedCache.get(key) != null) {
                         continue;
-                    }
-                    long key = cacheKey(resId, density);
-                    synchronized (this) {
-                        if (resolvedCache.get(key) != null) {
-                            continue;
-                        }
-                    }
-                    IconPack pack = iconOwnerMap.get(name);
-                    if (pack == null) {
-                        continue;
-                    }
-                    String relative = pack.getIcons().get(name);
-                    File file = relative == null ? null : IconPackStorage.resolveIconFile(pack, relative);
-                    if (file == null) {
-                        continue;
-                    }
-                    Bitmap bitmap = createBitmapFromFile(iconsResources, file.getAbsolutePath(), resId, density, null);
-                    if (bitmap == null) {
-                        continue;
-                    }
-                    synchronized (this) {
-                        resolvedCache.put(key, bitmap);
-                    }
-                    warmed++;
-                    if (warmed % 32 == 0) {
-                        // не занимать очередь надолго
-                        try {
-                            Thread.sleep(4);
-                        } catch (InterruptedException ignore) {
-                            Thread.currentThread().interrupt();
-                            break;
-                        }
                     }
                 }
-            } catch (Throwable t) {
-                FileLog.e("openExtera: icon prewarm failed", t);
-            } finally {
-                prewarmScheduled = false;
+                IconPack pack = iconOwnerMap.get(name);
+                if (pack == null) {
+                    continue;
+                }
+                String relative = pack.getIcons().get(name);
+                File file = relative == null ? null : IconPackStorage.resolveIconFile(pack, relative);
+                if (file == null) {
+                    continue;
+                }
+                Bitmap bitmap = createBitmapFromFile(iconsResources, file.getAbsolutePath(), resId, density, null);
+                if (bitmap == null) {
+                    continue;
+                }
+                synchronized (this) {
+                    if (generation != prewarmGeneration.get()) {
+                        return;
+                    }
+                    if (resolvedCache.get(key) == null) {
+                        resolvedCache.put(key, bitmap);
+                    }
+                }
             }
-        });
+        } catch (Throwable t) {
+            FileLog.e("openExtera: icon prewarm failed", t);
+        }
     }
 
     // ---- Иконка уведомлений ----

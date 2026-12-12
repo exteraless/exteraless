@@ -1886,6 +1886,9 @@ public class PushListenerController {
 
     public static void unregisterSimplePush() {
         String token = NaConfig.getPreferences().getString(NaConfig.INSTANCE.getPushServiceTypeUnifiedSimple().getKey(), "");
+        if (TextUtils.isEmpty(token)) {
+            return;
+        }
         NaConfig.INSTANCE.getPushServiceTypeUnifiedSimple().setConfigString("");
         unregisterPush(PUSH_TYPE_SIMPLE, token);
     }

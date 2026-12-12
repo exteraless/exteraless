@@ -53,6 +53,8 @@ public class IconPackStorage {
 
     private static final Object sync = new Object();
     private static volatile Map<String, IconPack> cachedPacks;
+    private static final Map<String, IconPack> directPacks = new java.util.HashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<String, String> canonicalRoots = new java.util.concurrent.ConcurrentHashMap<>();
 
     private IconPackStorage() {
     }
@@ -130,6 +132,18 @@ public class IconPackStorage {
             if (cache != null) {
                 return cache.get(packId);
             }
+            IconPack direct = directPacks.get(packId);
+            if (direct != null) {
+                return direct;
+            }
+            File metadata = new File(new File(getIconPacksDirectory(), packId), METADATA_NAME);
+            if (metadata.isFile()) {
+                IconPack pack = parseMetadataFile(metadata);
+                if (pack != null && packId.equals(pack.getId())) {
+                    directPacks.put(packId, pack);
+                    return pack;
+                }
+            }
         }
         getInstalledPacks();
         synchronized (sync) {
@@ -141,7 +155,9 @@ public class IconPackStorage {
     public static void invalidateCache() {
         synchronized (sync) {
             cachedPacks = null;
+            directPacks.clear();
         }
+        canonicalRoots.clear();
     }
 
     public static void deletePack(String packId) {
@@ -166,12 +182,20 @@ public class IconPackStorage {
             root = new File(getIconPacksDirectory(), pack.getId());
         }
         try {
-            File canonicalRoot = root.getCanonicalFile();
-            File target = new File(canonicalRoot, relativePath).getCanonicalFile();
-            if (!target.getPath().startsWith(canonicalRoot.getPath() + File.separator)) {
+            String normalized = normalizeRelativePath(relativePath);
+            if (normalized == null) {
                 return null;
             }
-            return target.isFile() ? target : null;
+            String canonicalRoot = getCanonicalRoot(root);
+            File target = new File(canonicalRoot, normalized);
+            if (!target.isFile()) {
+                return null;
+            }
+            String canonicalTarget = target.getCanonicalPath();
+            if (!canonicalTarget.startsWith(canonicalRoot + File.separator)) {
+                return null;
+            }
+            return new File(canonicalTarget);
         } catch (Exception e) {
             FileLog.e("openExtera: failed to resolve icon file for pack " + pack.getId(), e);
             return null;
@@ -195,7 +219,7 @@ public class IconPackStorage {
             }
             temp = createTempDirectory("oe_icons_install");
             JSONObject metadata = extractPackArchive(archive, temp);
-            IconPack parsed = parseMetadata(metadata, temp, temp);
+            IconPack parsed = parseMetadata(metadata, temp);
 
             File target = new File(getIconPacksDirectory(), parsed.getId());
             deleteRecursively(target);
@@ -221,18 +245,80 @@ public class IconPackStorage {
 
     /** Разбирает архив без установки — для предпросмотра. */
     public static IconPack parsePackFromArchive(File archive) {
-        File temp = null;
-        try {
-            temp = createTempDirectory("oe_icons_preview");
-            JSONObject metadata = extractPackArchive(archive, temp);
-            return parseMetadata(metadata, temp, temp);
+        if (archive == null || !archive.isFile() || archive.length() > MAX_ARCHIVE_SIZE) {
+            return null;
+        }
+        try (ZipFile zipFile = new ZipFile(archive)) {
+            return parseMetadata(readArchiveMetadata(zipFile), null);
         } catch (Exception e) {
             FileLog.e("openExtera: failed to parse icon pack", e);
             return null;
-        } finally {
-            if (temp != null) {
-                deleteRecursively(temp);
+        }
+    }
+
+    private static JSONObject readArchiveMetadata(ZipFile zipFile) throws Exception {
+        ZipEntry rootMetadata = null;
+        String topLevel = null;
+        boolean singleTopLevel = true;
+        int entryCount = 0;
+        java.util.Enumeration<? extends ZipEntry> entries = zipFile.entries();
+        while (entries.hasMoreElements()) {
+            ZipEntry entry = entries.nextElement();
+            if (entry.isDirectory()) {
+                continue;
             }
+            if (++entryCount > MAX_ENTRIES) {
+                throw new IconPackStorageException(IconPackStorageError.TOO_MANY_FILES);
+            }
+            String name = entry.getName();
+            if (name.contains("..") || name.startsWith("/") || name.startsWith("\\")) {
+                throw new IconPackStorageException(IconPackStorageError.INVALID_ARCHIVE);
+            }
+            long declaredSize = entry.getSize();
+            long compressedSize = entry.getCompressedSize();
+            if (declaredSize > MAX_SINGLE_FILE_SIZE) {
+                throw new IconPackStorageException(IconPackStorageError.FILE_TOO_LARGE);
+            }
+            if (declaredSize > 0 && compressedSize > 0
+                    && (double) declaredSize / (double) compressedSize > MAX_COMPRESSION_RATIO) {
+                throw new IconPackStorageException(IconPackStorageError.COMPRESSION_RATIO_TOO_HIGH);
+            }
+            if (METADATA_NAME.equals(name)) {
+                rootMetadata = entry;
+            }
+            int slash = name.indexOf('/');
+            String first = slash < 0 ? null : name.substring(0, slash);
+            if (first == null || (topLevel != null && !topLevel.equals(first))) {
+                singleTopLevel = false;
+            } else {
+                topLevel = first;
+            }
+        }
+        ZipEntry metadata = rootMetadata;
+        if (metadata == null && singleTopLevel && topLevel != null) {
+            metadata = zipFile.getEntry(topLevel + "/" + METADATA_NAME);
+        }
+        if (metadata == null || metadata.isDirectory()) {
+            throw new IconPackStorageException(IconPackStorageError.MISSING_METADATA);
+        }
+        if (metadata.getSize() > MAX_METADATA_SIZE) {
+            throw new IconPackStorageException(IconPackStorageError.METADATA_TOO_LARGE);
+        }
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        try (InputStream is = zipFile.getInputStream(metadata)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = is.read(buffer)) > 0) {
+                if (bos.size() + read > MAX_METADATA_SIZE) {
+                    throw new IconPackStorageException(IconPackStorageError.METADATA_TOO_LARGE);
+                }
+                bos.write(buffer, 0, read);
+            }
+        }
+        try {
+            return new JSONObject(bos.toString("UTF-8"));
+        } catch (org.json.JSONException e) {
+            throw new IconPackStorageException(IconPackStorageError.INVALID_METADATA);
         }
     }
 
@@ -447,7 +533,7 @@ public class IconPackStorage {
             if (file.length() > MAX_METADATA_SIZE) {
                 return null;
             }
-            return parseMetadata(new JSONObject(readText(file)), file.getParentFile(), file.getParentFile());
+            return parseMetadata(new JSONObject(readText(file)), file.getParentFile());
         } catch (Exception e) {
             FileLog.e("openExtera: error parsing " + METADATA_NAME, e);
             return null;
@@ -458,7 +544,7 @@ public class IconPackStorage {
      * Разбирает metadata.json. Пути иконок нормализуются относительно packRoot,
      * выход за его пределы отбрасывается.
      */
-    private static IconPack parseMetadata(JSONObject json, File packRoot, File location) throws Exception {
+    private static IconPack parseMetadata(JSONObject json, File location) throws Exception {
         String name = json.optString("packName", "");
         String id = json.optString("packId", "");
         if (TextUtils.isEmpty(name)) {
@@ -474,7 +560,6 @@ public class IconPackStorage {
         JSONObject iconsJson = json.optJSONObject("icons");
         if (iconsJson != null) {
             Iterator<String> keys = iconsJson.keys();
-            String canonicalRoot = packRoot == null ? null : packRoot.getCanonicalPath();
             while (keys.hasNext()) {
                 String key = keys.next();
                 String value = iconsJson.optString(key, null);
@@ -484,17 +569,54 @@ public class IconPackStorage {
                 if (!isValidResourceName(key)) {
                     continue;
                 }
-                if (canonicalRoot != null) {
-                    File resolved = new File(packRoot, value).getCanonicalFile();
-                    if (!resolved.getPath().startsWith(canonicalRoot + File.separator)) {
-                        continue;
-                    }
-                    value = resolved.getPath().substring(canonicalRoot.length() + 1).replace(File.separatorChar, '/');
+                value = normalizeRelativePath(value);
+                if (value == null) {
+                    continue;
                 }
                 icons.put(key, value);
             }
         }
         return new IconPack(id, name, author, version, icons, location);
+    }
+
+    static String normalizeRelativePath(String path) {
+        if (TextUtils.isEmpty(path) || path.indexOf(0) >= 0) {
+            return null;
+        }
+        ArrayList<String> parts = new ArrayList<>();
+        int start = 0;
+        int length = path.length();
+        while (start <= length) {
+            int end = path.indexOf('/', start);
+            if (end < 0) {
+                end = length;
+            }
+            String part = path.substring(start, end);
+            if ("..".equals(part)) {
+                if (parts.isEmpty()) {
+                    return null;
+                }
+                parts.remove(parts.size() - 1);
+            } else if (!part.isEmpty() && !".".equals(part)) {
+                parts.add(part);
+            }
+            start = end + 1;
+        }
+        if (parts.isEmpty()) {
+            return null;
+        }
+        return TextUtils.join("/", parts);
+    }
+
+    private static String getCanonicalRoot(File root) throws IOException {
+        String key = root.getAbsolutePath();
+        String cached = canonicalRoots.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        String canonical = root.getCanonicalPath();
+        canonicalRoots.put(key, canonical);
+        return canonical;
     }
 
     public static boolean isValidResourceName(String name) {

@@ -13,8 +13,6 @@ import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.CountDownTimer;
-import android.text.SpannableString;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.view.Gravity;
@@ -151,6 +149,12 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
     private int exportRow;
     private int endRow;
     private int fullRichMessageRequestId;
+    private int jsonGeneration;
+    private boolean jsonLoading;
+    private String jsonText;
+    private CharSequence jsonHighlighted;
+    private boolean languageDetecting;
+    private String detectedLanguage;
 
     public MessageDetailsActivity(MessageObject messageObject, MessageObject.GroupedMessages messageGroup) {
         this.messageObject = messageObject;
@@ -555,6 +559,10 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         richMessageRow = TextUtils.isEmpty(richMessageText) ? -1 : rowCount++;
         emptyRow = rowCount++;
         jsonTextRow = rowCount++;
+        jsonGeneration++;
+        jsonLoading = false;
+        jsonText = null;
+        jsonHighlighted = null;
         exportRow = rowCount++;
         endRow = rowCount++;
         if (listAdapter != null) {
@@ -621,6 +629,64 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
             fullRichMessageRequestId = 0;
         }
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded);
+    }
+
+    private void loadJson() {
+        if (jsonLoading || fragmentDestroyed) {
+            return;
+        }
+        jsonLoading = true;
+        final int generation = jsonGeneration;
+        final TLRPC.Message message = messageObject.messageOwner;
+        Utilities.searchQueue.postRunnable(() -> {
+            String json;
+            try {
+                json = toPrettyJson(message);
+            } catch (Exception e) {
+                FileLog.e(e);
+                json = e.toString();
+            }
+            final String result = json;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (fragmentDestroyed || isFinishing() || generation != jsonGeneration) {
+                    return;
+                }
+                jsonText = result;
+                notifyRowChanged(jsonTextRow);
+                CodeHighlighting.highlightEditable(result, "json", highlighted -> {
+                    if (fragmentDestroyed || isFinishing() || generation != jsonGeneration || TextUtils.isEmpty(highlighted)) {
+                        return;
+                    }
+                    jsonHighlighted = highlighted;
+                    notifyRowChanged(jsonTextRow);
+                });
+            });
+        });
+    }
+
+    private void detectLanguage() {
+        if (languageDetecting || fragmentDestroyed) {
+            return;
+        }
+        languageDetecting = true;
+        LanguageDetector.detectLanguage(String.valueOf(MessageHelper.getMessagePlainText(messageObject, messageGroup)),
+                lang -> AndroidUtilities.runOnUIThread(() -> onLanguageDetected(lang)),
+                e -> AndroidUtilities.runOnUIThread(() -> onLanguageDetected(TranslateController.UNKNOWN_LANGUAGE))
+        );
+    }
+
+    private void onLanguageDetected(String language) {
+        if (fragmentDestroyed || isFinishing()) {
+            return;
+        }
+        detectedLanguage = language != null ? language : TranslateController.UNKNOWN_LANGUAGE;
+        notifyRowChanged(languageRow);
+    }
+
+    private void notifyRowChanged(int row) {
+        if (listAdapter != null && row >= 0 && row < rowCount) {
+            listAdapter.notifyItemChanged(row);
+        }
     }
 
     private static String toPrettyJson(Object object) {
@@ -1273,36 +1339,24 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                         String originalLanguage = messageObject.messageOwner.originalLanguage;
                         if (originalLanguage != null) {
                             textCell.setTextAndValue("Language", originalLanguage, divider);
+                        } else if (detectedLanguage != null) {
+                            textCell.setTextAndValue("Language", detectedLanguage, divider);
                         } else {
-                            LanguageDetector.detectLanguage(String.valueOf(MessageHelper.getMessagePlainText(messageObject, messageGroup)),
-                                    lang -> textCell.setTextAndValue("Language", lang, divider),
-                                    e -> textCell.setTextAndValue("Language", TranslateController.UNKNOWN_LANGUAGE, divider)
-                            );
+                            textCell.setTextAndValue("Language", getString(R.string.Loading), divider);
+                            detectLanguage();
                         }
                     } else if (position == buttonsRow) {
                         textCell.setTextAndValue("Buttons", gson.toJson(messageObject.messageOwner.reply_markup), divider);
                     } else if (position == richMessageRow) {
                         textCell.setTextAndValue("Rich Message", richMessageText, divider);
                     } else if (position == jsonTextRow) {
-                        try {
-                            String jsonString = toPrettyJson(messageObject.messageOwner);
-                            final SpannableString[] sb = new SpannableString[1];
-                            new CountDownTimer(300, 100) {
-                                @Override
-                                public void onTick(long millisUntilFinished) {
-                                    sb[0] = CodeHighlighting.getHighlighted(jsonString, "json");
-                                }
-
-                                @Override
-                                public void onFinish() {
-                                    if (!TextUtils.isEmpty(sb[0])) {
-                                        textCell.setTextAndValue("JSON", sb[0], divider);
-                                    }
-                                }
-                            }.start();
-                        } catch (Exception e) {
-                            FileLog.e(e);
-                            textCell.setTextAndValue("JSON", e.toString(), divider);
+                        if (jsonHighlighted != null) {
+                            textCell.setTextAndValue("JSON", jsonHighlighted, divider);
+                        } else if (jsonText != null) {
+                            textCell.setTextAndValue("JSON", jsonText, divider);
+                        } else {
+                            textCell.setTextAndValue("JSON", getString(R.string.Loading), divider);
+                            loadJson();
                         }
                     }
                     break;

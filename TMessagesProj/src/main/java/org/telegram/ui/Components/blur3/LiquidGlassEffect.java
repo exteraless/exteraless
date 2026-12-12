@@ -15,6 +15,41 @@ import java.util.Arrays;
 @RequiresApi(api = 33)
 public class LiquidGlassEffect {
 
+    private static volatile String cachedPlainShaderCode;
+    private static volatile String cachedArrowShaderCode;
+
+    private static String getPlainShaderCode() {
+        String code = cachedPlainShaderCode;
+        if (code == null) {
+            synchronized (LiquidGlassEffect.class) {
+                code = cachedPlainShaderCode;
+                if (code == null) {
+                    code = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
+                    if (code != null) {
+                        cachedPlainShaderCode = code;
+                    }
+                }
+            }
+        }
+        return code;
+    }
+
+    private static String getArrowShaderCode() {
+        String code = cachedArrowShaderCode;
+        if (code == null) {
+            synchronized (LiquidGlassEffect.class) {
+                code = cachedArrowShaderCode;
+                if (code == null) {
+                    code = AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader);
+                    if (code != null) {
+                        cachedArrowShaderCode = code;
+                    }
+                }
+            }
+        }
+        return code;
+    }
+
     private final RenderNode node;
     // the arrow costs the shader a lot: a shape without it keeps the plain one
     private final RuntimeShader plainShader;
@@ -29,7 +64,7 @@ public class LiquidGlassEffect {
 
     public LiquidGlassEffect(RenderNode node) {
         this.node = node;
-        final String code = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
+        final String code = getPlainShaderCode();
         shader = plainShader = new RuntimeShader(code);
         node.setRenderEffect(effect = RenderEffect.createRuntimeShaderEffect(shader, "img"));
     }
@@ -119,7 +154,7 @@ public class LiquidGlassEffect {
             arrowChanged = false;
             if (arrowHeight > 0) {
                 if (arrowShader == null) {
-                    arrowShader = new RuntimeShader(AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader));
+                    arrowShader = new RuntimeShader(getArrowShaderCode());
                 }
                 shader = arrowShader;
             } else {

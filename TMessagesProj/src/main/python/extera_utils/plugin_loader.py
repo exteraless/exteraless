@@ -1178,6 +1178,40 @@ def _guard_import(name: str, fromlist=()) -> None:
         return
 
 
+class _DebugpyFallbackLoader:
+    _is_fallback_shim = True
+
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, module):
+        module._exteraless_shim = True
+        name = module.__name__
+        if name == "debugpy":
+            def _unavailable(*args, **kwargs):
+                raise RuntimeError("debugpy is not installed")
+            module.listen = _unavailable
+            module.connect = _unavailable
+            module.wait_for_client = _unavailable
+            module.breakpoint = lambda *args, **kwargs: None
+            module.is_client_connected = lambda: False
+        elif name == "debugpy.adapter.sessions":
+            module.get = lambda *args, **kwargs: None
+
+
+class _DebugpyFallbackFinder:
+    _PACKAGES = frozenset(("debugpy", "debugpy.adapter"))
+    _MODULES = frozenset(("debugpy.adapter.sessions",))
+    _LOADER = _DebugpyFallbackLoader()
+
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname in self._PACKAGES:
+            return importlib.util.spec_from_loader(fullname, self._LOADER, is_package=True)
+        if fullname in self._MODULES:
+            return importlib.util.spec_from_loader(fullname, self._LOADER, is_package=False)
+        return None
+
+
 class _PermissionFinder:
     """sys.meta_path-финдер: замечает импорт ещё не загруженных модулей.
 
@@ -2550,6 +2584,8 @@ def _install_sandbox() -> None:
             # оказаться перед нами — это безопасно, для не-ElyxPlugins имён он
             # возвращает None и передаёт очередь дальше.
             sys.meta_path.insert(0, _PermissionFinder())
+        if not any(isinstance(finder, _DebugpyFallbackFinder) for finder in sys.meta_path):
+            sys.meta_path.append(_DebugpyFallbackFinder())
     except Exception as e:
         print(f"[exteraless:plugin_loader] sandbox install failed: {e}",
               file=sys.stderr)

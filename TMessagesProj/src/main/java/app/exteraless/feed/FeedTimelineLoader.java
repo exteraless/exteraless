@@ -6,6 +6,7 @@ import androidx.collection.LongSparseArray;
 
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteException;
+import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.UserConfig;
@@ -13,10 +14,13 @@ import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.PriorityQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -32,6 +36,8 @@ final class FeedTimelineLoader {
     private static final int WINDOW_SIZE = 500;
     private static final int DIALOG_BATCH_SIZE = 64;
     private static final int ALBUM_TAIL_LOOKUP = 9;
+    private static final int STREAM_INITIAL_BATCH = 8;
+    private static final String MESSAGE_BY_KEY_SQL = "SELECT data, mid, date, uid FROM messages_v2 WHERE mid = ? AND uid = ?";
 
     private final int currentAccount;
 
@@ -133,29 +139,204 @@ final class FeedTimelineLoader {
         final ArrayList<TLRPC.Chat> chats = new ArrayList<>();
     }
 
+    private static final class ChannelStream {
+        final long dialogId;
+        final String startBound;
+        final String endBound;
+        long[] keys = new long[STREAM_INITIAL_BATCH];
+        int size;
+        int position;
+        boolean started;
+        boolean exhausted;
+
+        ChannelStream(long dialogId, String startBound, String endBound) {
+            this.dialogId = dialogId;
+            this.startBound = startBound;
+            this.endBound = endBound;
+        }
+
+        void append(int date, int mid) {
+            if (size == keys.length) {
+                keys = Arrays.copyOf(keys, keys.length * 2);
+            }
+            keys[size++] = ((long) date << 32) | (mid & 0xffffffffL);
+        }
+
+        void sort(boolean ascending) {
+            Arrays.sort(keys, 0, size);
+            if (!ascending) {
+                for (int i = 0, j = size - 1; i < j; i++, j--) {
+                    long key = keys[i];
+                    keys[i] = keys[j];
+                    keys[j] = key;
+                }
+            }
+        }
+
+        long headKey() {
+            return keys[position];
+        }
+    }
+
+    private static final class TimelineMerger {
+        private final MessagesStorage messagesStorage;
+        private final boolean ascending;
+        private final ArrayList<ChannelStream> streams = new ArrayList<>();
+        private final HashSet<Long> dialogIds = new HashSet<>();
+        private PriorityQueue<ChannelStream> queue;
+        private ChannelStream pendingRefill;
+        private int expectedRows;
+
+        TimelineMerger(MessagesStorage messagesStorage, boolean ascending, int expectedRows) {
+            this.messagesStorage = messagesStorage;
+            this.ascending = ascending;
+            this.expectedRows = expectedRows;
+        }
+
+        void addChannel(long dialogId, String startBound, String endBound) {
+            if (dialogIds.add(dialogId)) {
+                streams.add(new ChannelStream(dialogId, startBound, endBound));
+            }
+        }
+
+        private static int compareHeads(ChannelStream first, ChannelStream second) {
+            long firstKey = first.headKey();
+            long secondKey = second.headKey();
+            int firstDate = (int) (firstKey >> 32);
+            int secondDate = (int) (secondKey >> 32);
+            if (firstDate != secondDate) {
+                return Integer.compare(firstDate, secondDate);
+            }
+            if (first.dialogId != second.dialogId) {
+                return Long.compare(first.dialogId, second.dialogId);
+            }
+            return Integer.compare((int) firstKey, (int) secondKey);
+        }
+
+        private void start() throws SQLiteException {
+            Comparator<ChannelStream> comparator = ascending ? TimelineMerger::compareHeads : (first, second) -> compareHeads(second, first);
+            queue = new PriorityQueue<>(Math.max(1, streams.size()), comparator);
+            int limit = Math.max(1, Math.min(expectedRows, STREAM_INITIAL_BATCH));
+            for (int from = 0; from < streams.size(); from += DIALOG_BATCH_SIZE) {
+                fill(streams.subList(from, Math.min(from + DIALOG_BATCH_SIZE, streams.size())), limit);
+            }
+            for (int i = 0; i < streams.size(); i++) {
+                ChannelStream stream = streams.get(i);
+                if (stream.size > 0) {
+                    queue.add(stream);
+                }
+            }
+        }
+
+        private void fill(List<ChannelStream> batch, int limit) throws SQLiteException {
+            StringBuilder sql = new StringBuilder();
+            LongSparseArray<ChannelStream> byDialogId = new LongSparseArray<>(batch.size());
+            for (int i = 0; i < batch.size(); i++) {
+                ChannelStream stream = batch.get(i);
+                if (sql.length() > 0) {
+                    sql.append(" UNION ALL ");
+                }
+                sql.append("SELECT uid, date, mid FROM (SELECT uid, date, mid FROM messages_v2 WHERE uid = ");
+                sql.append(stream.dialogId);
+                sql.append(" AND mid > 0");
+                if (stream.started) {
+                    long lastKey = stream.keys[stream.size - 1];
+                    sql.append(ascending ? " AND (date, mid) > (" : " AND (date, mid) < (");
+                    sql.append((int) (lastKey >> 32));
+                    sql.append(", ");
+                    sql.append((int) lastKey);
+                    sql.append(')');
+                } else if (stream.startBound != null) {
+                    sql.append(stream.startBound);
+                }
+                if (stream.endBound != null) {
+                    sql.append(stream.endBound);
+                }
+                sql.append(ascending ? " ORDER BY date ASC, mid ASC LIMIT " : " ORDER BY date DESC, mid DESC LIMIT ");
+                sql.append(limit);
+                sql.append(')');
+                stream.started = true;
+                stream.size = 0;
+                stream.position = 0;
+                byDialogId.put(stream.dialogId, stream);
+            }
+            SQLiteCursor sqlCursor = messagesStorage.getDatabase().queryFinalized(sql.toString(), new Object[0]);
+            try {
+                while (sqlCursor.next()) {
+                    ChannelStream stream = byDialogId.get(sqlCursor.longValue(0));
+                    if (stream != null) {
+                        stream.append(sqlCursor.intValue(1), sqlCursor.intValue(2));
+                    }
+                }
+            } finally {
+                sqlCursor.dispose();
+            }
+            for (int i = 0; i < batch.size(); i++) {
+                ChannelStream stream = batch.get(i);
+                stream.exhausted = stream.size < limit;
+                stream.sort(ascending);
+            }
+        }
+
+        boolean next(Cursor out) throws SQLiteException {
+            if (queue == null) {
+                start();
+            }
+            if (pendingRefill != null) {
+                ChannelStream stream = pendingRefill;
+                pendingRefill = null;
+                fill(Collections.singletonList(stream), Math.max(expectedRows, STREAM_INITIAL_BATCH));
+                if (stream.size > 0) {
+                    queue.add(stream);
+                }
+            }
+            ChannelStream stream = queue.poll();
+            if (stream == null) {
+                return false;
+            }
+            long key = stream.headKey();
+            out.set((int) (key >> 32), stream.dialogId, (int) key);
+            stream.position++;
+            if (expectedRows > 0) {
+                expectedRows--;
+            }
+            if (stream.position < stream.size) {
+                queue.add(stream);
+            } else if (!stream.exhausted) {
+                pendingRefill = stream;
+            }
+            return true;
+        }
+    }
+
     public FeedTimelineLoader(int currentAccount) {
         this.currentAccount = currentAccount;
     }
 
-    private static void appendCursorBound(StringBuilder sql, Cursor cursor, Direction direction, boolean inclusive) {
-        String operator = direction.operator;
-        String midOperator = inclusive ? operator + "= " : operator + " ";
-        sql.append(" AND (date ");
-        sql.append(operator);
-        sql.append(' ');
-        sql.append(cursor.date);
-        sql.append(" OR date = ");
-        sql.append(cursor.date);
-        sql.append(" AND (uid ");
-        sql.append(operator);
-        sql.append(' ');
-        sql.append(cursor.uid);
-        sql.append(" OR uid = ");
-        sql.append(cursor.uid);
-        sql.append(" AND mid ");
-        sql.append(midOperator);
-        sql.append(cursor.mid);
-        sql.append("))");
+    private static String channelCursorBound(long dialogId, Cursor cursor, Direction direction, boolean inclusive) {
+        StringBuilder sql = new StringBuilder();
+        if (dialogId == cursor.uid) {
+            sql.append(" AND (date, mid) ");
+            sql.append(direction.operator);
+            if (inclusive) {
+                sql.append('=');
+            }
+            sql.append(" (");
+            sql.append(cursor.date);
+            sql.append(", ");
+            sql.append(cursor.mid);
+            sql.append(')');
+        } else {
+            boolean sameDateIncluded = direction == Direction.OLDER ? dialogId < cursor.uid : dialogId > cursor.uid;
+            sql.append(" AND date ");
+            sql.append(direction.operator);
+            if (sameDateIncluded) {
+                sql.append('=');
+            }
+            sql.append(' ');
+            sql.append(cursor.date);
+        }
+        return sql.toString();
     }
 
     private ChannelSet buildChannelSet(FeedConfig feedConfig, int sessionGen, int configGen) {
@@ -282,27 +463,32 @@ final class FeedTimelineLoader {
     }
 
     private Cursor findUnreadBoundary(MessagesStorage messagesStorage, ArrayList<ChannelSnapshot> channels, int minDate) {
-        StringBuilder condition = new StringBuilder();
+        StringBuilder sql = new StringBuilder();
         Cursor boundary = null;
         int batched = 0;
         for (int i = 0; i < channels.size(); i++) {
             ChannelSnapshot channel = channels.get(i);
             if (channel.topMessage > channel.readInboxMax || channel.unreadCount > 0) {
-                if (condition.length() > 0) {
-                    condition.append(" OR ");
+                if (sql.length() > 0) {
+                    sql.append(" UNION ALL ");
                 }
-                condition.append("uid = ");
-                condition.append(channel.dialogId);
-                condition.append(" AND mid > ");
-                condition.append(channel.readInboxMax);
+                sql.append("SELECT date, uid, mid FROM messages_v2 WHERE uid = ");
+                sql.append(channel.dialogId);
+                sql.append(" AND mid > ");
+                sql.append(channel.readInboxMax);
+                sql.append(" AND mid > 0");
+                if (minDate > 0) {
+                    sql.append(" AND +date >= ");
+                    sql.append(minDate);
+                }
                 batched++;
             }
             if (batched > 0 && (batched == DIALOG_BATCH_SIZE || i == channels.size() - 1)) {
-                Cursor batchBoundary = queryUnreadBoundary(messagesStorage, condition, minDate);
+                Cursor batchBoundary = queryUnreadBoundary(messagesStorage, sql);
                 if (batchBoundary != null && (boundary == null || compareDesc(batchBoundary, boundary) > 0)) {
                     boundary = batchBoundary;
                 }
-                condition.setLength(0);
+                sql.setLength(0);
                 batched = 0;
             }
         }
@@ -355,58 +541,39 @@ final class FeedTimelineLoader {
         }
     }
 
-    private int loadChunk(MessagesStorage messagesStorage, String dialogIds, int minDate, OlderPage page, ArrayList<Long> usersToLoad, ArrayList<Long> chatsToLoad) throws SQLiteException {
-        StringBuilder sql = new StringBuilder("SELECT data, mid, date, uid FROM messages_v2 WHERE uid IN (");
-        sql.append(dialogIds);
-        sql.append(") AND mid > 0");
-        if (minDate > 0) {
-            sql.append(" AND date >= ");
-            sql.append(minDate);
-        }
-        if (!page.last.isEmpty()) {
-            appendCursorBound(sql, page.last, Direction.OLDER, false);
-        }
-        sql.append(" ORDER BY date DESC, uid DESC, mid DESC LIMIT ");
-        sql.append(CHUNK_SIZE);
-
+    private int loadChunk(TimelineMerger merger, SQLitePreparedStatement messageStatement, OlderPage page, ArrayList<Long> usersToLoad, ArrayList<Long> chatsToLoad) throws SQLiteException {
         int rowCount = 0;
-        SQLiteCursor sqlCursor = messagesStorage.getDatabase().queryFinalized(sql.toString(), new Object[0]);
-        try {
-            while (sqlCursor.next()) {
-                rowCount++;
-                page.last.set(sqlCursor.intValue(2), sqlCursor.longValue(3), sqlCursor.intValue(1));
-                if (page.first.isEmpty()) {
-                    page.first.set(page.last.date, page.last.uid, page.last.mid);
-                }
-                TLRPC.Message message = readMessage(sqlCursor);
-                if (message != null) {
-                    page.messages.add(message);
-                    MessagesStorage.addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, null);
-                }
+        Cursor key = new Cursor();
+        while (rowCount < CHUNK_SIZE && merger.next(key)) {
+            rowCount++;
+            page.last.set(key.date, key.uid, key.mid);
+            if (page.first.isEmpty()) {
+                page.first.set(page.last.date, page.last.uid, page.last.mid);
             }
-        } finally {
-            sqlCursor.dispose();
+            TLRPC.Message message = readMessageByKey(messageStatement, key);
+            if (message != null) {
+                page.messages.add(message);
+                MessagesStorage.addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, null);
+            }
         }
         return rowCount;
     }
 
-    private Cursor queryUnreadBoundary(MessagesStorage messagesStorage, StringBuilder condition, int minDate) {
-        StringBuilder sql = new StringBuilder("SELECT date, uid, mid FROM messages_v2 WHERE mid > 0 AND (");
-        sql.append(condition);
-        sql.append(")");
-        if (minDate > 0) {
-            sql.append(" AND date >= ");
-            sql.append(minDate);
-        }
-        sql.append(" ORDER BY date ASC, uid ASC, mid ASC LIMIT 1");
+    private Cursor queryUnreadBoundary(MessagesStorage messagesStorage, StringBuilder sql) {
         try {
             SQLiteCursor sqlCursor = messagesStorage.getDatabase().queryFinalized(sql.toString(), new Object[0]);
             try {
-                if (!sqlCursor.next()) {
-                    return null;
+                Cursor boundary = null;
+                Cursor row = new Cursor();
+                while (sqlCursor.next()) {
+                    row.set(sqlCursor.intValue(0), sqlCursor.longValue(1), sqlCursor.intValue(2));
+                    if (boundary == null) {
+                        boundary = new Cursor();
+                        boundary.set(row.date, row.uid, row.mid);
+                    } else if (compareDesc(row, boundary) > 0) {
+                        boundary.set(row.date, row.uid, row.mid);
+                    }
                 }
-                Cursor boundary = new Cursor();
-                boundary.set(sqlCursor.intValue(0), sqlCursor.longValue(1), sqlCursor.intValue(2));
                 return boundary;
             } finally {
                 sqlCursor.dispose();
@@ -417,18 +584,29 @@ final class FeedTimelineLoader {
         }
     }
 
+    private TLRPC.Message readMessageByKey(SQLitePreparedStatement messageStatement, Cursor key) throws SQLiteException {
+        SQLiteCursor sqlCursor = messageStatement.query(new Object[]{key.mid, key.uid});
+        if (!sqlCursor.next()) {
+            return null;
+        }
+        return readMessage(sqlCursor);
+    }
+
     private TLRPC.Message readMessage(SQLiteCursor sqlCursor) throws SQLiteException {
         NativeByteBuffer data = sqlCursor.byteBufferValue(0);
         if (data == null) {
             return null;
         }
-        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-        if (message == null) {
+        TLRPC.Message message;
+        try {
+            message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+            if (message == null) {
+                return null;
+            }
+            message.readAttachPath(data, UserConfig.getInstance(currentAccount).clientUserId);
+        } finally {
             data.reuse();
-            return null;
         }
-        message.readAttachPath(data, UserConfig.getInstance(currentAccount).clientUserId);
-        data.reuse();
         if (message instanceof TLRPC.TL_messageEmpty || message.action != null) {
             return null;
         }
@@ -494,31 +672,30 @@ final class FeedTimelineLoader {
             MessagesStorage messagesStorage = MessagesStorage.getInstance(currentAccount);
             ArrayList<Long> usersToLoad = new ArrayList<>();
             ArrayList<Long> chatsToLoad = new ArrayList<>();
-            StringBuilder sql = new StringBuilder("SELECT data, mid, date, uid FROM messages_v2 WHERE uid IN (");
-            sql.append(TextUtils.join(",", dialogIds));
-            sql.append(") AND mid > 0");
-            appendCursorBound(sql, newest, Direction.OLDER, true);
-            appendCursorBound(sql, oldest, Direction.NEWER, true);
-            sql.append(" ORDER BY date DESC, uid DESC, mid DESC LIMIT ");
-            sql.append(WINDOW_SIZE + 1);
+            TimelineMerger merger = new TimelineMerger(messagesStorage, false, WINDOW_SIZE + 1);
+            for (int i = 0; i < dialogIds.size(); i++) {
+                long dialogId = dialogIds.get(i);
+                merger.addChannel(dialogId, channelCursorBound(dialogId, newest, Direction.OLDER, true), channelCursorBound(dialogId, oldest, Direction.NEWER, true));
+            }
 
-            SQLiteCursor sqlCursor = messagesStorage.getDatabase().queryFinalized(sql.toString(), new Object[0]);
+            SQLitePreparedStatement messageStatement = messagesStorage.getDatabase().executeFast(MESSAGE_BY_KEY_SQL);
             try {
                 int rowCount = 0;
-                while (sqlCursor.next()) {
+                Cursor key = new Cursor();
+                while (merger.next(key)) {
                     rowCount++;
                     if (rowCount > WINDOW_SIZE) {
                         page.truncated = true;
                         break;
                     }
-                    TLRPC.Message message = readMessage(sqlCursor);
+                    TLRPC.Message message = readMessageByKey(messageStatement, key);
                     if (message != null) {
                         page.messages.add(message);
                         MessagesStorage.addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, null);
                     }
                 }
             } finally {
-                sqlCursor.dispose();
+                messageStatement.dispose();
             }
             if (!usersToLoad.isEmpty()) {
                 messagesStorage.getUsersInternal(usersToLoad, page.users);
@@ -541,34 +718,30 @@ final class FeedTimelineLoader {
         NewerPage page = new NewerPage();
         page.first.set(newest.date, newest.uid, newest.mid);
         try {
-            ArrayList<Long> dialogIds = new ArrayList<>(channels.size());
-            for (int i = 0; i < channels.size(); i++) {
-                dialogIds.add(channels.get(i).dialogId);
-            }
             MessagesStorage messagesStorage = MessagesStorage.getInstance(currentAccount);
+            TimelineMerger merger = new TimelineMerger(messagesStorage, true, NEWER_PAGE_SIZE);
+            for (int i = 0; i < channels.size(); i++) {
+                long dialogId = channels.get(i).dialogId;
+                merger.addChannel(dialogId, channelCursorBound(dialogId, newest, Direction.NEWER, false), null);
+            }
             ArrayList<Long> usersToLoad = new ArrayList<>();
             ArrayList<Long> chatsToLoad = new ArrayList<>();
-            StringBuilder sql = new StringBuilder("SELECT data, mid, date, uid FROM messages_v2 WHERE uid IN (");
-            sql.append(TextUtils.join(",", dialogIds));
-            sql.append(") AND mid > 0");
-            appendCursorBound(sql, newest, Direction.NEWER, false);
-            sql.append(" ORDER BY date ASC, uid ASC, mid ASC LIMIT ");
-            sql.append(NEWER_PAGE_SIZE);
 
             int rowCount = 0;
-            SQLiteCursor sqlCursor = messagesStorage.getDatabase().queryFinalized(sql.toString(), new Object[0]);
+            SQLitePreparedStatement messageStatement = messagesStorage.getDatabase().executeFast(MESSAGE_BY_KEY_SQL);
             try {
-                while (sqlCursor.next()) {
+                Cursor key = new Cursor();
+                while (rowCount < NEWER_PAGE_SIZE && merger.next(key)) {
                     rowCount++;
-                    page.first.set(sqlCursor.intValue(2), sqlCursor.longValue(3), sqlCursor.intValue(1));
-                    TLRPC.Message message = readMessage(sqlCursor);
+                    page.first.set(key.date, key.uid, key.mid);
+                    TLRPC.Message message = readMessageByKey(messageStatement, key);
                     if (message != null) {
                         page.messages.add(message);
                         MessagesStorage.addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, null);
                     }
                 }
             } finally {
-                sqlCursor.dispose();
+                messageStatement.dispose();
             }
             page.hasMore = rowCount == NEWER_PAGE_SIZE;
             if (!usersToLoad.isEmpty()) {
@@ -651,15 +824,26 @@ final class FeedTimelineLoader {
             Cursor unreadBoundary = fromTimelineStart ? findUnreadBoundary(messagesStorage, channels, minDate) : null;
             ArrayList<Long> usersToLoad = new ArrayList<>();
             ArrayList<Long> chatsToLoad = new ArrayList<>();
+            TimelineMerger merger = new TimelineMerger(messagesStorage, false, unreadBoundary == null ? CHUNK_SIZE : MAX_ROWS_SCANNED_FOR_UNREAD + CHUNK_SIZE);
+            String endBound = minDate > 0 ? " AND date >= " + minDate : null;
+            for (int i = 0; i < dialogIds.size(); i++) {
+                long dialogId = dialogIds.get(i);
+                merger.addChannel(dialogId, page.last.isEmpty() ? null : channelCursorBound(dialogId, page.last, Direction.OLDER, false), endBound);
+            }
             int loadedRows = 0;
-            do {
-                int chunkRows = loadChunk(messagesStorage, dialogIdsSql, minDate, page, usersToLoad, chatsToLoad);
-                page.lastChunkRowCount = chunkRows;
-                loadedRows += chunkRows;
-                if (chunkRows < CHUNK_SIZE || unreadBoundary == null || loadedRows >= MAX_ROWS_SCANNED_FOR_UNREAD) {
-                    break;
-                }
-            } while (compareDesc(page.last, unreadBoundary) < 0);
+            SQLitePreparedStatement messageStatement = messagesStorage.getDatabase().executeFast(MESSAGE_BY_KEY_SQL);
+            try {
+                do {
+                    int chunkRows = loadChunk(merger, messageStatement, page, usersToLoad, chatsToLoad);
+                    page.lastChunkRowCount = chunkRows;
+                    loadedRows += chunkRows;
+                    if (chunkRows < CHUNK_SIZE || unreadBoundary == null || loadedRows >= MAX_ROWS_SCANNED_FOR_UNREAD) {
+                        break;
+                    }
+                } while (compareDesc(page.last, unreadBoundary) < 0);
+            } finally {
+                messageStatement.dispose();
+            }
             completeTrailingAlbum(messagesStorage, page, usersToLoad, chatsToLoad);
 
             for (int i = 0; i < dialogIds.size(); i++) {

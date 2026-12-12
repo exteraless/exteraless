@@ -1285,7 +1285,9 @@ public class DownloadController extends BaseController implements NotificationCe
                 messageObjects = new ArrayList<>();
                 loadingFileMessagesObservers.put(fileName, messageObjects);
             }
-            messageObjects.add(messageObject);
+            if (!messageObjects.contains(messageObject)) {
+                messageObjects.add(messageObject);
+            }
         }
 
         observersByTag.put(observer.getObserverTag(), fileName);
@@ -1310,6 +1312,9 @@ public class DownloadController extends BaseController implements NotificationCe
                 if (arrayList.isEmpty()) {
                     loadingFileObservers.remove(fileName);
                 }
+            }
+            if (!loadingFileObservers.containsKey(fileName) && !getFileLoader().isLoadingFile(fileName)) {
+                loadingFileMessagesObservers.remove(fileName);
             }
             observersByTag.remove(observer.getObserverTag());
         }
@@ -1346,6 +1351,9 @@ public class DownloadController extends BaseController implements NotificationCe
                 if (canceled != 1) {
                     loadingFileObservers.remove(fileName);
                 }
+            }
+            if (canceled != 1 || !loadingFileObservers.containsKey(fileName)) {
+                loadingFileMessagesObservers.remove(fileName);
             }
             listenerInProgress = false;
             processLaterArrays();
@@ -1505,8 +1513,9 @@ public class DownloadController extends BaseController implements NotificationCe
             if (!contains) {
                 downloadingFiles.add(0, parentObject);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
+                    NativeByteBuffer data = null;
                     try {
-                        NativeByteBuffer data = new NativeByteBuffer(parentObject.messageOwner.getObjectSize());
+                        data = new NativeByteBuffer(parentObject.messageOwner.getObjectSize());
                         parentObject.messageOwner.serializeToStream(data);
 
                         SQLitePreparedStatement state = getMessagesStorage().getDatabase().executeFast("REPLACE INTO downloading_documents VALUES(?, ?, ?, ?, ?)");
@@ -1518,9 +1527,12 @@ public class DownloadController extends BaseController implements NotificationCe
 
                         state.step();
                         state.dispose();
-                        data.reuse();
                     } catch (Exception e) {
                         FileLog.e(e);
+                    } finally {
+                        if (data != null) {
+                            data.reuse();
+                        }
                     }
                 });
             }
@@ -1653,18 +1665,21 @@ public class DownloadController extends BaseController implements NotificationCe
                     NativeByteBuffer data = cursor2.byteBufferValue(0);
                     int state = cursor2.intValue(1);
                     if (data != null) {
-                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-                        if (message != null) {
-                            message.readAttachPath(data, UserConfig.getInstance(currentAccount).clientUserId);
-                            MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
-                            newMessages.add(messageObject);
-                            if (state == 0) {
-                                downloadingMessages.add(messageObject);
-                            } else {
-                                recentlyDownloadedMessages.add(messageObject);
+                        try {
+                            TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                            if (message != null) {
+                                message.readAttachPath(data, UserConfig.getInstance(currentAccount).clientUserId);
+                                MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
+                                newMessages.add(messageObject);
+                                if (state == 0) {
+                                    downloadingMessages.add(messageObject);
+                                } else {
+                                    recentlyDownloadedMessages.add(messageObject);
+                                }
                             }
+                        } finally {
+                            data.reuse();
                         }
-                        data.reuse();
                     }
                 }
                 cursor2.dispose();

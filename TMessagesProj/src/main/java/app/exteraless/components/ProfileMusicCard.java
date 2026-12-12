@@ -244,6 +244,10 @@ public class ProfileMusicCard extends FrameLayout {
                 base = swatch != null ? swatch.getRgb() : AndroidUtilities.getDominantColor(copy);
             } catch (Throwable ignore) {
                 return;
+            } finally {
+                if (!copy.isRecycled()) {
+                    copy.recycle();
+                }
             }
             double contrast = ColorUtils.calculateContrast(Color.WHITE, base);
             if (contrast > 15) {

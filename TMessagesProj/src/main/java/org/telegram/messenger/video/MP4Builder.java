@@ -99,9 +99,6 @@ public class MP4Builder {
         mdat.setDataOffset(0);
         mdat.setContentSize(0);
         fos.flush();
-        if (allowSyncFiles) {
-            fos.getFD().sync();
-        }
     }
 
     public long writeSampleData(int trackIndex, ByteBuffer byteBuf, MediaCodec.BufferInfo bufferInfo, boolean writeLength) throws Exception {
@@ -174,9 +171,6 @@ public class MP4Builder {
 
         if (flush) {
             fos.flush();
-            if (allowSyncFiles) {
-                fos.getFD().sync();
-            }
             return fc.position();
         }
         return 0;

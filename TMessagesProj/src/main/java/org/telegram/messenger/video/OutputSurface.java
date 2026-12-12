@@ -116,21 +116,30 @@ public class OutputSurface implements SurfaceTexture.OnFrameAvailableListener {
 //            EGL14.eglDestroyContext(mEGLDisplay, mEGLContext);
 //        }
 //        }
-        if (mTextureRender != null) {
-            mTextureRender.release();
+        try {
+            if (mTextureRender != null) {
+                mTextureRender.release();
+            }
+        } finally {
+            if (mSurface != null) {
+                mSurface.release();
+            }
+            if (mSurfaceTexture != null) {
+                mSurfaceTexture.setOnFrameAvailableListener(null);
+                mSurfaceTexture.release();
+            }
+            if (frameAvailableThread != null) {
+                frameAvailableThread.quitSafely();
+                frameAvailableThread = null;
+            }
+            mEGLDisplay = null;
+            mEGLContext = null;
+            mEGLSurface = null;
+            mEGL = null;
+            mTextureRender = null;
+            mSurface = null;
+            mSurfaceTexture = null;
         }
-        mSurface.release();
-        if (frameAvailableThread != null) {
-            frameAvailableThread.quitSafely();
-            frameAvailableThread = null;
-        }
-        mEGLDisplay = null;
-        mEGLContext = null;
-        mEGLSurface = null;
-        mEGL = null;
-        mTextureRender = null;
-        mSurface = null;
-        mSurfaceTexture = null;
     }
 
 //    public void makeCurrent() {

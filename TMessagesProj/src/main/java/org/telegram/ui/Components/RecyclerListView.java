@@ -38,6 +38,7 @@ import android.text.SpannableStringBuilder;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.util.Pair;
+import android.util.SparseArray;
 import android.util.SparseIntArray;
 import android.util.StateSet;
 import android.view.HapticFeedbackConstants;
@@ -2784,12 +2785,23 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
 
 //        drawSectionsBackgrounds(canvas);
-        if (drawSelection && drawSelectorBehind) {
-            drawSelectors2(canvas);
+        final boolean ownsDrawPositions = sectionsItemDecoration != null && !drawPositionsValid;
+        if (ownsDrawPositions) {
+            buildDrawPositions();
         }
-        super.dispatchDraw(canvas);
-        if (drawSelection && !drawSelectorBehind) {
-            drawSelectors2(canvas);
+        try {
+            if (drawSelection && drawSelectorBehind) {
+                drawSelectors2(canvas);
+            }
+            super.dispatchDraw(canvas);
+            if (drawSelection && !drawSelectorBehind) {
+                drawSelectors2(canvas);
+            }
+        } finally {
+            if (ownsDrawPositions) {
+                drawPositionsValid = false;
+                drawPositions.clear();
+            }
         }
         if (overlayContainer != null) {
             overlayContainer.draw(canvas);
@@ -3338,6 +3350,32 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (allowed) {
             setLegacySections(false);
         }
+    }
+
+    private final SparseArray<View> drawPositions = new SparseArray<>();
+    private boolean drawPositionsValid;
+
+    private void buildDrawPositions() {
+        drawPositions.clear();
+        for (int i = 0; i < getChildCount(); ++i) {
+            final View child = getChildAt(i);
+            final int childPosition = getChildAdapterPosition(child);
+            if (childPosition != NO_POSITION && drawPositions.get(childPosition) == null) {
+                drawPositions.put(childPosition, child);
+            }
+        }
+        drawPositionsValid = true;
+    }
+
+    private View findDrawnViewByPosition(int position) {
+        if (position == NO_POSITION) return null;
+        if (drawPositionsValid) {
+            final View child = drawPositions.get(position);
+            if (child == null || child.getParent() == this && getChildAdapterPosition(child) == position) {
+                return child;
+            }
+        }
+        return findViewByPosition(position);
     }
 
     public View findViewByPosition(int position) {
@@ -4100,8 +4138,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (position == RecyclerView.NO_POSITION) {
             prev = next = false;
         } else {
-            final View prevChild = findViewByPosition(position - 1);
-            final View nextChild = findViewByPosition(position + 1);
+            final View prevChild = findDrawnViewByPosition(position - 1);
+            final View nextChild = findDrawnViewByPosition(position + 1);
             prev = isSectionNeighbour(prevChild, true);
             next = isSectionNeighbour(nextChild, false);
         }
@@ -4162,8 +4200,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (position == RecyclerView.NO_POSITION) {
             prev = next = false;
         } else {
-            final View prevChild = findViewByPosition(position - 1);
-            final View nextChild = findViewByPosition(position + 1);
+            final View prevChild = findDrawnViewByPosition(position - 1);
+            final View nextChild = findDrawnViewByPosition(position + 1);
             prev = isSectionNeighbour(prevChild, true);
             next = isSectionNeighbour(nextChild, false);
         }

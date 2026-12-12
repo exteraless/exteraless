@@ -304,7 +304,7 @@ public class FileLoadOperation {
         // Ускорение загрузки, три уровня — перенос FileLoadOperation.updateParams
         // exteraGram (12.9.0, строка 1758). Уровень 2 берёт куски по мегабайту и
         // двенадцать параллельных запросов.
-        if (app.exteraless.general.GeneralConfig.INSTANCE.downloadSpeedBoost() == 2) {
+        if (app.exteraless.general.GeneralConfig.INSTANCE.downloadSpeedBoost() == 2 && !forceSmallChunk) {
             downloadChunkSizeBig = 1024 * 1024;
             maxDownloadRequests = 12;
             maxDownloadRequestsBig = 12;
@@ -641,6 +641,7 @@ public class FileLoadOperation {
                 }
                 filesQueue.postRunnable(fileWriteRunnable = () -> {
                     long time = System.currentTimeMillis();
+                    boolean writeReleased = false;
                     try {
                         if (filePartsStream == null) {
                             return;
@@ -665,6 +666,7 @@ public class FileLoadOperation {
                             filePartsStream.seek(0);
                             filePartsStream.write(filesQueueByteBuffer.buf, 0, bufferSize);
                             writingToFilePartsStream = false;
+                            writeReleased = true;
                             if (closeFilePartsStreamOnWriteEnd) {
                                 try {
                                     filePartsStream.getFD().sync();
@@ -686,6 +688,25 @@ public class FileLoadOperation {
                             LaunchActivity.checkFreeDiscSpaceStatic(1);
                         } else if (AndroidUtilities.isEROFS(e)) {
                             SharedConfig.checkSdCard(cacheFileFinal);
+                        }
+                    } finally {
+                        if (!writeReleased) {
+                            synchronized (FileLoadOperation.this) {
+                                writingToFilePartsStream = false;
+                                if (closeFilePartsStreamOnWriteEnd && filePartsStream != null) {
+                                    try {
+                                        filePartsStream.getChannel().close();
+                                    } catch (Exception e) {
+                                        FileLog.e(e);
+                                    }
+                                    try {
+                                        filePartsStream.close();
+                                    } catch (Exception e) {
+                                        FileLog.e(e);
+                                    }
+                                    filePartsStream = null;
+                                }
+                            }
                         }
                     }
                     totalTime += System.currentTimeMillis() - time;
@@ -1124,7 +1145,7 @@ public class FileLoadOperation {
                 cacheFilePreload = new File(tempPath, fileNamePreload);
                 boolean closeStream = false;
                 try {
-                    preloadStream = new RandomAccessFile(cacheFilePreload, "rws");
+                    preloadStream = new RandomAccessFile(cacheFilePreload, "rw");
                     long len = preloadStream.length();
                     long readOffset = 0;
                     preloadStreamFileOffset = 1;
@@ -1712,11 +1733,11 @@ public class FileLoadOperation {
                                 FileLog.e(e);
                             }
                         }
-                        if (!renameResult && renameRetryCount == 3) {
+                        if (!renameResult && renameRetryCount == 2) {
                             try {
                                 renameResult = AndroidUtilities.copyFile(cacheFileTempLocal, cacheFileFinal);
                                 if (renameResult) {
-                                    cacheFileFinal.delete();
+                                    cacheFileTempLocal.delete();
                                 }
                             } catch (Throwable e) {
                                 FileLog.e(e);
@@ -2140,7 +2161,12 @@ public class FileLoadOperation {
                     requestInfo.whenCancelled.run();
                 }
                 removePart(notRequestedBytesRanges, requestInfo.offset, requestInfo.offset + requestInfo.chunkSize);
-                if (!forceSmallChunk) {
+                if (requestInfo.chunkSize > 1024 * 128) {
+                    if (!forceSmallChunk && currentDownloadChunkSize > 1024 * 128) {
+                        currentDownloadChunkSize = 1024 * 128;
+                        currentMaxDownloadRequests = 4;
+                    }
+                } else if (!forceSmallChunk) {
                     forceSmallChunk = true;
                     currentDownloadChunkSize =  1024 * 32;
                     currentMaxDownloadRequests = 4;

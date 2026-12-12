@@ -57,7 +57,6 @@ import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.Utilities;
 import org.telegram.utils.proxy.WebProxyTransport;
 import org.telegram.utils.proxy.ProxySettings;
-import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarDoneButton;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -245,7 +244,7 @@ public class ProxySettingsActivity extends BaseFragment {
                     }
                     if (addingNewProxy || SharedConfig.currentProxy == currentProxyInfo) {
                         currentProxyInfo.settings.toSharedPreferences(editor);
-                        ConnectionsManager.setProxySettings(enabled, currentProxyInfo.settings);
+                        tw.nekomimi.nekogram.utils.ProxyUtil.applyProxySettings(enabled, currentProxyInfo.settings);
                     }
                     editor.commit();
 

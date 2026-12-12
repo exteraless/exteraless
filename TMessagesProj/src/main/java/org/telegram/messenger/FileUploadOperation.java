@@ -208,7 +208,7 @@ public class FileUploadOperation {
     }
 
     public void cancel() {
-        if (state == 3) {
+        if (state == 3 || state == 4) {
             return;
         }
         state = 2;
@@ -216,10 +216,10 @@ public class FileUploadOperation {
             for (int a = 0; a < requestTokens.size(); a++) {
                 ConnectionsManager.getInstance(currentAccount).cancelRequest(requestTokens.valueAt(a), true);
             }
+            cleanup();
         });
         AutoDeleteMediaTask.unlockFile(uploadingFilePath);
         delegate.didFailedUploadingFile(this);
-        cleanup();
     }
 
     private void cleanup() {
@@ -316,6 +316,7 @@ public class FileUploadOperation {
 
         final int currentRequestBytes;
         final byte[] currentRequestIv;
+        NativeByteBuffer requestBuffer = null;
         try {
             started = true;
             if (stream == null) {
@@ -499,6 +500,10 @@ public class FileUploadOperation {
                 }
             }
 
+            if (currentUploadRequetsCount >= maxRequestsCount) {
+                return;
+            }
+
             if (estimatedSize != 0) {
                 if (readBytesCount + uploadChunkSize > availableSize) {
                     return;
@@ -524,6 +529,7 @@ public class FileUploadOperation {
                 toAdd += 16 - currentRequestBytes % 16;
             }
             NativeByteBuffer sendBuffer = new NativeByteBuffer(currentRequestBytes + toAdd);
+            requestBuffer = sendBuffer;
             if (nextPartFirst || currentRequestBytes != uploadChunkSize || estimatedSize == 0 && totalPartsCount == currentPartNum + 1) {
                 if (uploadFirstPartLater) {
                     nextPartFirst = true;
@@ -538,9 +544,8 @@ public class FileUploadOperation {
                     sendBuffer.writeByte(0);
                 }
                 Utilities.aesIgeEncryption(sendBuffer.buffer, key, ivChange, true, true, 0, currentRequestBytes + toAdd);
-                currentRequestIv = freeRequestIvs.get(0);
+                currentRequestIv = freeRequestIvs.isEmpty() ? new byte[32] : freeRequestIvs.remove(0);
                 System.arraycopy(ivChange, 0, currentRequestIv, 0, 32);
-                freeRequestIvs.remove(0);
             } else {
                 currentRequestIv = null;
             }
@@ -570,6 +575,9 @@ public class FileUploadOperation {
             readBytesCount += currentRequestBytes;
         } catch (Exception e) {
             FileLog.e(e);
+            if (requestBuffer != null) {
+                requestBuffer.reuse();
+            }
             state = 4;
             delegate.didFailedUploadingFile(this);
             cleanup();
@@ -578,7 +586,7 @@ public class FileUploadOperation {
         currentPartNum++;
         currentUploadRequetsCount++;
         final int requestNumFinal = requestNum++;
-        final long currentRequestBytesOffset = currentRequestPartNum + currentRequestBytes;
+        final long currentRequestBytesOffset = readBytesCount;
         final int requestSize = finalRequest.getObjectSize() + 4;
         final int currentOperationGuid = operationGuid;
 

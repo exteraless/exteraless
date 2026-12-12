@@ -3,6 +3,7 @@ package app.exteraless.plugins.ui.components.templates;
 import android.content.Context;
 import android.view.View;
 
+import org.telegram.messenger.FileLog;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.Components.UItem;
@@ -158,10 +159,20 @@ public class UniversalFragment extends org.telegram.ui.Components.UniversalFragm
 
     @Override
     public void onFragmentDestroy() {
-        if (delegate != null) {
-            delegate.onFragmentDestroy();
+        final UniversalFragmentDelegate d = delegate;
+        try {
+            if (d != null) {
+                d.onFragmentDestroy();
+            }
+        } catch (Throwable t) {
+            FileLog.e("UniversalFragment: delegate onFragmentDestroy failed", t);
+        } finally {
+            try {
+                super.onFragmentDestroy();
+            } finally {
+                delegate = null;
+            }
         }
-        super.onFragmentDestroy();
     }
 
     @Override

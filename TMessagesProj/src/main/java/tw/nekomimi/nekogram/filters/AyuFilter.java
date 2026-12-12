@@ -5,6 +5,7 @@ import android.text.TextUtils;
 import androidx.collection.LruCache;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.annotations.Expose;
 
 import org.telegram.messenger.Emoji;
@@ -23,7 +24,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import tw.nekomimi.nekogram.NekoConfig;
@@ -33,7 +35,10 @@ import xyz.nextalone.nagram.NaConfig;
 public class AyuFilter {
     private static final Object cacheLock = new Object();
     private static final int PER_DIALOG_CACHE_LIMIT = 1000;
-    private static final ConcurrentHashMap<Long, LruCache<Integer, Boolean>> filteredCache = new ConcurrentHashMap<>();
+    private static final int DIALOG_CACHE_LIMIT = 128;
+    private static final Gson GSON = new GsonBuilder().excludeFieldsWithoutExposeAnnotation().create();
+    private static final LruCache<Long, LruCache<Integer, Boolean>> filteredCache = new LruCache<>(DIALOG_CACHE_LIMIT);
+    private static volatile FilterSnapshot snapshot;
     private static volatile ArrayList<FilterModel> filterModels;
     private static volatile ArrayList<ChatFilterEntry> chatFilterEntries;
     private static volatile HashSet<Long> excludedDialogs;
@@ -46,22 +51,30 @@ public class AyuFilter {
             synchronized (cacheLock) {
                 if (filterModels == null) {
                     var str = NaConfig.INSTANCE.getRegexFiltersData().String();
-                    FilterModel[] arr = new Gson().fromJson(str, FilterModel[].class);
+                    FilterModel[] arr = null;
+                    try {
+                        arr = GSON.fromJson(str, FilterModel[].class);
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    ArrayList<FilterModel> loaded = new ArrayList<>();
                     if (arr != null) {
-                        filterModels = new ArrayList<>(Arrays.asList(arr));
                         boolean migrated = false;
-                        for (var filter : filterModels) {
+                        for (var filter : arr) {
+                            if (filter == null) {
+                                continue;
+                            }
                             if (filter.migrateFromLegacy(0L)) {
                                 migrated = true;
                             }
                             filter.buildPattern();
+                            loaded.add(filter);
                         }
                         if (migrated) {
-                            NaConfig.INSTANCE.getRegexFiltersData().setConfigString(new Gson().toJson(filterModels));
+                            NaConfig.INSTANCE.getRegexFiltersData().setConfigString(GSON.toJson(loaded));
                         }
-                    } else {
-                        filterModels = new ArrayList<>();
                     }
+                    filterModels = loaded;
                 }
             }
         }
@@ -92,7 +105,7 @@ public class AyuFilter {
     }
 
     public static void saveFilter(ArrayList<FilterModel> filterModels1) {
-        var str = new Gson().toJson(filterModels1);
+        var str = GSON.toJson(filterModels1);
         NaConfig.INSTANCE.getRegexFiltersData().setConfigString(str);
         AyuFilter.rebuildCache();
     }
@@ -208,33 +221,72 @@ public class AyuFilter {
             filterModels = null;
             chatFilterEntries = null;
             excludedDialogs = null;
-            filteredCache.clear();
+            snapshot = null;
         }
+        clearFilteredCache();
     }
 
     public static void invalidateFilteredCache() {
-        synchronized (cacheLock) {
-            filteredCache.clear();
+        clearFilteredCache();
+    }
+
+    private static void clearFilteredCache() {
+        synchronized (filteredCache) {
+            filteredCache.evictAll();
         }
     }
 
-    private static boolean isFilteredInternal(CharSequence text, long dialogId) {
-        if (chatFilterEntries != null) {
-            for (var entry : chatFilterEntries) {
-                if (entry.dialogId == dialogId) {
-                    if (entry.filters != null) {
-                        for (var pattern : entry.filters) {
-                            if (!pattern.enabled) {
-                                continue;
-                            }
-                            if (pattern.matches(text)) {
-                                return true;
-                            }
-                        }
-                    }
-                    break;
-                }
+    private static LruCache<Integer, Boolean> getDialogCache(long dialogId, boolean create) {
+        synchronized (filteredCache) {
+            LruCache<Integer, Boolean> dialogCache = filteredCache.get(dialogId);
+            if (dialogCache == null && create) {
+                dialogCache = new LruCache<>(PER_DIALOG_CACHE_LIMIT);
+                filteredCache.put(dialogId, dialogCache);
             }
+            return dialogCache;
+        }
+    }
+
+    private static FilterSnapshot getSnapshot() {
+        FilterSnapshot current = snapshot;
+        if (current != null) {
+            return current;
+        }
+        synchronized (cacheLock) {
+            current = snapshot;
+            if (current == null) {
+                current = FilterSnapshot.build(getRegexFilters(), getChatFilterEntries());
+                snapshot = current;
+            }
+            return current;
+        }
+    }
+
+    public static boolean hasActiveFilters(long dialogId) {
+        if (!NaConfig.INSTANCE.getRegexFiltersEnabled().Bool()) {
+            return false;
+        }
+        if (isDialogExcluded(dialogId)) {
+            return false;
+        }
+        return getSnapshot().hasFiltersFor(dialogId);
+    }
+
+    private static boolean matchesAny(List<FilterModel> filters, CharSequence text) {
+        if (filters == null) {
+            return false;
+        }
+        for (int i = 0, size = filters.size(); i < size; i++) {
+            if (filters.get(i).matches(text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isFilteredInternal(FilterSnapshot filters, CharSequence text, long dialogId) {
+        if (matchesAny(filters.chatFiltersMap.get(dialogId), text)) {
+            return true;
         }
 
         boolean isPrivateDialog = dialogId > 0;
@@ -242,18 +294,7 @@ public class AyuFilter {
             return false;
         }
 
-        if (filterModels != null) {
-            for (var pattern : filterModels) {
-                if (!pattern.enabled) {
-                    continue;
-                }
-                if (pattern.matches(text)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return matchesAny(filters.sharedFilters, text);
     }
 
     public static boolean isFiltered(MessageObject msg, MessageObject.GroupedMessages group) {
@@ -270,19 +311,12 @@ public class AyuFilter {
             return false;
         }
 
-        var text = getMessageText(msg, group);
-        if (TextUtils.isEmpty(text)) {
+        FilterSnapshot filters = getSnapshot();
+        if (!filters.hasFiltersFor(dialogId)) {
             return false;
         }
 
-        if (filterModels == null) {
-            getRegexFilters();
-        }
-        if (chatFilterEntries == null) {
-            getChatFilterEntries();
-        }
-
-        LruCache<Integer, Boolean> dialogCache = filteredCache.computeIfAbsent(dialogId, k -> new LruCache<>(PER_DIALOG_CACHE_LIMIT));
+        LruCache<Integer, Boolean> dialogCache = getDialogCache(dialogId, true);
         Boolean result;
 
         synchronized (dialogCache) {
@@ -293,7 +327,12 @@ public class AyuFilter {
             return result;
         }
 
-        result = isFilteredInternal(text, dialogId);
+        var text = getMessageText(msg, group);
+        if (TextUtils.isEmpty(text)) {
+            return false;
+        }
+
+        result = isFilteredInternal(filters, text, dialogId);
 
         synchronized (dialogCache) {
             dialogCache.put(msg.getId(), result);
@@ -312,14 +351,17 @@ public class AyuFilter {
             synchronized (cacheLock) {
                 if (chatFilterEntries == null) {
                     var str = NaConfig.INSTANCE.getRegexChatFiltersData().String();
+                    ArrayList<ChatFilterEntry> loaded = new ArrayList<>();
                     try {
-                        ChatFilterEntry[] arr = new Gson().fromJson(str, ChatFilterEntry[].class);
+                        ChatFilterEntry[] arr = GSON.fromJson(str, ChatFilterEntry[].class);
                         if (arr != null) {
-                            chatFilterEntries = new ArrayList<>(Arrays.asList(arr));
                             boolean migrated = false;
-                            for (var entry : chatFilterEntries) {
+                            for (var entry : arr) {
+                                if (entry == null) continue;
+                                loaded.add(entry);
                                 if (entry.filters == null) continue;
                                 for (var f : entry.filters) {
+                                    if (f == null) continue;
                                     if (f.migrateFromLegacy(entry.dialogId)) {
                                         migrated = true;
                                     }
@@ -327,15 +369,14 @@ public class AyuFilter {
                                 }
                             }
                             if (migrated) {
-                                var json = new Gson().toJson(chatFilterEntries);
+                                var json = GSON.toJson(loaded);
                                 NaConfig.INSTANCE.getRegexChatFiltersData().setConfigString(json);
                             }
-                        } else {
-                            chatFilterEntries = new ArrayList<>();
                         }
                     } catch (Exception e) {
-                        chatFilterEntries = new ArrayList<>();
+                        loaded = new ArrayList<>();
                     }
+                    chatFilterEntries = loaded;
                 }
             }
         }
@@ -343,7 +384,7 @@ public class AyuFilter {
     }
 
     public static void saveChatFilterEntries(ArrayList<ChatFilterEntry> entries) {
-        var str = new Gson().toJson(entries);
+        var str = GSON.toJson(entries);
         NaConfig.INSTANCE.getRegexChatFiltersData().setConfigString(str);
         AyuFilter.rebuildCache();
     }
@@ -469,12 +510,14 @@ public class AyuFilter {
         }
         if (changed) {
             Long[] arr = set.toArray(new Long[0]);
-            String str = new Gson().toJson(arr);
+            String str = GSON.toJson(arr);
             NaConfig.INSTANCE.getRegexFiltersExcludedDialogs().setConfigString(str);
             synchronized (cacheLock) {
                 excludedDialogs = set;
             }
-            filteredCache.remove(dialogId);
+            synchronized (filteredCache) {
+                filteredCache.remove(dialogId);
+            }
         }
     }
 
@@ -496,11 +539,12 @@ public class AyuFilter {
                 if (blockedChannels == null) {
                     try {
                         String str = NaConfig.INSTANCE.getBlockedChannelsData().String();
-                        Long[] arr = new Gson().fromJson(str, Long[].class);
-                        blockedChannels = new HashSet<>();
+                        Long[] arr = GSON.fromJson(str, Long[].class);
+                        HashSet<Long> loaded = new HashSet<>();
                         if (arr != null) {
-                            blockedChannels.addAll(Arrays.asList(arr));
+                            loaded.addAll(Arrays.asList(arr));
                         }
+                        blockedChannels = loaded;
                     } catch (Exception e) {
                         blockedChannels = new HashSet<>();
                     }
@@ -520,7 +564,7 @@ public class AyuFilter {
             }
         }
         Collections.sort(sorted);
-        String str = new Gson().toJson(sorted.toArray(new Long[0]));
+        String str = GSON.toJson(sorted.toArray(new Long[0]));
         NaConfig.INSTANCE.getBlockedChannelsData().setConfigString(str);
         synchronized (cacheLock) {
             blockedChannels = new HashSet<>(sorted);
@@ -613,7 +657,7 @@ public class AyuFilter {
     }
 
     public static void onMessageEdited(int msgId, long dialogId) {
-        var dialogCache = filteredCache.get(dialogId);
+        var dialogCache = getDialogCache(dialogId, false);
         if (dialogCache != null) {
             synchronized (dialogCache) {
                 dialogCache.remove(msgId);
@@ -633,7 +677,7 @@ public class AyuFilter {
             HashMap<Long, CustomFilteredUser> data = new HashMap<>();
             try {
                 String str = NaConfig.INSTANCE.getCustomFilteredUsersData().String();
-                CustomFilteredUser[] arr = new Gson().fromJson(str, CustomFilteredUser[].class);
+                CustomFilteredUser[] arr = GSON.fromJson(str, CustomFilteredUser[].class);
                 if (arr != null) {
                     for (CustomFilteredUser item : arr) {
                         if (item != null && item.id > 0L) {
@@ -676,7 +720,7 @@ public class AyuFilter {
             out.add(user);
             resultMap.put(user.id, user);
         }
-        String str = new Gson().toJson(out.toArray(new CustomFilteredUser[0]));
+        String str = GSON.toJson(out.toArray(new CustomFilteredUser[0]));
         NaConfig.INSTANCE.getCustomFilteredUsersData().setConfigString(str);
         synchronized (cacheLock) {
             customFilteredUsers = new HashSet<>(resultMap.keySet());
@@ -790,10 +834,12 @@ public class AyuFilter {
         public boolean enabled = true;
         @Expose
         public boolean reversed;
-        public Pattern pattern;
+        public transient Pattern pattern;
 
         // Legacy fields for deserialization migration only
+        @Expose(serialize = false)
         public ArrayList<Long> enabledGroups;
+        @Expose(serialize = false)
         public ArrayList<Long> disabledGroups;
 
         public void buildPattern() {
@@ -831,6 +877,58 @@ public class AyuFilter {
             enabledGroups = null;
             disabledGroups = null;
             return true;
+        }
+    }
+
+    private static final class FilterSnapshot {
+        final List<FilterModel> sharedFilters;
+        final Map<Long, List<FilterModel>> chatFiltersMap;
+
+        private FilterSnapshot(List<FilterModel> sharedFilters, Map<Long, List<FilterModel>> chatFiltersMap) {
+            this.sharedFilters = sharedFilters;
+            this.chatFiltersMap = chatFiltersMap;
+        }
+
+        static FilterSnapshot build(List<FilterModel> shared, List<ChatFilterEntry> entries) {
+            List<FilterModel> sharedActive = collectActive(shared);
+            HashMap<Long, List<FilterModel>> map = new HashMap<>();
+            if (entries != null) {
+                for (int i = 0, size = entries.size(); i < size; i++) {
+                    ChatFilterEntry entry = entries.get(i);
+                    if (entry == null || map.containsKey(entry.dialogId)) {
+                        continue;
+                    }
+                    List<FilterModel> active = collectActive(entry.filters);
+                    if (!active.isEmpty()) {
+                        map.put(entry.dialogId, active);
+                    }
+                }
+            }
+            return new FilterSnapshot(sharedActive, Collections.unmodifiableMap(map));
+        }
+
+        private static List<FilterModel> collectActive(List<FilterModel> filters) {
+            if (filters == null || filters.isEmpty()) {
+                return Collections.emptyList();
+            }
+            ArrayList<FilterModel> active = new ArrayList<>(filters.size());
+            for (int i = 0, size = filters.size(); i < size; i++) {
+                FilterModel filter = filters.get(i);
+                if (filter != null && filter.enabled && filter.pattern != null) {
+                    active.add(filter);
+                }
+            }
+            return active.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(active);
+        }
+
+        boolean hasFiltersFor(long dialogId) {
+            if (chatFiltersMap.containsKey(dialogId)) {
+                return true;
+            }
+            if (sharedFilters.isEmpty()) {
+                return false;
+            }
+            return dialogId <= 0 || NaConfig.INSTANCE.getRegexFiltersEnableInChats().Bool();
         }
     }
 

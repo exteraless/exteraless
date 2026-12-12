@@ -52,7 +52,7 @@ public class Camera2Session {
 
     private boolean isError;
     private boolean isSuccess;
-    private boolean isClosed;
+    private volatile boolean isClosed;
 
     private final CameraManager cameraManager;
     private final boolean isFront;
@@ -135,6 +135,14 @@ public class Camera2Session {
         cameraStateCallback = new CameraDevice.StateCallback() {
             @Override
             public void onOpened(@NonNull CameraDevice camera) {
+                if (isClosed) {
+                    try {
+                        camera.close();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    return;
+                }
                 Camera2Session.this.cameraDevice = camera;
                 Camera2Session.this.lastTime = System.currentTimeMillis();
                 FileLog.d("Camera2Session camera #" + cameraId + " opened");
@@ -145,12 +153,22 @@ public class Camera2Session {
             public void onDisconnected(@NonNull CameraDevice camera) {
                 Camera2Session.this.cameraDevice = camera;
                 FileLog.d("Camera2Session camera #" + cameraId + " disconnected");
+                try {
+                    camera.close();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
             }
 
             @Override
             public void onError(@NonNull CameraDevice camera, int error) {
                 Camera2Session.this.cameraDevice = camera;
                 FileLog.e("Camera2Session camera #" + cameraId + " received " + error + " error");
+                try {
+                    camera.close();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
                 AndroidUtilities.runOnUIThread(() -> {
                     isError = true;
                 });
@@ -238,7 +256,7 @@ public class Camera2Session {
 
     private boolean opened = false;
     private void checkOpen() {
-        if (opened) return;
+        if (opened || isClosed) return;
         if (surfaceTexture == null || cameraDevice == null) return;
         opened = true;
 
@@ -431,6 +449,20 @@ public class Camera2Session {
         return previewSize.getHeight();
     }
 
+    private static final long THREAD_JOIN_TIMEOUT_MS = 500;
+
+    private void releaseSurface() {
+        Surface s = surface;
+        surface = null;
+        if (s != null) {
+            try {
+                s.release();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+    }
+
     public void destroy(boolean async) {
         destroy(async, null);
     }
@@ -451,10 +483,11 @@ public class Camera2Session {
                     imageReader.close();
                     imageReader = null;
                 }
+                releaseSurface();
                 thread.quitSafely();
                 AndroidUtilities.runOnUIThread(() -> {
                     try {
-                        thread.join();
+                        thread.join(THREAD_JOIN_TIMEOUT_MS);
                     } catch (Exception e) {
                         FileLog.e(e);
                     }
@@ -476,9 +509,12 @@ public class Camera2Session {
                 imageReader.close();
                 imageReader = null;
             }
+            if (!handler.post(this::releaseSurface)) {
+                releaseSurface();
+            }
             thread.quitSafely();
             try {
-                thread.join();
+                thread.join(THREAD_JOIN_TIMEOUT_MS);
             } catch (Exception e) {
                 FileLog.e(e);
             }

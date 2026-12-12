@@ -646,6 +646,7 @@ void Handshake::processHandshakeResponse_serverDHParams(TLObject *message, int64
 
         if (!hashVerified) {
             if (LOGS_ENABLED) DEBUG_E("account%u dc%u handshake: can't decode DH params, type = %d", currentDatacenter->instanceNum, currentDatacenter->datacenterId, handshakeType);
+            tmpAesKeyAndIv->reuse();
             beginHandshake(false);
             return;
         }
@@ -653,11 +654,12 @@ void Handshake::processHandshakeResponse_serverDHParams(TLObject *message, int64
         bool error = false;
         NativeByteBuffer *answerWithHash = new NativeByteBuffer(result->encrypted_answer->bytes + SHA_DIGEST_LENGTH, result->encrypted_answer->length - SHA_DIGEST_LENGTH);
         uint32_t constructor = answerWithHash->readUint32(&error);
-        TL_server_DH_inner_data *dhInnerData = TL_server_DH_inner_data::TLdeserialize(answerWithHash, constructor, currentDatacenter->instanceNum, error);
+        std::unique_ptr<TL_server_DH_inner_data> dhInnerData(TL_server_DH_inner_data::TLdeserialize(answerWithHash, constructor, currentDatacenter->instanceNum, error));
         delete answerWithHash;
 
         if (error || dhInnerData == nullptr) {
             if (LOGS_ENABLED) DEBUG_E("account%u dc%u handshake: can't parse decoded DH params, type = %d", currentDatacenter->instanceNum, currentDatacenter->datacenterId, handshakeType);
+            tmpAesKeyAndIv->reuse();
             beginHandshake(false);
             return;
         }
@@ -667,18 +669,21 @@ void Handshake::processHandshakeResponse_serverDHParams(TLObject *message, int64
             dhInnerData->dh_prime == nullptr ||
             dhInnerData->g_a == nullptr) {
             if (LOGS_ENABLED) DEBUG_E("account%u dc%u handshake: incomplete decoded DH params, type = %d", currentDatacenter->instanceNum, currentDatacenter->datacenterId, handshakeType);
+            tmpAesKeyAndIv->reuse();
             beginHandshake(false);
             return;
         }
 
         if (!authNonce->isEqualTo(dhInnerData->nonce.get())) {
             if (LOGS_ENABLED) DEBUG_E("account%u dc%u handshake: invalid DH nonce, type = %d", currentDatacenter->instanceNum, currentDatacenter->datacenterId, handshakeType);
+            tmpAesKeyAndIv->reuse();
             beginHandshake(false);
             return;
         }
 
         if (!authServerNonce->isEqualTo(dhInnerData->server_nonce.get())) {
             if (LOGS_ENABLED) DEBUG_E("account%u dc%u handshake: invalid DH server nonce, type = %d", currentDatacenter->instanceNum, currentDatacenter->datacenterId, handshakeType);
+            tmpAesKeyAndIv->reuse();
             beginHandshake(false);
             return;
         }
@@ -690,6 +695,7 @@ void Handshake::processHandshakeResponse_serverDHParams(TLObject *message, int64
         }
         if (!Handshake::isGoodPrime(p, dhInnerData->g)) {
             if (LOGS_ENABLED) DEBUG_E("account%u dc%u handshake: bad prime, type = %d", currentDatacenter->instanceNum, currentDatacenter->datacenterId, handshakeType);
+            tmpAesKeyAndIv->reuse();
             beginHandshake(false);
             BN_free(p);
             return;
@@ -703,6 +709,7 @@ void Handshake::processHandshakeResponse_serverDHParams(TLObject *message, int64
         BN_bin2bn(dhInnerData->g_a->bytes, dhInnerData->g_a->length, g_a);
         if (!isGoodGaAndGb(g_a, p)) {
             if (LOGS_ENABLED) DEBUG_E("account%u dc%u handshake: bad prime and g_a, type = %d", currentDatacenter->instanceNum, currentDatacenter->datacenterId, handshakeType);
+            tmpAesKeyAndIv->reuse();
             beginHandshake(false);
             BN_free(p);
             BN_free(g_a);
@@ -716,6 +723,7 @@ void Handshake::processHandshakeResponse_serverDHParams(TLObject *message, int64
         }
         if (!BN_set_word(g, dhInnerData->g)) {
             if (LOGS_ENABLED) DEBUG_E("OpenSSL error at BN_set_word(g_b, dhInnerData->g)");
+            tmpAesKeyAndIv->reuse();
             beginHandshake(false);
             BN_free(g);
             BN_free(g_a);
@@ -733,6 +741,7 @@ void Handshake::processHandshakeResponse_serverDHParams(TLObject *message, int64
         BIGNUM *g_b = BN_new();
         if (!BN_mod_exp(g_b, g, b, p, bnContext)) {
             if (LOGS_ENABLED) DEBUG_E("OpenSSL error at BN_mod_exp(g_b, g, b, p, bnContext)");
+            tmpAesKeyAndIv->reuse();
             beginHandshake(false);
             BN_free(g);
             BN_free(g_a);

@@ -363,10 +363,12 @@ public class MediaDataController extends BaseController {
             loadingRecentStickers[a] = false;
             recentStickersLoaded[a] = false;
         }
-        for (int a = 0; a < 4; a++) {
+        for (int a = 0; a < loadHash.length; a++) {
             loadHash[a] = 0;
             loadDate[a] = 0;
-            stickerSets[a].clear();
+            if (a < stickerSets.length) {
+                stickerSets[a].clear();
+            }
             loadingStickers[a] = false;
             stickersLoaded[a] = false;
         }

@@ -24,7 +24,6 @@ import xyz.nextalone.nagram.NaConfig
 import java.io.IOException
 import java.util.Arrays
 import java.util.Locale
-import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 val String.code2Locale: Locale by receiveLazy<String, Locale> {
@@ -473,7 +472,7 @@ interface Translator {
         return suspendCancellableCoroutine { continuation ->
             enqueue(object : Callback {
                 override fun onResponse(call: Call, response: Response) {
-                    continuation.resume(response)
+                    continuation.resume(response) { _, value, _ -> value.close() }
                 }
 
                 override fun onFailure(call: Call, e: IOException) {

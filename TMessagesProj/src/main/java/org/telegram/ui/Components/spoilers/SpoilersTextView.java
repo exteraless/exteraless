@@ -340,6 +340,14 @@ public class SpoilersTextView extends TextView implements TextSelectionHelper.Si
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        AnimatedEmojiSpan.release(this, animatedEmoji);
+        animatedEmoji = null;
+        lastLayout = null;
+    }
+
+    @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         invalidateSpoilers();

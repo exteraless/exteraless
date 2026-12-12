@@ -2885,19 +2885,29 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
             if (videoEncoder != null) {
                 try {
                     videoEncoder.stop();
-                    videoEncoder.release();
-                    videoEncoder = null;
                 } catch (Exception e) {
                     FileLog.e(e);
+                } finally {
+                    try {
+                        videoEncoder.release();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    videoEncoder = null;
                 }
             }
             if (audioEncoder != null) {
                 try {
                     audioEncoder.stop();
-                    audioEncoder.release();
-                    audioEncoder = null;
                 } catch (Exception e) {
                     FileLog.e(e);
+                } finally {
+                    try {
+                        audioEncoder.release();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    audioEncoder = null;
                 }
             }
             CountDownLatch countDownLatch = new CountDownLatch(1);
@@ -2914,6 +2924,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
+            releaseFileWriteQueue();
 
             if (writingToDifferentFile) {
                 if (!fileToWrite.renameTo(videoFile)) {
@@ -3305,6 +3316,14 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
             }
         }
 
+        private void releaseFileWriteQueue() {
+            DispatchQueue queue = fileWriteQueue;
+            fileWriteQueue = null;
+            if (queue != null) {
+                queue.recycle();
+            }
+        }
+
         @Override
         protected void finalize() throws Throwable {
             if (fileWriteQueue != null) {
@@ -3360,6 +3379,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
                         FileLog.e(e);
                         encoder.handleStopRecording(0);
                         Looper.myLooper().quit();
+                        encoder.releaseFileWriteQueue();
                     }
                     break;
                 }

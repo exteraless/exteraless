@@ -292,6 +292,10 @@ void cleanupRecorder() {
         free(_filePath);
         _filePath = 0;
     }
+    if (inopt.comments) {
+        free(inopt.comments);
+        inopt.comments = 0;
+    }
     memset(&os, 0, sizeof(ogg_stream_state));
     memset(&inopt, 0, sizeof(oe_enc_opt));
     memset(&header, 0, sizeof(OpusHeader));
@@ -334,6 +338,8 @@ int initRecorder(const char *path, opus_int32 sampleRate) {
     
     if (rate != coding_rate) {
         LOGE("Invalid rate");
+        free(inopt.comments);
+        inopt.comments = 0;
         return 0;
     }
     
@@ -347,6 +353,8 @@ int initRecorder(const char *path, opus_int32 sampleRate) {
     _encoder = opus_encoder_create(coding_rate, 1, opus_application, &result);
     if (result != OPUS_OK) {
         LOGE("Error cannot create encoder: %s", opus_strerror(result));
+        free(inopt.comments);
+        inopt.comments = 0;
         return 0;
     }
     
@@ -357,6 +365,8 @@ int initRecorder(const char *path, opus_int32 sampleRate) {
     //result = opus_encoder_ctl(_encoder, OPUS_SET_COMPLEXITY(10));
     if (result != OPUS_OK) {
         LOGE("Error OPUS_SET_BITRATE returned: %s", opus_strerror(result));
+        free(inopt.comments);
+        inopt.comments = 0;
         return 0;
     }
     
@@ -371,6 +381,8 @@ int initRecorder(const char *path, opus_int32 sampleRate) {
     result = opus_encoder_ctl(_encoder, OPUS_GET_LOOKAHEAD(&lookahead));
     if (result != OPUS_OK) {
         LOGE("Error OPUS_GET_LOOKAHEAD returned: %s", opus_strerror(result));
+        free(inopt.comments);
+        inopt.comments = 0;
         return 0;
     }
     
@@ -380,6 +392,8 @@ int initRecorder(const char *path, opus_int32 sampleRate) {
     
     if (ogg_stream_init(&os, serialno = rand()) == -1) {
         LOGE("Error: stream init failed");
+        free(inopt.comments);
+        inopt.comments = 0;
         return 0;
     }
     
@@ -401,6 +415,8 @@ int initRecorder(const char *path, opus_int32 sampleRate) {
         int pageBytesWritten = writeOggPage(&og, _fileOs);
         if (pageBytesWritten != og.header_len + og.body_len) {
             LOGE("Error: failed writing header to output stream");
+            free(inopt.comments);
+            inopt.comments = 0;
             return 0;
         }
         bytes_written += pageBytesWritten;
@@ -424,6 +440,8 @@ int initRecorder(const char *path, opus_int32 sampleRate) {
         int writtenPageBytes = writeOggPage(&og, _fileOs);
         if (writtenPageBytes != og.header_len + og.body_len) {
             LOGE("Error: failed writing header to output stream");
+            free(inopt.comments);
+            inopt.comments = 0;
             return 0;
         }
         
@@ -432,6 +450,7 @@ int initRecorder(const char *path, opus_int32 sampleRate) {
     }
     
     free(inopt.comments);
+    inopt.comments = 0;
     
     return 1;
 }
@@ -634,8 +653,6 @@ JNIEXPORT jbyteArray Java_org_telegram_messenger_MediaController_getWaveform2(JN
     return result;
 }
 
-int16_t *sampleBuffer = NULL;
-
 JNIEXPORT jbyteArray Java_org_telegram_messenger_MediaController_getWaveform(JNIEnv *env, jclass class, jstring path) {
     const char *pathStr = (*env)->GetStringUTFChars(env, path, 0);
     if (pathStr == NULL) {
@@ -653,9 +670,7 @@ JNIEXPORT jbyteArray Java_org_telegram_messenger_MediaController_getWaveform(JNI
         uint16_t *samples = calloc(resultSamples, sizeof(uint16_t));
 
         size_t bufferSize = 1024 * 128;
-        if (sampleBuffer == NULL) {
-            sampleBuffer = malloc(bufferSize);
-        }
+        int16_t *sampleBuffer = malloc(bufferSize);
 
         if (samples != NULL && sampleBuffer != NULL) {
             uint64_t sampleIndex = 0;
@@ -724,6 +739,7 @@ JNIEXPORT jbyteArray Java_org_telegram_messenger_MediaController_getWaveform(JNI
             }
         }
 
+        free(sampleBuffer);
         free(samples);
         op_free(opusFile);
     }

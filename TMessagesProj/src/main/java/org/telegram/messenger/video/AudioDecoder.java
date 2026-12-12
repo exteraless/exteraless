@@ -286,7 +286,13 @@ public class AudioDecoder {
                 // Did we get all output from decoder?
                 if ((outputBufferInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0)
                     decodingDone = true;
-                if (data.byteBuffer.remaining() > 0) currentOutputDone = true;
+                if (data.byteBuffer.remaining() > 0) {
+                    currentOutputDone = true;
+                } else if (!decodingDone) {
+                    decoder.releaseOutputBuffer(outputBufferIndex, false);
+                    data.byteBuffer = null;
+                    data.index = -1;
+                }
             }
 
         }
@@ -309,9 +315,22 @@ public class AudioDecoder {
     }
 
     public void release() {
-        stop();
-        decoder.release();
-        extractor.release();
+        try {
+            stop();
+        } catch (Exception ignore) {
+        } finally {
+            try {
+                decoder.release();
+            } catch (Exception e) {
+                FileLog.e(e);
+            } finally {
+                try {
+                    extractor.release();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+        }
     }
 
     public static class DecodedBufferData {

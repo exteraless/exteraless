@@ -3266,18 +3266,31 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             if (videoEncoder != null) {
                 try {
                     videoEncoder.stop();
-                    videoEncoder.release();
-                    videoEncoder = null;
                 } catch (Exception e) {
                     FileLog.e(e);
+                } finally {
+                    try {
+                        videoEncoder.release();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    videoEncoder = null;
                 }
             }
             if (audioEncoder != null) {
                 try {
                     audioEncoder.stop();
-                    audioEncoder.release();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                } finally {
+                    try {
+                        audioEncoder.release();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
                     audioEncoder = null;
-
+                }
+                try {
                     setBluetoothScoOn(false);
                 } catch (Exception e) {
                     FileLog.e(e);

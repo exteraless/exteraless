@@ -48,8 +48,14 @@ import org.telegram.messenger.utils.Choreographer60FpsContent;
 import org.telegram.ui.BubbleActivity;
 import org.telegram.ui.LaunchActivity;
 
+import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileReader;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -57,6 +63,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.GZIPInputStream;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import me.vkryl.core.reference.ReferenceList;
@@ -579,7 +586,7 @@ public class RLottieDrawable extends BitmapDrawable implements Animatable, Bitma
             double fr = 30.0;
             double ip = 0;
             double op = 0;
-            try (JsonReader reader = new JsonReader(new FileReader(file.getAbsoluteFile()))) {
+            try (JsonReader reader = openLottieJsonReader(file, json)) {
                 reader.beginObject();
                 while (reader.hasNext()) {
                     String name = reader.nextName();
@@ -604,7 +611,7 @@ public class RLottieDrawable extends BitmapDrawable implements Animatable, Bitma
                 }
                 reader.endObject();
             }
-            metaData[0] = (int) (op - ip);
+            metaData[0] = (int) ((long) op - (long) ip);
             metaData[1] = (int) fr;
         } catch (Exception e) {
             // ignore app center, try handle by old method
@@ -621,6 +628,24 @@ public class RLottieDrawable extends BitmapDrawable implements Animatable, Bitma
             if (lottieNative != null) {
                 lottieNative.recycle();
             }
+        }
+    }
+
+    private static JsonReader openLottieJsonReader(File file, String json) throws IOException {
+        if (json != null && !json.isEmpty()) {
+            return new JsonReader(new StringReader(json));
+        }
+        final BufferedInputStream input = new BufferedInputStream(new FileInputStream(file.getAbsoluteFile()));
+        try {
+            input.mark(2);
+            final int b0 = input.read();
+            final int b1 = input.read();
+            input.reset();
+            final InputStream stream = b0 == 0x1F && b1 == 0x8B ? new BufferedInputStream(new GZIPInputStream(input)) : input;
+            return new JsonReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException e) {
+            input.close();
+            throw e;
         }
     }
 

@@ -17,6 +17,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -1029,9 +1030,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         this.preloader = preloader;
     }
 
+    private Bitmap lastDominantColorBitmap;
+    private int lastDominantColorGeneration;
+    private int lastDominantColor;
+
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        lastDominantColorBitmap = null;
         isSliding = false;
         drawRevealBackground = false;
         currentRevealProgress = 0.0f;
@@ -5343,8 +5349,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     }
                 } else {
                     timerPaint.setShader(null);
-                    if (avatarImage.getBitmap() != null && !avatarImage.getBitmap().isRecycled()) {
-                        timerPaint.setColor(AndroidUtilities.getDominantColor(avatarImage.getBitmap()));
+                    Bitmap avatarBitmap = avatarImage.getBitmap();
+                    if (avatarBitmap != null && !avatarBitmap.isRecycled()) {
+                        int generationId = avatarBitmap.getGenerationId();
+                        if (avatarBitmap != lastDominantColorBitmap || generationId != lastDominantColorGeneration) {
+                            lastDominantColorBitmap = avatarBitmap;
+                            lastDominantColorGeneration = generationId;
+                            lastDominantColor = AndroidUtilities.getDominantColor(avatarBitmap);
+                        }
+                        timerPaint.setColor(lastDominantColor);
                     } else if (avatarImage.getDrawable() instanceof VectorAvatarThumbDrawable){
                         VectorAvatarThumbDrawable vectorAvatarThumbDrawable = (VectorAvatarThumbDrawable) avatarImage.getDrawable();
                         timerPaint.setColor(vectorAvatarThumbDrawable.gradientTools.getAverageColor());
@@ -6706,12 +6719,24 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
 
+        private void releaseAvatarSpans() {
+            if (avatarSpans != null && !avatarSpans.isEmpty()) {
+                final View detachedParent = parent != null && parent.isAttachedToWindow() ? new View(parent.getContext()) : null;
+                for (AvatarSpan span : avatarSpans.values()) {
+                    if (span != null) {
+                        span.setParent(detachedParent);
+                    }
+                }
+            }
+            avatarSpans = null;
+        }
+
         private void formatTopicsNames(int currentAccount, MessageObject message, TLRPC.Chat chat) {
             int messageId = message == null || chat == null ? 0 : message.getId();
             if (lastMessageId == messageId && !isLoadingState) {
                 return;
             }
-            avatarSpans = null;
+            releaseAvatarSpans();
             topMessageTopicStartIndex = 0;
             topMessageTopicEndIndex = 0;
             lastTopicMessageUnread = false;

@@ -81,6 +81,7 @@ import org.telegram.utils.glass.GlassEngine;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.CloudStorageHelper;
@@ -1201,6 +1202,7 @@ public abstract class BaseFragment {
         BottomSheet[] bottomSheet = new BottomSheet[1];
         INavigationLayout[] actionBarLayout = new INavigationLayout[]{INavigationLayout.newLayout(getParentActivity(), false, () -> bottomSheet[0])};
         actionBarLayout[0].setIsSheet(true);
+        final INavigationLayout sheetLayout = actionBarLayout[0];
         LaunchActivity.instance.sheetFragmentsStack.add(actionBarLayout[0]);
         fragment.onTransitionAnimationStart(true, false);
         bottomSheet[0] = new BottomSheet(getParentActivity(), true, fragment.getResourceProvider()) {
@@ -1215,6 +1217,20 @@ public abstract class BaseFragment {
                 containerView = view;
                 setApplyBottomPadding(false);
                 setOnDismissListener(dialog -> {
+                    final List<BaseFragment> sheetStack = sheetLayout.getFragmentStack();
+                    if (sheetStack != null && !sheetStack.isEmpty()) {
+                        final ArrayList<BaseFragment> children = new ArrayList<>(sheetStack);
+                        for (int i = children.size() - 1; i >= 0; i--) {
+                            final BaseFragment child = children.get(i);
+                            if (child == null || child == fragment || child.isFinished) {
+                                continue;
+                            }
+                            if (!child.isPaused) {
+                                child.onPause();
+                            }
+                            child.onFragmentDestroy();
+                        }
+                    }
                     fragment.onPause();
                     fragment.onFragmentDestroy();
                     if (params != null && params.onDismiss != null) {

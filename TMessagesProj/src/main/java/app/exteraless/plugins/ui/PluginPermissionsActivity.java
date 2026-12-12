@@ -538,6 +538,9 @@ public class PluginPermissionsActivity extends BaseFragment {
             return;
         }
         controller.reloadPlugin(pluginId, () -> {
+            if (fragmentView == null || isFinished) {
+                return;
+            }
             if (getContext() != null) {
                 BulletinFactory.of(this)
                         .createSimpleBulletin(R.raw.info, getString(R.string.PluginPermissionsApplied))

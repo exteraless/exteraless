@@ -230,6 +230,7 @@ public final class SettingsBackupHelper {
             configTypes.putAll(app.exteraless.general.GeneralConfig.getConfigTypes());
         } catch (Throwable ignore) {
         }
+        configTypes.put("OEVoskLanguage", ConfigItem.configTypeString);
         String[] preservePrefixes = {
                 AyuGhostPreferences.ghostReadExclusionPrefix,
                 AyuGhostPreferences.ghostTypingExclusionPrefix,

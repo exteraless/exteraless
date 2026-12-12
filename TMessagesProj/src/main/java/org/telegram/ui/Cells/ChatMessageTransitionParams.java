@@ -925,6 +925,10 @@ public class ChatMessageTransitionParams {
 
     public void onDetach() {
         wasDraw = false;
+        AnimatedEmojiSpan.release(cell, animateOutAnimateEmoji);
+        animateOutAnimateEmoji = null;
+        AnimatedEmojiSpan.release(cell, animateOutAnimateEmojiReply);
+        animateOutAnimateEmojiReply = null;
     }
 
     public void resetAnimation() {
@@ -982,6 +986,8 @@ public class ChatMessageTransitionParams {
         animateWidthForButton = false;
         animateMediaOffsetY = false;
         animateReplyTextLayout = null;
+        AnimatedEmojiSpan.release(cell, animateOutAnimateEmojiReply);
+        animateOutAnimateEmojiReply = null;
 
         animateReplies = false;
         animateRepliesLayout = null;

@@ -12,54 +12,84 @@ object BookmarksHelper {
     private const val CURRENT_KEY_PREFIX = "nax_bookmarks_v2_"
     const val MAX_PER_CHAT: Int = 30
 
-    private val cache = ConcurrentHashMap<String, IntArray>()
-    private val migratedOwners = ConcurrentHashMap<Int, Long>()
+    private val EMPTY = IntArray(0)
+
+    private class OwnerBookmarks(val ownerId: Long, val prefix: String) {
+        val dialogs = ConcurrentHashMap<Long, IntArray>()
+    }
+
+    private val owners = ConcurrentHashMap<Int, OwnerBookmarks>()
 
     private fun getOwnerId(accountId: Int): Long {
         val userId = UserConfig.getInstance(accountId).getClientUserId()
         return if (userId != 0L) userId else accountId.toLong()
     }
 
-    @Synchronized
-    private fun ensureMigrated(accountId: Int): Long {
+    private fun owner(accountId: Int): OwnerBookmarks {
         val ownerId = getOwnerId(accountId)
-        val previous = migratedOwners[accountId]
-        if (previous == ownerId) {
-            return ownerId
+        val current = owners[accountId]
+        if (current != null && current.ownerId == ownerId) {
+            return current
         }
-        migratedOwners[accountId] = ownerId
+        return loadOwner(accountId, ownerId)
+    }
 
+    @Synchronized
+    private fun loadOwner(accountId: Int, ownerId: Long): OwnerBookmarks {
+        val existing = owners[accountId]
+        if (existing != null && existing.ownerId == ownerId) {
+            return existing
+        }
         val legacyPrefix = LEGACY_KEY_PREFIX + accountId + "_"
-        val prefs = NaConfig.getPreferences()
-        val legacyKeys = prefs.all.keys.filter { it.startsWith(legacyPrefix) }
-        if (legacyKeys.isEmpty()) {
-            return ownerId
-        }
-
         val currentPrefix = CURRENT_KEY_PREFIX + ownerId + "_"
-        prefs.edit {
-            for (oldKey in legacyKeys) {
-                val dialogPart = oldKey.substring(legacyPrefix.length)
-                if (dialogPart.isEmpty()) {
-                    remove(oldKey)
-                    cache.remove(oldKey)
-                    continue
+        val result = OwnerBookmarks(ownerId, currentPrefix)
+        val prefs = NaConfig.getPreferences()
+        val snapshot = prefs.all
+        val legacyKeys = ArrayList<String>()
+        for ((key, value) in snapshot) {
+            if (key.startsWith(currentPrefix)) {
+                val dialogId = key.substring(currentPrefix.length).toLongOrNull() ?: continue
+                val ids = parseIds(value as? String)
+                if (ids.isNotEmpty()) {
+                    result.dialogs[dialogId] = ids
                 }
-                val newKey = currentPrefix + dialogPart
-
-                val merged = mergeIds(getIds(oldKey), getIds(newKey))
-                if (merged.isEmpty()) {
-                    remove(newKey)
-                    cache[newKey] = intArrayOf()
-                } else {
-                    putString(newKey, merged.joinToString(","))
-                    cache[newKey] = merged.toIntArray()
-                }
-                remove(oldKey)
-                cache.remove(oldKey)
+            } else if (key.startsWith(legacyPrefix)) {
+                legacyKeys.add(key)
             }
         }
-        return ownerId
+        if (legacyKeys.isNotEmpty()) {
+            prefs.edit {
+                for (oldKey in legacyKeys) {
+                    val dialogPart = oldKey.substring(legacyPrefix.length)
+                    if (dialogPart.isEmpty()) {
+                        remove(oldKey)
+                        continue
+                    }
+                    val newKey = currentPrefix + dialogPart
+                    val dialogId = dialogPart.toLongOrNull()
+                    val currentIds = if (dialogId != null) {
+                        result.dialogs[dialogId] ?: EMPTY
+                    } else {
+                        parseIds(snapshot[newKey] as? String)
+                    }
+                    val merged = mergeIds(parseIds(snapshot[oldKey] as? String), currentIds)
+                    if (merged.isEmpty()) {
+                        remove(newKey)
+                        if (dialogId != null) {
+                            result.dialogs.remove(dialogId)
+                        }
+                    } else {
+                        putString(newKey, merged.joinToString(","))
+                        if (dialogId != null) {
+                            result.dialogs[dialogId] = merged.toIntArray()
+                        }
+                    }
+                    remove(oldKey)
+                }
+            }
+        }
+        owners[accountId] = result
+        return result
     }
 
     private fun mergeIds(legacy: IntArray, current: IntArray): List<Int> {
@@ -86,34 +116,29 @@ object BookmarksHelper {
         return if (merged.size <= MAX_PER_CHAT) merged else merged.takeLast(MAX_PER_CHAT)
     }
 
-    private fun key(accountId: Int, dialogId: Long): String {
-        val ownerId = ensureMigrated(accountId)
-        return CURRENT_KEY_PREFIX + ownerId + "_" + dialogId
-    }
-
-    private fun getIds(key: String): IntArray {
-        return cache.computeIfAbsent(key) { k ->
-            val raw = NaConfig.getPreferences().getString(k, null)
-            if (raw.isNullOrBlank()) {
-                intArrayOf()
-            } else {
-                val result = ArrayList<Int>(MAX_PER_CHAT)
-                val seen = HashSet<Int>(MAX_PER_CHAT)
-                for (part in raw.split(',')) {
-                    val id = part.trim().toIntOrNull() ?: continue
-                    if (id == 0) continue
-                    if (seen.add(id)) {
-                        result.add(id)
-                    }
-                }
-                val ids = if (result.size <= MAX_PER_CHAT) {
-                    result
-                } else {
-                    ArrayList(result.takeLast(MAX_PER_CHAT))
-                }
-                ids.toIntArray()
+    private fun parseIds(raw: String?): IntArray {
+        if (raw.isNullOrBlank()) {
+            return EMPTY
+        }
+        val result = ArrayList<Int>(MAX_PER_CHAT)
+        val seen = HashSet<Int>(MAX_PER_CHAT)
+        for (part in raw.split(',')) {
+            val id = part.trim().toIntOrNull() ?: continue
+            if (id == 0) continue
+            if (seen.add(id)) {
+                result.add(id)
             }
         }
+        val ids = if (result.size <= MAX_PER_CHAT) {
+            result
+        } else {
+            ArrayList(result.takeLast(MAX_PER_CHAT))
+        }
+        return ids.toIntArray()
+    }
+
+    private fun getIds(owner: OwnerBookmarks, dialogId: Long): IntArray {
+        return owner.dialogs[dialogId] ?: EMPTY
     }
 
     private fun normalizeMessageIds(messageIds: IntArray): List<Int> {
@@ -138,7 +163,7 @@ object BookmarksHelper {
         if (!NaConfig.showAddToBookmark.Bool() || messageId == 0) {
             return false
         }
-        val ids = getIds(key(accountId, dialogId))
+        val ids = getIds(owner(accountId), dialogId)
         for (id in ids) {
             if (id == messageId) {
                 return true
@@ -149,7 +174,7 @@ object BookmarksHelper {
 
     @JvmStatic
     fun getBookmarkedMessageIds(accountId: Int, dialogId: Long): IntArray {
-        return getIds(key(accountId, dialogId)).clone()
+        return getIds(owner(accountId), dialogId).clone()
     }
 
     @JvmStatic
@@ -161,7 +186,7 @@ object BookmarksHelper {
         if (ids.isEmpty()) {
             return false
         }
-        val current = getIds(key(accountId, dialogId))
+        val current = getIds(owner(accountId), dialogId)
         if (current.isEmpty()) {
             return false
         }
@@ -186,14 +211,13 @@ object BookmarksHelper {
                 }
             }
         }
-        cache.clear()
-        migratedOwners.remove(accountId)
+        owners.remove(accountId)
     }
 
     @JvmStatic
     fun getBookmarkedDialogsCounts(accountId: Int): Map<Long, Int> {
-        val ownerId = ensureMigrated(accountId)
-        val prefix = CURRENT_KEY_PREFIX + ownerId + "_"
+        val owner = owner(accountId)
+        val prefix = owner.prefix
         val prefs = NaConfig.getPreferences()
         val result = LinkedHashMap<Long, Int>()
         for (key in prefs.all.keys) {
@@ -201,7 +225,7 @@ object BookmarksHelper {
                 continue
             }
             val dialogId = key.substring(prefix.length).toLongOrNull() ?: continue
-            val ids = getIds(key)
+            val ids = getIds(owner, dialogId)
             if (ids.isNotEmpty()) {
                 result[dialogId] = ids.size
             }
@@ -215,14 +239,14 @@ object BookmarksHelper {
         if (ids.isEmpty()) {
             return ToggleResult.REMOVED
         }
-        val k = key(accountId, dialogId)
-        val current = getIds(k).toMutableList()
+        val owner = owner(accountId)
+        val current = getIds(owner, dialogId).toMutableList()
         val currentSet = current.toHashSet()
         val allBookmarked = ids.all { currentSet.contains(it) }
         if (allBookmarked) {
             val removed = current.removeAll(ids.toSet())
             if (removed) {
-                persist(k, current)
+                persist(owner, dialogId, current)
             }
             return ToggleResult.REMOVED
         }
@@ -240,7 +264,7 @@ object BookmarksHelper {
                 current.add(id)
             }
         }
-        persist(k, current)
+        persist(owner, dialogId, current)
         return ToggleResult.ADDED
     }
 
@@ -255,23 +279,24 @@ object BookmarksHelper {
         if (ids.isEmpty()) {
             return false
         }
-        val k = key(accountId, dialogId)
-        val current = getIds(k).toMutableList()
+        val owner = owner(accountId)
+        val current = getIds(owner, dialogId).toMutableList()
         val removed = current.removeAll(ids.toSet())
         if (removed) {
-            persist(k, current)
+            persist(owner, dialogId, current)
         }
         return removed
     }
 
-    private fun persist(key: String, ids: List<Int>) {
+    private fun persist(owner: OwnerBookmarks, dialogId: Long, ids: List<Int>) {
+        val key = owner.prefix + dialogId
         if (ids.isEmpty()) {
             NaConfig.getPreferences().edit { remove(key) }
-            cache[key] = intArrayOf()
+            owner.dialogs.remove(dialogId)
             return
         }
         val normalized = ids.distinct().takeLast(MAX_PER_CHAT)
         NaConfig.getPreferences().edit { putString(key, normalized.joinToString(",")) }
-        cache[key] = normalized.toIntArray()
+        owner.dialogs[dialogId] = normalized.toIntArray()
     }
 }

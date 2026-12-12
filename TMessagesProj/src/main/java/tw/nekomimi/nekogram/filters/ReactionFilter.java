@@ -35,7 +35,14 @@ public class ReactionFilter {
     }
 
     public static boolean isBlockedPeer(int currentAccount, long dialogId, long peerId) {
-        if (!shouldFilter(currentAccount, dialogId) || peerId == 0L) {
+        if (!shouldFilter(currentAccount, dialogId)) {
+            return false;
+        }
+        return isBlockedPeerUnchecked(currentAccount, peerId);
+    }
+
+    private static boolean isBlockedPeerUnchecked(int currentAccount, long peerId) {
+        if (peerId == 0L) {
             return false;
         }
         int account = currentAccount >= 0 ? currentAccount : UserConfig.selectedAccount;
@@ -67,7 +74,7 @@ public class ReactionFilter {
         }
         for (int i = 0; i < reactions.recent_reactions.size(); i++) {
             TLRPC.MessagePeerReaction reaction = reactions.recent_reactions.get(i);
-            if (reaction != null && reaction.unread && !isBlockedPeer(currentAccount, dialogId, MessageObject.getPeerId(reaction.peer_id))) {
+            if (reaction != null && reaction.unread && !isBlockedPeerUnchecked(currentAccount, MessageObject.getPeerId(reaction.peer_id))) {
                 return true;
             }
         }
@@ -85,8 +92,9 @@ public class ReactionFilter {
         if (!shouldFilter(currentAccount, dialogId)) {
             return !reactions.results.isEmpty();
         }
+        ArrayList<TLRPC.Reaction> blockedReactions = collectBlockedReactions(currentAccount, reactions);
         for (int i = 0; i < reactions.results.size(); i++) {
-            if (getFilteredReactionCount(currentAccount, dialogId, reactions, reactions.results.get(i)) > 0) {
+            if (getFilteredReactionCount(reactions.results.get(i), blockedReactions) > 0) {
                 return true;
             }
         }
@@ -94,7 +102,7 @@ public class ReactionFilter {
     }
 
     public static TLRPC.MessagePeerReaction getFirstReaction(int currentAccount, long dialogId, TLRPC.TL_messageReactions reactions) {
-        if (reactions == null || reactions.recent_reactions == null) {
+        if (reactions == null || reactions.recent_reactions == null || reactions.recent_reactions.isEmpty()) {
             return null;
         }
         if (!shouldFilter(currentAccount, dialogId)) {
@@ -102,7 +110,7 @@ public class ReactionFilter {
         }
         for (int i = 0; i < reactions.recent_reactions.size(); i++) {
             TLRPC.MessagePeerReaction reaction = reactions.recent_reactions.get(i);
-            if (reaction != null && !isBlockedPeer(currentAccount, dialogId, MessageObject.getPeerId(reaction.peer_id))) {
+            if (reaction != null && !isBlockedPeerUnchecked(currentAccount, MessageObject.getPeerId(reaction.peer_id))) {
                 return reaction;
             }
         }
@@ -116,11 +124,15 @@ public class ReactionFilter {
         if (!shouldFilter(currentAccount, dialogId)) {
             return reactions.results;
         }
+        ArrayList<TLRPC.Reaction> blockedReactions = collectBlockedReactions(currentAccount, reactions);
+        if (blockedReactions == null) {
+            return reactions.results;
+        }
         boolean changed = false;
         ArrayList<TLRPC.ReactionCount> visible = new ArrayList<>(reactions.results.size());
         for (int i = 0; i < reactions.results.size(); i++) {
             TLRPC.ReactionCount reactionCount = reactions.results.get(i);
-            int visibleCount = getFilteredReactionCount(currentAccount, dialogId, reactions, reactionCount);
+            int visibleCount = getFilteredReactionCount(reactionCount, blockedReactions);
             if (visibleCount <= 0 && (reactionCount == null || !reactionCount.chosen)) {
                 changed = true;
                 continue;
@@ -139,7 +151,8 @@ public class ReactionFilter {
         if (reactions == null || reactions.results == null) {
             return new ReactionCountResult(new ArrayList<>(), 0, false);
         }
-        if (!shouldFilter(currentAccount, dialogId)) {
+        ArrayList<TLRPC.Reaction> blockedReactions = shouldFilter(currentAccount, dialogId) ? collectBlockedReactions(currentAccount, reactions) : null;
+        if (blockedReactions == null) {
             boolean hasReactionsFromOtherUsers = false;
             int count = 0;
             for (TLRPC.ReactionCount r : reactions.results) {
@@ -159,7 +172,7 @@ public class ReactionFilter {
         ArrayList<TLRPC.ReactionCount> visible = new ArrayList<>(reactions.results.size());
         for (int i = 0; i < reactions.results.size(); i++) {
             TLRPC.ReactionCount reactionCount = reactions.results.get(i);
-            int visibleCount = getFilteredReactionCount(currentAccount, dialogId, reactions, reactionCount);
+            int visibleCount = getFilteredReactionCount(reactionCount, blockedReactions);
             totalCount += visibleCount;
             if (reactionCount != null && visibleCount > 0 && (visibleCount > 1 || !reactionCount.chosen)) {
                 hasReactionsFromOtherUsers = true;
@@ -186,20 +199,36 @@ public class ReactionFilter {
         if (!shouldFilter(currentAccount, dialogId)) {
             return count;
         }
-        return getFilteredReactionCount(currentAccount, dialogId, reactions, reactionCount);
+        return getFilteredReactionCount(reactionCount, collectBlockedReactions(currentAccount, reactions));
     }
 
-    private static int getFilteredReactionCount(int currentAccount, long dialogId, TLRPC.TL_messageReactions reactions, TLRPC.ReactionCount reactionCount) {
+    private static ArrayList<TLRPC.Reaction> collectBlockedReactions(int currentAccount, TLRPC.TL_messageReactions reactions) {
+        if (reactions == null || reactions.recent_reactions == null || reactions.recent_reactions.isEmpty()) {
+            return null;
+        }
+        ArrayList<TLRPC.Reaction> blocked = null;
+        for (int i = 0; i < reactions.recent_reactions.size(); i++) {
+            TLRPC.MessagePeerReaction reaction = reactions.recent_reactions.get(i);
+            if (reaction != null && isBlockedPeerUnchecked(currentAccount, MessageObject.getPeerId(reaction.peer_id))) {
+                if (blocked == null) {
+                    blocked = new ArrayList<>();
+                }
+                blocked.add(reaction.reaction);
+            }
+        }
+        return blocked;
+    }
+
+    private static int getFilteredReactionCount(TLRPC.ReactionCount reactionCount, ArrayList<TLRPC.Reaction> blockedReactions) {
         if (reactionCount == null) {
             return 0;
         }
         int count = reactionCount.count;
-        if (reactions == null || reactions.recent_reactions == null || reactions.recent_reactions.isEmpty()) {
+        if (blockedReactions == null || blockedReactions.isEmpty()) {
             return count;
         }
-        for (int i = 0; i < reactions.recent_reactions.size(); i++) {
-            TLRPC.MessagePeerReaction reaction = reactions.recent_reactions.get(i);
-            if (reaction != null && isBlockedPeer(currentAccount, dialogId, MessageObject.getPeerId(reaction.peer_id)) && reactionsEqual(reaction.reaction, reactionCount.reaction)) {
+        for (int i = 0; i < blockedReactions.size(); i++) {
+            if (reactionsEqual(blockedReactions.get(i), reactionCount.reaction)) {
                 count--;
             }
         }
@@ -216,7 +245,7 @@ public class ReactionFilter {
         }
         for (int i = 0; i < reactions.size(); i++) {
             TLRPC.MessagePeerReaction reaction = reactions.get(i);
-            if (reaction == null || !isBlockedPeer(currentAccount, dialogId, MessageObject.getPeerId(reaction.peer_id))) {
+            if (reaction == null || !isBlockedPeerUnchecked(currentAccount, MessageObject.getPeerId(reaction.peer_id))) {
                 visibleReactions.add(reaction);
             }
         }
@@ -242,7 +271,7 @@ public class ReactionFilter {
             TLRPC.MessagePeerReaction reaction = messageObject.messageOwner.reactions.recent_reactions.get(i);
             if (reaction != null && reaction.unread) {
                 hasUnreadReaction = true;
-                if (!isBlockedPeer(currentAccount, dialogId, MessageObject.getPeerId(reaction.peer_id))) {
+                if (!isBlockedPeerUnchecked(currentAccount, MessageObject.getPeerId(reaction.peer_id))) {
                     return true;
                 }
             }

@@ -144,7 +144,6 @@ android {
             }
             pip {
                 install 'beautifulsoup4'
-                install 'debugpy'
                 install 'lxml'
                 install 'packaging'
                 install 'pillow'
@@ -248,7 +247,6 @@ android {
             isDefault = true
             debuggable = true
             jniDebuggable = true
-            multiDexEnabled = true
             signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
 
@@ -257,7 +255,6 @@ android {
             jniDebuggable = false
             minifyEnabled = true
             shrinkResources = true
-            multiDexEnabled = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             matchingFallbacks = ['release', 'staging', 'debug']
             signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
@@ -268,14 +265,13 @@ android {
             jniDebuggable = false
             minifyEnabled = true
             shrinkResources = true
-            multiDexEnabled = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             matchingFallbacks = ['release', 'staging', 'debug']
             signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 
-    sourceSets.main.jniLibs.srcDirs = ['./jni/']
+    experimentalProperties['android.experimental.r8.dex-startup-optimization'] = true
 
     namespace = 'org.telegram.messenger'
 }
@@ -457,8 +453,6 @@ dependencies {
     // add for save deleted messages
     implementation 'androidx.room:room-runtime:2.8.4'
     annotationProcessor 'androidx.room:room-compiler:2.8.4'
-    // add for keep formatting in translations
-    implementation 'org.apache.commons:commons-text:1.15.0'
     // translator from nekogram
     implementation 'app.nekogram.translator:translator:1.6.1'
 
@@ -477,7 +471,6 @@ dependencies {
     api project(':TMessagesProj_Modules:jlatexmath')
     api project(':TMessagesProj_Modules:webrtc')
 
-    compileOnly fileTree('libs')
     // Nothing Glyph SDK (Glyph Interface + Glyph Matrix), локальный AAR
     implementation files('libs/glyph-matrix-sdk-2.0.aar')
 }

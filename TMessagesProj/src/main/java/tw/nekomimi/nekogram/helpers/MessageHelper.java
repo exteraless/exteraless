@@ -85,6 +85,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.CountDownLatch;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -98,6 +100,7 @@ public class MessageHelper extends BaseController {
 
     private static final MessageHelper[] Instance = new MessageHelper[UserConfig.MAX_ACCOUNT_COUNT];
     private static final CharsetDecoder utf8Decoder = StandardCharsets.UTF_8.newDecoder();
+    private static final ExecutorService deleteHistorySearchExecutor = Executors.newCachedThreadPool();
 
     public MessageHelper(int num) {
         super(num);
@@ -186,7 +189,7 @@ public class MessageHelper extends BaseController {
     }
 
     public void loadLastMessageSkippingFilteredAsync(long dialogId, FilteredMessageCallback callback) {
-        Utilities.globalQueue.postRunnable(() -> {
+        getMessagesStorage().getStorageQueue().postRunnable(() -> {
             MessageObject result = getLastMessageSkippingFiltered(dialogId);
             if (callback != null) {
                 AndroidUtilities.runOnUIThread(() -> callback.onLoaded(result));
@@ -619,7 +622,7 @@ public class MessageHelper extends BaseController {
     }
 
     private void deleteUserHistoryWithSearch(BaseFragment fragment, final long dialogId, int replyMessageId, final long mergeDialogId, int before, SearchMessagesResultCallback callback) {
-        Utilities.globalQueue.postRunnable(() -> {
+        deleteHistorySearchExecutor.execute(() -> {
             ArrayList<Integer> messageIds = new ArrayList<>();
             var latch = new CountDownLatch(1);
             var peer = getMessagesController().getInputPeer(dialogId);
@@ -842,9 +845,12 @@ public class MessageHelper extends BaseController {
 
     public static CharSequence getMessagePlainTextFull(MessageObject messageObject, MessageObject.GroupedMessages messageGroup) {
         StringBuilder text = new StringBuilder();
-        if (messageGroup != null) {
+        if (messageGroup != null && messageGroup.messages != null) {
             for (var groupedMessage : messageGroup.messages) {
-                text.append(getMessagePlainText(groupedMessage, null));
+                CharSequence groupedText = getMessagePlainText(groupedMessage, null);
+                if (groupedText != null) {
+                    text.append(groupedText);
+                }
             }
         }
         if (messageObject != null && messageObject.messageOwner != null) {
@@ -858,7 +864,7 @@ public class MessageHelper extends BaseController {
                 text.append(pollText);
             } else if (!TextUtils.isEmpty(messageObject.getVoiceTranscription())) {
                 text.append(messageObject.messageOwner.voiceTranscription);
-            } else {
+            } else if (messageObject.messageOwner.message != null) {
                 text.append(messageObject.messageOwner.message);
             }
         }
@@ -1049,7 +1055,19 @@ public class MessageHelper extends BaseController {
         if (message == null) {
             return false;
         }
-        return isBlockedOrFiltered(new MessageObject(currentAccount, message, false, false));
+        long dialogId = MessageObject.getDialogId(message);
+        long fromId = MessageObject.getFromChatId(message);
+        if (!AyuFilter.isDialogExcluded(dialogId) && (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId))) {
+            return true;
+        }
+        if (!AyuFilter.hasActiveFilters(dialogId)) {
+            return false;
+        }
+        TLRPC.MessageMedia media = MessageObject.getMedia(message);
+        if (TextUtils.isEmpty(message.message) && message.voiceTranscription == null && message.reply_markup == null && !(media instanceof TLRPC.TL_messageMediaPoll) && !(media instanceof TLRPC.TL_messageMediaWebPage)) {
+            return false;
+        }
+        return AyuFilter.isFiltered(new MessageObject(currentAccount, message, false, false), null);
     }
 
     public boolean isBlockedOrFiltered(MessageObject message) {

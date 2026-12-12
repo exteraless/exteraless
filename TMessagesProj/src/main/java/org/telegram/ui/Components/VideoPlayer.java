@@ -24,6 +24,7 @@ import android.opengl.EGLContext;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.LongSparseArray;
@@ -1509,6 +1510,11 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
             audioPlayer.release();
             audioPlayer = null;
         }
+        audioUpdateHandler.removeCallbacksAndMessages(null);
+        final AudioVisualizerDelegate visualizerDelegate = audioVisualizerDelegate;
+        if (visualizerDelegate != null) {
+            audioUpdateHandler.post(() -> visualizerDelegate.onVisualizerUpdate(false, true, null));
+        }
         if (shouldPauseOther) {
             NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.playerDidStartPlaying);
         }
@@ -2088,6 +2094,9 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
         private final int BUFFER_SIZE = 1024;
         private final int MAX_BUFFER_SIZE = BUFFER_SIZE * 8;
+        private final int UPDATE_INTERVAL = 64;
+        private final float[][] partsAmplitudePool = new float[4][7];
+        private int partsAmplitudePoolIndex;
         FourierTransform.FFT fft = new FourierTransform.FFT(BUFFER_SIZE, 48000);
         float[] real = new float[BUFFER_SIZE];
         ByteBuffer byteBuffer;
@@ -2112,9 +2121,10 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 return;
             }
             if (buffer == AudioProcessor.EMPTY_BUFFER || !mixedPlayWhenReady) {
+                final AudioVisualizerDelegate visualizerDelegate = audioVisualizerDelegate;
                 audioUpdateHandler.postDelayed(() -> {
                     audioUpdateHandler.removeCallbacksAndMessages(null);
-                    audioVisualizerDelegate.onVisualizerUpdate(false, true, null);
+                    visualizerDelegate.onVisualizerUpdate(false, true, null);
                 }, 80);
                 return;
             }
@@ -2123,16 +2133,29 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 return;
             }
 
+            if (position == 0 && SystemClock.elapsedRealtime() - lastUpdateTime < UPDATE_INTERVAL) {
+                return;
+            }
+
             int len = buffer.limit();
             if (len > MAX_BUFFER_SIZE) {
-                audioUpdateHandler.removeCallbacksAndMessages(null);
-                audioVisualizerDelegate.onVisualizerUpdate(false, true, null);
+                byteBuffer.rewind();
+                position = 0;
+                final AudioVisualizerDelegate visualizerDelegate = audioVisualizerDelegate;
+                audioUpdateHandler.post(() -> {
+                    audioUpdateHandler.removeCallbacksAndMessages(null);
+                    visualizerDelegate.onVisualizerUpdate(false, true, null);
+                });
                 return;
 //                len = MAX_BUFFER_SIZE;
 //                byte[] bytes = new byte[BUFFER_SIZE];
 //                buffer.get(bytes);
 //                byteBuffer.put(bytes, 0, BUFFER_SIZE);
             } else {
+                if (position + len > MAX_BUFFER_SIZE) {
+                    byteBuffer.rewind();
+                    position = 0;
+                }
                 byteBuffer.put(buffer);
             }
             position += len;
@@ -2161,7 +2184,8 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 }
                 float amplitude = (float) (Math.sqrt(sum / len));
 
-                float[] partsAmplitude = new float[7];
+                final float[] partsAmplitude = partsAmplitudePool[partsAmplitudePoolIndex];
+                partsAmplitudePoolIndex = (partsAmplitudePoolIndex + 1) % partsAmplitudePool.length;
                 partsAmplitude[6] = amplitude;
                 if (amplitude < 0.4f) {
                     for (int k = 0; k < 7; k++) {
@@ -2184,14 +2208,10 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                     }
                 }
 
-                int updateInterval = 64;
+                lastUpdateTime = SystemClock.elapsedRealtime();
 
-                if (System.currentTimeMillis() - lastUpdateTime < updateInterval) {
-                    return;
-                }
-                lastUpdateTime = System.currentTimeMillis();
-
-                audioUpdateHandler.postDelayed(() -> audioVisualizerDelegate.onVisualizerUpdate(true, true, partsAmplitude), 130);
+                final AudioVisualizerDelegate visualizerDelegate = audioVisualizerDelegate;
+                audioUpdateHandler.postDelayed(() -> visualizerDelegate.onVisualizerUpdate(true, true, partsAmplitude), 130);
             }
         }
     }

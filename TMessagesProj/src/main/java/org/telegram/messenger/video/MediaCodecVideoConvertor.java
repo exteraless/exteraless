@@ -119,6 +119,7 @@ public class MediaCodecVideoConvertor {
         MediaCodec decoder = null;
         InputSurface inputSurface = null;
         OutputSurface outputSurface = null;
+        AudioRecoder audioRecoder = null;
         MediaCodec.BufferInfo info = null;
         try {
             info = new MediaCodec.BufferInfo();
@@ -128,7 +129,6 @@ public class MediaCodecVideoConvertor {
             int prependHeaderSize = 0;
             endPresentationTime = duration * 1000;
             checkConversionCanceled();
-            AudioRecoder audioRecoder = null;
 
             if (isPhoto) {
                 try {
@@ -354,6 +354,7 @@ public class MediaCodecVideoConvertor {
                 }
                 if (audioRecoder != null) {
                     audioRecoder.release();
+                    audioRecoder = null;
                 }
                 checkConversionCanceled();
             } else {
@@ -529,7 +530,7 @@ public class MediaCodecVideoConvertor {
                                         hdrFragmentShader(originalWidth, originalHeight, resultWidth, resultHeight, false, hdrInfo, 8, rotationValue == 90 || rotationValue == 270),
                                         false
                                 );
-                            } else if (!isRound && Math.max(resultHeight, resultHeight) / (float) Math.max(originalHeight, originalWidth) < 0.9f) {
+                            } else if (!isRound && Math.max(resultWidth, resultHeight) / (float) Math.max(originalHeight, originalWidth) < 0.9f) {
                                 outputSurface.changeFragmentShader(
                                         createFragmentShader(originalWidth, originalHeight, resultWidth, resultHeight, true, 8, rotationValue == 90 || rotationValue == 270),
                                         createFragmentShader(originalWidth, originalHeight, resultWidth, resultHeight, false, 8, rotationValue == 90 || rotationValue == 270),
@@ -920,6 +921,7 @@ public class MediaCodecVideoConvertor {
                     }
                     if (audioRecoder != null) {
                         audioRecoder.release();
+                        audioRecoder = null;
                     }
                     checkConversionCanceled();
                 } else {
@@ -974,6 +976,13 @@ public class MediaCodecVideoConvertor {
                 } catch (Exception ignore) {
                 }
                 inputSurface = null;
+            }
+            if (audioRecoder != null) {
+                try {
+                    audioRecoder.release();
+                } catch (Exception ignore) {
+                }
+                audioRecoder = null;
             }
         }
 
@@ -1260,8 +1269,11 @@ public class MediaCodecVideoConvertor {
 
         public void finishMovie() throws Exception {
             if (mediaMuxer != null) {
-                mediaMuxer.stop();
-                mediaMuxer.release();
+                try {
+                    mediaMuxer.stop();
+                } finally {
+                    mediaMuxer.release();
+                }
             } else if (mp4Builder != null) {
                 mp4Builder.finishMovie();
             }

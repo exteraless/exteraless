@@ -3898,6 +3898,9 @@ public class ChatActivity extends BaseFragment implements
         AndroidUtilities.cancelRunOnUIThread(checkSavedMessagesTagHintRunnable);
         AndroidUtilities.cancelRunOnUIThread(checkBotMessageHintRunnable);
         AndroidUtilities.cancelRunOnUIThread(checkConversionDateTimeToastRunnable);
+        if (savedMessagesTagHint != null) {
+            savedMessagesTagHint.hide(false);
+        }
         getNotificationCenter().removePostponeNotificationsCallback(postponeNotificationsWhileLoadingCallback);
         getMessagesController().setLastCreatedDialogId(dialog_id, chatMode == MODE_SCHEDULED, false);
         if (retainedReadDialog) {
@@ -10091,6 +10094,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void checkBotMessageHint() {
+        if (isFinished || fragmentView == null) return;
         if (botMessageHint != null) {
             return;
         }
@@ -18205,6 +18209,7 @@ public class ChatActivity extends BaseFragment implements
         float clipBottomFinal = chatListView.getMeasuredHeight() - blurredViewBottomOffset;
 
         boolean checkPremiumFloodWait = !UserConfig.getInstance(currentAccount).isPremium();
+        boolean filterHiddenReactions = ReactionFilter.shouldFilter(currentAccount, dialog_id);
 
         for (int a = 0; a < count; a++) {
             View view = chatListView.getChildAt(a);
@@ -18362,8 +18367,12 @@ public class ChatActivity extends BaseFragment implements
                     }
                     updatePollVotesMentionButton(true);
                 }
-                if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && ReactionFilter.shouldFilter(currentAccount, dialog_id) && ReactionFilter.markHiddenUnreadReactionsAsRead(getMessagesController(), currentAccount, dialog_id, getTopicId(), messageObject, reactionsMentionCount, newReactionsMentionCount -> reactionsMentionCount = newReactionsMentionCount)) {
-                    updateReactionsMentionButton(true);
+                if (filterHiddenReactions && reactionsMentionCount > 0 && messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning())) {
+                    int newReactionsMentionCount = ReactionFilter.markHiddenUnreadReactionAsRead(getMessagesController(), currentAccount, dialog_id, getTopicId(), messageObject, reactionsMentionCount);
+                    if (newReactionsMentionCount != reactionsMentionCount) {
+                        reactionsMentionCount = newReactionsMentionCount;
+                        updateReactionsMentionButton(true);
+                    }
                 }
                 if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && messageCell.checkUnreadReactions(clipTop, chatListView.getMeasuredHeight() - blurredViewBottomOffset)) {
                     reactionsMentionCount--;
@@ -18399,8 +18408,12 @@ public class ChatActivity extends BaseFragment implements
                     maxVisibleId = Math.max(maxVisibleId, messageObject.getId());
                 }
                 hasTopicSeparator = cell.topicSeparator != null;
-                if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && ReactionFilter.shouldFilter(currentAccount, dialog_id) && ReactionFilter.markHiddenUnreadReactionsAsRead(getMessagesController(), currentAccount, dialog_id, getTopicId(), messageObject, reactionsMentionCount, newReactionsMentionCount -> reactionsMentionCount = newReactionsMentionCount)) {
-                    updateReactionsMentionButton(true);
+                if (filterHiddenReactions && reactionsMentionCount > 0 && messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning())) {
+                    int newReactionsMentionCount = ReactionFilter.markHiddenUnreadReactionAsRead(getMessagesController(), currentAccount, dialog_id, getTopicId(), messageObject, reactionsMentionCount);
+                    if (newReactionsMentionCount != reactionsMentionCount) {
+                        reactionsMentionCount = newReactionsMentionCount;
+                        updateReactionsMentionButton(true);
+                    }
                 }
                 if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && cell.checkUnreadReactions(clipTop, chatListView.getMeasuredHeight() - blurredViewBottomOffset)) {
                     reactionsMentionCount--;
@@ -30495,7 +30508,7 @@ public class ChatActivity extends BaseFragment implements
             BulletinFactory.of(this)
                 .createSimpleBulletin(R.raw.convert_video, getString(R.string.VideoConversionTitle), getString(R.string.VideoConversionText))
                 .setDuration(Bulletin.DURATION_PROLONG)
-                .setOnHideListener(this::checkConversionDateTimeToast)
+                .setOnHideListener(checkConversionDateTimeToastRunnable)
                 .show(true);
         }
     }
@@ -30584,6 +30597,7 @@ public class ChatActivity extends BaseFragment implements
     private final Runnable checkBotMessageHintRunnable = this::checkBotMessageHint;
     private final Runnable checkConversionDateTimeToastRunnable = this::checkConversionDateTimeToast;
     private void checkSavedMessagesTagHint() {
+        if (isFinished || fragmentView == null) return;
         if (savedMessagesTagHint == null || savedMessagesTagHint.shown() || savedMessagesTagHintShown || !checkedSavedMessagesHint) {
             return;
         }
@@ -49505,7 +49519,7 @@ public class ChatActivity extends BaseFragment implements
             builder.setTitle(LocaleController.getString(R.string.ClearDeleted));
             builder.setMessage(LocaleController.getString(R.string.ClearDeletedAlertMessage));
             builder.setPositiveButton(LocaleController.getString(R.string.Clear), (dialogInterface, i) -> {
-                AyuMessagesController.getInstance().deleteCurrent(dialog_id, mergeDialogId, () -> {
+                AyuMessagesController.getInstance().deleteCurrent(getUserConfig().getClientUserId(), dialog_id, mergeDialogId, () -> {
                     AndroidUtilities.runOnUIThread(() -> {
                         getNotificationCenter().removeObserver(ChatActivity.this, NotificationCenter.closeChats);
                         getNotificationCenter().postNotificationName(NotificationCenter.closeChats);

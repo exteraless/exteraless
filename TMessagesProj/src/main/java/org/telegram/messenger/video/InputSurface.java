@@ -93,12 +93,22 @@ public class InputSurface {
     }
 
     public void release() {
-        if (EGL14.eglGetCurrentContext().equals(mEGLContext)) {
-            EGL14.eglMakeCurrent(mEGLDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+        if (mEGLDisplay != null && mEGLDisplay != EGL14.EGL_NO_DISPLAY) {
+            if (EGL14.eglGetCurrentContext().equals(mEGLContext)) {
+                EGL14.eglMakeCurrent(mEGLDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+            }
+            if (mEGLSurface != null && mEGLSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglDestroySurface(mEGLDisplay, mEGLSurface);
+            }
+            if (mEGLContext != null && mEGLContext != EGL14.EGL_NO_CONTEXT) {
+                EGL14.eglDestroyContext(mEGLDisplay, mEGLContext);
+            }
+            EGL14.eglReleaseThread();
+            EGL14.eglTerminate(mEGLDisplay);
         }
-        EGL14.eglDestroySurface(mEGLDisplay, mEGLSurface);
-        EGL14.eglDestroyContext(mEGLDisplay, mEGLContext);
-        mSurface.release();
+        if (mSurface != null) {
+            mSurface.release();
+        }
         mEGLDisplay = null;
         mEGLContext = null;
         mEGLSurface = null;

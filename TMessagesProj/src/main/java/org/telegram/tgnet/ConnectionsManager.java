@@ -458,6 +458,7 @@ public class ConnectionsManager extends BaseController {
         AyuGhostUtils.InterceptResult interceptResult = AyuGhostUtils.interceptRequest(object, onCompleteOrig);
         if (interceptResult.blockRequest()) {
             FileLog.d("GhostMode: Request " + object.getClass().getSimpleName() + " blocked by handler.");
+            object.freeResources();
             return;
         }
         final var onComplete = interceptResult.effectiveOnComplete();
@@ -470,6 +471,7 @@ public class ConnectionsManager extends BaseController {
                     .executePreRequestHook(currentAccount, app.exteraless.plugins.PluginsController.hookName(object), object);
             if (preHook.isCancel()) {
                 FileLog.d("Plugins: request " + object.getClass().getSimpleName() + " cancelled by plugin");
+                object.freeResources();
                 return;
             }
             TLObject replacement = preHook.replacement(TLObject.class);
@@ -479,11 +481,15 @@ public class ConnectionsManager extends BaseController {
         }
         // --- exteraless plugins ---
 
+        NativeByteBuffer buffer = null;
         try {
             final TLObject normalizedObject = FeedRequestNormalizer.normalize(currentAccount, pluginRequest);
-            NativeByteBuffer buffer = new NativeByteBuffer(normalizedObject.getObjectSize());
+            buffer = new NativeByteBuffer(normalizedObject.getObjectSize());
             normalizedObject.serializeToStream(buffer);
             normalizedObject.freeResources();
+            if (normalizedObject != object) {
+                object.freeResources();
+            }
 
             long startRequestTime = 0;
             if (BuildVars.DEBUG_PRIVATE_VERSION && BuildVars.LOGS_ENABLED || (connectionType & ConnectionTypeDownload) != 0) {
@@ -600,9 +606,15 @@ public class ConnectionsManager extends BaseController {
                     downloadSize = ((TLRPC.TL_upload_getCdnFile) object).limit;
                 }
             }
-            native_sendRequest(currentAccount, buffer.address, flags, datacenterId, connectionType, immediate, requestToken, downloadSize);
+            final long bufferAddress = buffer.address;
+            buffer = null;
+            native_sendRequest(currentAccount, bufferAddress, flags, datacenterId, connectionType, immediate, requestToken, downloadSize);
         } catch (Exception e) {
             FileLog.e(e);
+        } finally {
+            if (buffer != null) {
+                buffer.reuse();
+            }
         }
     }
 
@@ -611,7 +623,7 @@ public class ConnectionsManager extends BaseController {
         public RequestDelegateInternal onComplete;
         public QuickAckDelegate onQuickAck;
         public WriteToSocketDelegate onWriteToSocket;
-        public Runnable onCancelled;
+        public volatile Runnable onCancelled;
         public RequestCallbacks(RequestDelegateInternal onComplete, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket) {
             this.onComplete = onComplete;
             this.onQuickAck = onQuickAck;
@@ -657,8 +669,7 @@ public class ConnectionsManager extends BaseController {
     public static void onRequestComplete(int currentAccount, int requestToken, long response, int errorCode, String errorText, int networkType, long timestamp, long requestMsgId, int dcId) {
         ConnectionsManager connectionsManager = getInstance(currentAccount);
         if (connectionsManager == null) return;
-        RequestCallbacks callbacks = connectionsManager.requestCallbacks.get(requestToken);
-        connectionsManager.requestCallbacks.remove(requestToken);
+        RequestCallbacks callbacks = connectionsManager.requestCallbacks.remove(requestToken);
         if (callbacks != null) {
             if (callbacks.onComplete != null) {
                 callbacks.onComplete.run(response, errorCode, errorText, networkType, timestamp, requestMsgId, dcId);

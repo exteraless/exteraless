@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.6.0)
 
 # the voip targets get C++20 from their CXX_STANDARD (end of file); these flags reach every later target too
-set(CMAKE_CXX_FLAGS "-std=c++17 -DANDROID -g")
 
 include(${CMAKE_CURRENT_LIST_DIR}/webrtc_sources.cmake)
 
@@ -63,11 +62,13 @@ add_library(tgvoip STATIC
         voip/libtgvoip/os/android/VideoRendererAndroid.cpp
         voip/tg_voip_jni.cpp)
 target_compile_options(tgvoip PUBLIC
-        -Wall -finline-functions -ffast-math -fno-strict-aliasing -O3 -frtti -Wno-unknown-pragmas -funroll-loops -fexceptions -fno-math-errno)
+        -Wall -finline-functions -ffast-math -fno-strict-aliasing -frtti -Wno-unknown-pragmas -funroll-loops -fexceptions -fno-math-errno)
+target_compile_options(tgvoip PRIVATE -O3)
 set_target_properties(tgvoip PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(tgvoip PUBLIC
-        HAVE_PTHREAD __STDC_LIMIT_MACROS BSD=1 USE_KISS_FFT TGVOIP_NO_VIDEO NULL=0 SOCKLEN_T=socklen_t LOCALE_NOT_USED _LARGEFILE_SOURCE=1 _FILE_OFFSET_BITS=64 restrict= __EMX__ OPUS_BUILD USE_ALLOCA HAVE_LRINT HAVE_LRINTF TGVOIP_NO_DSP)
+        HAVE_PTHREAD __STDC_LIMIT_MACROS BSD=1 USE_KISS_FFT TGVOIP_NO_VIDEO NULL=0 SOCKLEN_T=socklen_t LOCALE_NOT_USED _LARGEFILE_SOURCE=1 _FILE_OFFSET_BITS=64 __EMX__ OPUS_BUILD USE_ALLOCA HAVE_LRINT HAVE_LRINTF TGVOIP_NO_DSP)
+target_compile_definitions(tgvoip PRIVATE restrict=)
 target_compile_definitions(tgvoip PUBLIC
         WEBRTC_HAVE_DCSCTP RTC_DISABLE_TRACE_EVENTS WEBRTC_OPUS_SUPPORT_120MS_PTIME=1 BWE_TEST_LOGGING_COMPILE_TIME_ENABLE=0 ABSL_ALLOCATOR_NOTHROW=1 RTC_ENABLE_VP9 RTC_ENABLE_H265 WEBRTC_POSIX WEBRTC_LINUX WEBRTC_ANDROID WEBRTC_USE_H264 NDEBUG WEBRTC_HAVE_USRSCTP WEBRTC_HAVE_SCTP WEBRTC_APM_DEBUG_DUMP=0 WEBRTC_USE_BUILTIN_ISAC_FLOAT WEBRTC_OPUS_VARIABLE_COMPLEXITY=0 HAVE_NETINET_IN_H WEBRTC_INCLUDE_INTERNAL_AUDIO_DEVICE __Userspace__ SCTP_SIMPLE_ALLOCATOR SCTP_PROCESS_LEVEL_LOCKS __Userspace_os_Linux)
 target_include_directories(tgvoip PUBLIC
@@ -117,7 +118,8 @@ add_library(rnnoise STATIC
         voip/rnnoise/src/rnn_reader.c
         voip/rnnoise/src/rnn.c)
 target_compile_options(rnnoise PUBLIC
-        -Wall -finline-functions -fno-strict-aliasing -O3 -frtti -Wno-unknown-pragmas -funroll-loops -fexceptions -fno-math-errno)
+        -Wall -finline-functions -fno-strict-aliasing -frtti -Wno-unknown-pragmas -funroll-loops -fexceptions -fno-math-errno)
+target_compile_options(rnnoise PRIVATE -O3)
 set_target_properties(rnnoise PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(rnnoise PRIVATE
@@ -205,7 +207,8 @@ add_library(tgcalls_tp STATIC
         third_party/pffft/src/pffft.c
 )
 target_compile_options(tgcalls_tp PUBLIC
-        -finline-functions -ffast-math -Os )
+        -finline-functions -ffast-math)
+target_compile_options(tgcalls_tp PRIVATE -Os)
 set_target_properties(tgcalls_tp PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(tgcalls_tp PUBLIC

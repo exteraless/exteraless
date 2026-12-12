@@ -6,7 +6,6 @@ import org.telegram.messenger.Utilities;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.LinkedList;
 
 public class NativeByteBuffer extends AbstractSerializedData {
 
@@ -16,22 +15,9 @@ public class NativeByteBuffer extends AbstractSerializedData {
     private int len;
     public boolean reused = true;
 
-    private static final int MAX_POOLED_WRAPPERS = 64;
-
-    private static final ThreadLocal<LinkedList<NativeByteBuffer>> addressWrappers = new ThreadLocal<LinkedList<NativeByteBuffer>>() {
-        @Override
-        protected LinkedList<NativeByteBuffer> initialValue() {
-            return new LinkedList<>();
-        }
-    };
-
     public static NativeByteBuffer wrap(long address) {
         if (address != 0) {
-            LinkedList<NativeByteBuffer> queue = addressWrappers.get();
-            NativeByteBuffer result = queue.poll();
-            if (result == null) {
-                result = new NativeByteBuffer(0, true);
-            }
+            NativeByteBuffer result = new NativeByteBuffer(0, true);
             result.address = address;
             result.reused = false;
             result.buffer = native_getJavaByteBuffer(address);
@@ -650,14 +636,17 @@ public class NativeByteBuffer extends AbstractSerializedData {
     }
 
     public void reuse() {
-        if (address != 0) {
-            LinkedList<NativeByteBuffer> queue = addressWrappers.get();
-            if (queue.size() < MAX_POOLED_WRAPPERS) {
-                queue.add(this);
+        long addr;
+        synchronized (this) {
+            if (address == 0) {
+                return;
             }
+            addr = address;
             reused = true;
-            native_reuse(address);
+            address = 0;
+            buffer = null;
         }
+        native_reuse(addr);
     }
 
     @Override

@@ -33,6 +33,7 @@ public class VideoPlayerHolderBase {
 
     public float progress;
     int lastState;
+    volatile boolean lastPlayWhenReady;
     public volatile long currentPosition;
     private int currentAccount;
     long playerDuration;
@@ -87,7 +88,7 @@ public class VideoPlayerHolderBase {
                     currentPosition = videoPlayer.getCurrentPosition();
                     playerDuration = videoPlayer.getDuration();
                 }
-                if (lastState == ExoPlayer.STATE_READY || lastState == ExoPlayer.STATE_BUFFERING) {
+                if (!paused && lastPlayWhenReady && (lastState == ExoPlayer.STATE_READY || lastState == ExoPlayer.STATE_BUFFERING)) {
                     dispatchQueue.cancelRunnable(progressRunnable);
                     dispatchQueue.postRunnable(progressRunnable, 16);
                 }
@@ -181,6 +182,8 @@ public class VideoPlayerHolderBase {
             if (position > 0) {
                 videoPlayer.seekTo(position);
             }
+            dispatchQueue.cancelRunnable(progressRunnable);
+            dispatchQueue.postRunnable(progressRunnable);
 
            // videoPlayer.setVolume(isInSilentMode ? 0 : 1f);
             AndroidUtilities.runOnUIThread(() -> initRunnable = null);
@@ -204,6 +207,7 @@ public class VideoPlayerHolderBase {
             @Override
             public void onStateChanged(boolean playWhenReady, int playbackState) {
                 lastState = playbackState;
+                lastPlayWhenReady = playWhenReady;
                 currentPosition = videoPlayer.getCurrentPosition();
                 playerDuration = videoPlayer.getDuration();
                 if (playbackState == ExoPlayer.STATE_READY || playbackState == ExoPlayer.STATE_BUFFERING) {
@@ -381,6 +385,8 @@ public class VideoPlayerHolderBase {
                     pendingSeekTo = 0;
                 }
                 videoPlayer.setPlayWhenReady(true);
+                dispatchQueue.cancelRunnable(progressRunnable);
+                dispatchQueue.postRunnable(progressRunnable);
             }
         });
     }
@@ -408,6 +414,8 @@ public class VideoPlayerHolderBase {
                 }
                 videoPlayer.setPlaybackSpeed(speed);
                 videoPlayer.setPlayWhenReady(true);
+                dispatchQueue.cancelRunnable(progressRunnable);
+                dispatchQueue.postRunnable(progressRunnable);
             }
         });
     }
@@ -536,6 +544,8 @@ public class VideoPlayerHolderBase {
                 return;
             }
             videoPlayer.seekTo(position);
+            dispatchQueue.cancelRunnable(progressRunnable);
+            dispatchQueue.postRunnable(progressRunnable);
         });
     }
 
@@ -546,6 +556,8 @@ public class VideoPlayerHolderBase {
                 return;
             }
             videoPlayer.seekTo(position, fast, done);
+            dispatchQueue.cancelRunnable(progressRunnable);
+            dispatchQueue.postRunnable(progressRunnable);
         });
     }
 

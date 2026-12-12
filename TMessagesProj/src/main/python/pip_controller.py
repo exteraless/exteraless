@@ -12,7 +12,6 @@ background executor thread, so network I/O here never touches the UI thread.
 PyPI responses are cached in-memory for the process lifetime.
 """
 
-import io
 import json
 import os
 import platform
@@ -20,7 +19,9 @@ import re
 import hashlib
 import shutil
 import sys
+import tempfile
 import threading
+import time
 import zipfile
 
 import importlib as _importlib
@@ -75,6 +76,9 @@ _HTTP_TIMEOUT = 30
 #: Потолок размера колеса, MAX_WHEEL_BYTES = 262144000: без него опечатка в имени зависимости может
 #: утянуть на телефон гигабайты, а места на нём и так немного.
 _MAX_WHEEL_BYTES = 250 * 1024 * 1024
+_MAX_UNPACKED_BYTES = 250 * 1024 * 1024
+_COPY_CHUNK = 64 * 1024
+_STALE_DOWNLOAD_SECONDS = 24 * 60 * 60
 
 _lock = threading.RLock()
 _pypi_cache = {}          # normalized name -> PyPI JSON dict
@@ -158,10 +162,25 @@ def restore_sys_path() -> None:
         manifest = _load_manifest()
     except Exception:
         return
-    for entry in list(manifest["packages"].values()):
+    for pkg_name, entry in list(manifest["packages"].items()):
         path = entry.get("path")
         if path and os.path.isdir(path):
             _ensure_on_sys_path(path)
+            _evict_fallback_shims(pkg_name)
+
+
+def _evict_fallback_shims(normalized_name: str) -> None:
+    root = _IMPORT_ALIASES.get(normalized_name) or normalized_name.replace("-", "_")
+    prefix = root + "."
+    evicted = False
+    for mod_name in list(sys.modules):
+        if mod_name == root or mod_name.startswith(prefix):
+            mod = sys.modules.get(mod_name)
+            if getattr(mod, "_exteraless_shim", False):
+                sys.modules.pop(mod_name, None)
+                evicted = True
+    if evicted:
+        _importlib.invalidate_caches()
 
 
 # PyPI resolution
@@ -247,7 +266,8 @@ def is_provided(name: str) -> bool:
         if not candidate:
             continue
         try:
-            if importlib.util.find_spec(candidate) is not None:
+            spec = importlib.util.find_spec(candidate)
+            if spec is not None and not getattr(spec.loader, "_is_fallback_shim", False):
                 _provided.add(name)
                 return True
         except Exception:
@@ -304,18 +324,56 @@ def _pick_pure_wheel(pypi_data: dict, requirement: Requirement):
     return best
 
 
-def _safe_extract(archive_bytes: bytes, target_dir: str) -> None:
+_DEBUGPY_SKIP_SUFFIXES = (".pdb", ".exe", ".dll", ".pyd", ".dylib", ".c")
+
+
+def _safe_extract(archive, target_dir: str, skip_suffixes=(),
+                  max_bytes: int = None) -> None:
+    if max_bytes is None:
+        max_bytes = _MAX_UNPACKED_BYTES
     os.makedirs(target_dir, exist_ok=True)
-    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as zf:
-        for member in zf.namelist():
+    root = os.path.realpath(target_dir)
+    with zipfile.ZipFile(archive) as zf:
+        selected = []
+        declared = 0
+        for info in zf.infolist():
+            member = info.filename
             normalized = os.path.normpath(member)
             if normalized.startswith("..") or os.path.isabs(normalized):
                 raise RuntimeError(f"unsafe path in wheel archive: {member!r}")
-        zf.extractall(target_dir)
+            if skip_suffixes and not info.is_dir() and member.lower().endswith(skip_suffixes):
+                continue
+            destination = os.path.realpath(os.path.join(root, normalized))
+            if destination != root and not destination.startswith(root + os.sep):
+                raise RuntimeError(f"unsafe path in wheel archive: {member!r}")
+            if not info.is_dir():
+                declared += info.file_size
+                if declared > max_bytes:
+                    raise RuntimeError(
+                        f"wheel archive unpacks to more than "
+                        f"{max_bytes // (1024 * 1024)} MB")
+            selected.append((info, destination))
+        written = 0
+        for info, destination in selected:
+            if info.is_dir():
+                os.makedirs(destination, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            with zf.open(info) as source, open(destination, "wb") as sink:
+                while True:
+                    chunk = source.read(_COPY_CHUNK)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > max_bytes:
+                        raise RuntimeError(
+                            f"wheel archive unpacks to more than "
+                            f"{max_bytes // (1024 * 1024)} MB")
+                    sink.write(chunk)
 
 
 def _verify_digest(normalized_name: str, version: Version, file_info: dict,
-                   payload: bytes) -> None:
+                   actual: str) -> None:
     """Сверить sha256 с тем, что отдал индекс PyPI.
 
     Цифры нет — не повод отказывать (её нет у части старых релизов), но если
@@ -324,11 +382,47 @@ def _verify_digest(normalized_name: str, version: Version, file_info: dict,
     expected = (file_info.get("digests") or {}).get("sha256")
     if not expected:
         return
-    actual = hashlib.sha256(payload).hexdigest()
     if actual != expected.lower():
         raise RuntimeError(
             f"sha256 mismatch for {normalized_name!r} {version}: "
             f"PyPI says {expected}, downloaded file is {actual}")
+
+
+def _download_to(url: str, sink, normalized_name: str, version: Version) -> str:
+    digest = hashlib.sha256()
+    received = 0
+    with requests.get(url, timeout=_HTTP_TIMEOUT * 2, stream=True) as response:
+        response.raise_for_status()
+        for chunk in response.iter_content(chunk_size=_COPY_CHUNK):
+            if not chunk:
+                continue
+            received += len(chunk)
+            # Проверяем по мере скачивания: заявленный размер PyPI может и
+            # соврать, а память телефона кончится по-настоящему.
+            if received > _MAX_WHEEL_BYTES:
+                raise RuntimeError(
+                    f"{normalized_name!r} {version} exceeds the "
+                    f"{_MAX_WHEEL_BYTES // (1024 * 1024)} MB limit")
+            digest.update(chunk)
+            sink.write(chunk)
+    return digest.hexdigest()
+
+
+def _prune_stale_downloads(libs_dir: str) -> None:
+    try:
+        entries = os.listdir(libs_dir)
+    except OSError:
+        return
+    deadline = time.time() - _STALE_DOWNLOAD_SECONDS
+    for entry in entries:
+        if not (entry.startswith(".download-") and entry.endswith(".whl")):
+            continue
+        path = os.path.join(libs_dir, entry)
+        try:
+            if os.path.getmtime(path) < deadline:
+                os.unlink(path)
+        except OSError:
+            pass
 
 
 def _download_and_install(normalized_name: str, version: Version, file_info: dict) -> str:
@@ -341,35 +435,33 @@ def _download_and_install(normalized_name: str, version: Version, file_info: dic
         raise RuntimeError(
             f"{normalized_name!r} {version} is {declared // (1024 * 1024)} MB, "
             f"over the {_MAX_WHEEL_BYTES // (1024 * 1024)} MB limit")
+    libs_dir = _shared_libs_dir()
+    _prune_stale_downloads(libs_dir)
+    tmp = tempfile.NamedTemporaryFile(dir=libs_dir, prefix=".download-",
+                                      suffix=".whl", delete=False)
+    tmp_path = tmp.name
     try:
-        response = requests.get(url, timeout=_HTTP_TIMEOUT * 2, stream=True)
-        response.raise_for_status()
-        chunks = []
-        received = 0
-        for chunk in response.iter_content(chunk_size=64 * 1024):
-            if not chunk:
-                continue
-            received += len(chunk)
-            # Проверяем по мере скачивания: заявленный размер PyPI может и
-            # соврать, а память телефона кончится по-настоящему.
-            if received > _MAX_WHEEL_BYTES:
-                raise RuntimeError(
-                    f"{normalized_name!r} {version} exceeds the "
-                    f"{_MAX_WHEEL_BYTES // (1024 * 1024)} MB limit")
-            chunks.append(chunk)
-        payload = b"".join(chunks)
-    except requests.RequestException as e:
-        raise RuntimeError(f"failed to download {normalized_name!r} {version}: {e}")
-    _verify_digest(normalized_name, version, file_info, payload)
-    target = os.path.join(_shared_libs_dir(), normalized_name, str(version))
-    if os.path.isdir(target):
-        shutil.rmtree(target, ignore_errors=True)
-    try:
-        _safe_extract(payload, target)
-    except Exception:
-        shutil.rmtree(target, ignore_errors=True)
-        raise
-    return target
+        try:
+            with tmp:
+                actual = _download_to(url, tmp, normalized_name, version)
+        except requests.RequestException as e:
+            raise RuntimeError(f"failed to download {normalized_name!r} {version}: {e}")
+        _verify_digest(normalized_name, version, file_info, actual)
+        target = os.path.join(libs_dir, normalized_name, str(version))
+        if os.path.isdir(target):
+            shutil.rmtree(target, ignore_errors=True)
+        try:
+            skip = _DEBUGPY_SKIP_SUFFIXES if normalized_name == "debugpy" else ()
+            _safe_extract(tmp_path, target, skip_suffixes=skip)
+        except Exception:
+            shutil.rmtree(target, ignore_errors=True)
+            raise
+        return target
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
 
 
 # Public API
@@ -409,6 +501,7 @@ def ensure_requirements(plugin_id: str, requirements) -> None:
                         _save_manifest()
                 if os.path.isdir(existing.get("path") or ""):
                     _ensure_on_sys_path(existing["path"])
+                    _evict_fallback_shims(name)
                 continue
             others = ", ".join(existing.get("plugins") or ()) or "other plugins"
             raise RuntimeError(
@@ -440,6 +533,7 @@ def ensure_requirements(plugin_id: str, requirements) -> None:
             }
             _save_manifest()
         _ensure_on_sys_path(path)
+        _evict_fallback_shims(name)
 
 
 def remove_requirements(plugin_id: str) -> None:
