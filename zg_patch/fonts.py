@@ -14,7 +14,7 @@ def patch_file(path, fn):
 def apply():
     fonts_dir = "TMessagesProj/src/main/assets/fonts"
     os.makedirs(fonts_dir, exist_ok=True)
-    for dst_name, src_name in [("sg_euclid.ttf", "euclid.ttf"), ("sg_rounded.ttf", "rounded.ttf"), ("sg_geoform.ttf", "geoform.ttf")]:
+    for dst_name, src_name in [("sg_euclid.ttf", "euclid.ttf"), ("sg_geoform.ttf", "geoform.ttf")]:
         sp = os.path.join("TMessagesProj/src/main/assets/zg_fonts", src_name)
         if os.path.exists(sp):
             with open(sp, "rb") as f1, open(os.path.join(fonts_dir, dst_name), "wb") as f2:
@@ -36,7 +36,7 @@ def apply():
                 urllib.request.urlretrieve(m.group(1), os.path.join(fonts_dir, fname))
         except Exception:
             pass
-            
+
     def patch_typeface(s):
         helper_code = '''
     private static int cachedFontMode = -1;
@@ -108,7 +108,7 @@ def apply():
                 java.io.File cf = new java.io.File(ApplicationLoader.applicationContext.getFilesDir(), "zg_custom_font.ttf");
                 if (cf.exists() && cf.length() > 0) base = Typeface.createFromFile(cf);
             } else {
-                String file = mode == 1 ? "sg_euclid.ttf" : (mode == 2 ? "sg_rounded.ttf" : (mode == 3 ? "sg_geoform.ttf" : (mode == 4 ? "sg_inter.ttf" : (mode == 5 ? "sg_thin.ttf" : (mode == 6 ? "sg_serif.ttf" : (mode == 7 ? "sg_jetbrains.ttf" : "sg_script.ttf"))))));
+                String file = mode == 1 ? "sg_euclid.ttf" : (mode == 2 ? "sg_geoform.ttf" : (mode == 3 ? "sg_inter.ttf" : (mode == 4 ? "sg_thin.ttf" : (mode == 5 ? "sg_serif.ttf" : (mode == 6 ? "sg_jetbrains.ttf" : "sg_script.ttf")))));
                 base = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/" + file);
             }
             if (base == null) return null;
@@ -157,6 +157,12 @@ def apply():
     patch_file("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BaseFragment.java",
                lambda s: s.replace("public void onResume() {",
                                    "public void onResume() {\n        org.telegram.messenger.AndroidUtilities.applyFontToViewTree(fragmentView);"))
+    patch_file("TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java",
+               lambda s: s.replace("super(context);",
+                                   "super(context); android.graphics.Typeface sgTf = org.telegram.messenger.AndroidUtilities.getTypeface(\"\"); if (sgTf != null) setTypeface(sgTf);"))
+    patch_file("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java",
+               lambda s: s.replace("bottomOverlayChatText = new TextView(context);",
+                                   "bottomOverlayChatText = new TextView(context); bottomOverlayChatText.setTypeface(AndroidUtilities.bold());"))
     for root, _, files in os.walk("TMessagesProj/src/main/java"):
         for fn in files:
             if fn.endswith((".java", ".kt")) and ("appearance" in root.lower() or "Appearance" in fn or "Navigation" in fn or "MainTabs" in fn or "ChatMessageCell" in fn):
@@ -164,12 +170,6 @@ def apply():
                 patch_file(p, lambda s: re.sub(r'"([^"\n]*)[Ee]xteraless([^"\n]*)"', r'"\1ZetraGram\2"', s)
                                          .replace("Typeface.DEFAULT_BOLD", "AndroidUtilities.bold()")
                                          .replace("Typeface.DEFAULT", "AndroidUtilities.getTypeface(\"\")"))
-    patch_file("TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java",
-               lambda s: s.replace("super(context);",
-                                   "super(context); android.graphics.Typeface sgTf = org.telegram.messenger.AndroidUtilities.getTypeface(\"\"); if (sgTf != null) setTypeface(sgTf);"))
-    patch_file("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java",
-               lambda s: s.replace("bottomOverlayChatText = new TextView(context);",
-                                   "bottomOverlayChatText = new TextView(context); bottomOverlayChatText.setTypeface(AndroidUtilities.bold());"))
 
     os.makedirs("TMessagesProj/src/main/java/org/telegram/ui/Components/exteraless", exist_ok=True)
     with open("zg_patch/FontsActivity.java", "r", encoding="utf-8") as src, \
