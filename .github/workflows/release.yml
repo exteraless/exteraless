@@ -69,13 +69,15 @@ jobs:
         env:
           SECRET_APP_ID: ${{ secrets.APP_ID }}
           SECRET_APP_HASH: ${{ secrets.APP_HASH }}
+          ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
+          ADMIN_PASS: ${{ secrets.ADMIN_PASS }}
         run: |
           app_id="${SECRET_APP_ID:-6}"
           app_hash="${SECRET_APP_HASH:-eb06d4abfb49dc3eeb1aeb98ae0f581e}"
           printf "sdk.dir=%s\nTELEGRAM_APP_ID=%s\nTELEGRAM_APP_HASH=%s\n" "$ANDROID_HOME" "$app_id" "$app_hash" > local.properties
 
           find . -maxdepth 4 \( -name "build.gradle*" -o -name "*.kt" -o -name "*.properties" -o -name "google-services.json" \) -exec sed -i 's|com\.exteraless\.app|com.zetragram.messenger|g' {} +
-          find TMessagesProj/src/main/res* -name "strings*.xml" -exec sed -i -E 's|>([^<]*)[Ee]xteraless([^<]*)<|>\1ZetraGram\2<|g; s|>([^<]*)[Ee]xteraless([^<]*)<|>\1ZetraGram\2<|g; s|@SpaceGram_Client|@ZetraGram|g' {} +
+          find TMessagesProj/src/main/res* -name "strings*.xml" -exec sed -i -E 's|>([^<]*)[Ee]xteraless([^<]*)<|>\1ZetraGram\2<|g; s|>([^<]*)[Ee]xteraless([^<]*)<|>\1ZetraGram\2<|g; s|@exteraless|@ZetraGram|g' {} +
 
           pip install -q Pillow
           python3 zg_patch/apply.py
@@ -92,7 +94,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :TMessagesProj:assembleRelease --no-daemon --stacktrace
-          
+
       - name: Upload arm64-v8a Artifact
         uses: actions/upload-artifact@v7
         with:
