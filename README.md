@@ -1,12 +1,14 @@
 <div align="center">
 
-<img src="TMessagesProj/src/main/assets/zg_icons/1.png" width="128" height="128" style="border-radius: 28px;" alt="ZetraGram Logo"/>
+<img src="TMessagesProj/src/main/assets/zg_icons/1.png" width="128" height="128" alt="ZetraGram Logo"/>
 
 # ZetraGram
 
 **Индивидуальный Android-клиент Telegram с глубокой визуальной кастомизацией, системой бейджей, баннерами профиля, режимом призрака и поддержкой плагинов.**
 
-[Telegram-канал](https://t.me/ZetraGram)• [Исходный код](https://github.com/rowwwex/ZetraGram) • [Скачать APK (Releases)](https://github.com/rowwwex/ZetraGram/releases)
+[![Telegram](https://shields.io/badge/Telegram-%40ZetraGram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/ZetraGram)
+[![Source Code](https://shields.io/badge/GitHub-Source_Code-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/rowwwex/ZetraGram)
+[![Releases](https://shields.io/badge/Releases-Download_APK-3E8E57?style=for-the-badge&logo=github&logoColor=white)](https://github.com/rowwwex/ZetraGram/releases)
 
 </div>
 
