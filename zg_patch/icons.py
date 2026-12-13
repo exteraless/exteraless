@@ -78,8 +78,9 @@ def apply():
                         if fl.endswith(".png"):
                             sz = Image.open(fp).size
                             (padded_im if ("foreground" in fl or "background" in fl) else raw_im).resize(sz, Image.LANCZOS).save(fp)
-                        elif fl.endswith(".xml"):
-                            if "foreground" in fl or "background" in fl:
+                        elif fl.endswith(".xml") and ("foreground" in fl or "background" in fl):
+                            with open(fp, "w", encoding="utf-8") as f:
+                                f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')                            if "foreground" in fl or "background" in fl:
                                 with open(fp, "w", encoding="utf-8") as f:
                                     f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
                             else:
