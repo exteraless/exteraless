@@ -5,18 +5,13 @@ import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
-import android.graphics.Rect;
 import android.graphics.Shader;
 import android.os.Process;
-import android.view.Choreographer;
 
 import androidx.annotation.Size;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DispatchQueue;
-import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 
@@ -76,84 +71,28 @@ public class SpoilerEffectBitmapFactory {
                     shaderSpoilerEffects.add(shaderSpoilerEffect);
                 }
             }
-            doDraw(new Canvas(bitmapBuffers[0].bitmap), new Rect(0, 0, size, size));
+            doDraw(new Canvas(bitmapBuffers[0].bitmap));
             shaderPaint.setShader(bitmapBuffers[0].shader);
             lastUpdateTime = System.currentTimeMillis();
-        } else if (isDrawnWithClipRegion && !LiteMode.isEnabled(LiteMode.FLAG_CHAT_SPOILER)) {
-            // restore full-drawn texture
-
-            currentBitmapBuffer = 0;
-            doDraw(new Canvas(bitmapBuffers[0].bitmap), new Rect(0, 0, size, size));
-            shaderPaint.setShader(bitmapBuffers[0].shader);
-            lastUpdateTime = System.currentTimeMillis();
-            isDrawnWithClipRegion = false;
         }
-
-
         return shaderPaint;
     }
 
-    private synchronized void doDraw(Canvas canvas, Rect clipRegion) {
+    private synchronized void doDraw(Canvas canvas) {
         for (PointsBuffer buffer : buffers) {
             buffer.reset();
         }
         for (int k = 0; k < 100; k++) {
-            SpoilerEffect spoilerEffect = shaderSpoilerEffects.get(k);
-            if (Rect.intersects(spoilerEffect.getBounds(), clipRegion)) {
-                spoilerEffect.addPoints(buffers, clipRegion);
-            }
+            shaderSpoilerEffects.get(k).addPoints(buffers);
         }
         shaderSpoilerEffects.get(0).drawPoints(canvas, buffers);
     }
 
-    private boolean invalidated;
-    private final Rect clipRegion = new Rect();
-
-    public void checkUpdate(Rect region) {
-        applyClip(region);
-        if (!invalidated && !clipRegion.isEmpty()) {
-            invalidated = true;
-            Choreographer.getInstance().postFrameCallback(postFrameCallback);
-        }
-    }
-
-    private void applyClip(Rect clipRect) {
-        int left   = ((clipRect.left % size) + size) % size;
-        int top    = ((clipRect.top  % size) + size) % size;
-        int width  = Math.min(clipRect.width(),  size);
-        int height = Math.min(clipRect.height(), size);
-
-        int right  = left + width;
-        int bottom = top  + height;
-
-        clipRegion.union(left, top, Math.min(right, size), Math.min(bottom, size));
-
-        if (right > size)  clipRegion.union(0, top,  right  - size, Math.min(bottom, size));
-        if (bottom > size) clipRegion.union(left, 0, Math.min(right, size), bottom - size);
-        if (right > size && bottom > size) clipRegion.union(0, 0, right - size, bottom - size);
-    }
-
-    private final Choreographer.FrameCallback postFrameCallback = frameTimeNanos -> {
-        checkUpdateImpl();
-        clipRegion.set(0, 0, 0, 0);
-        invalidated = false;
-    };
-
-    private final Rect clipRegionDump = new Rect();
-    private final Paint clearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-    {
-        clearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-    }
-    private boolean isDrawnWithClipRegion;
-
-    private void checkUpdateImpl() {
+    public void checkUpdate() {
         long time = System.currentTimeMillis();
-        if (time - lastUpdateTime > 32 && !isRunning && !clipRegion.isEmpty()) {
+        if (time - lastUpdateTime > 32 && !isRunning) {
             lastUpdateTime = time;
             isRunning = true;
-            clipRegionDump.set(clipRegion);
-
             final int nextBitmapBuffer = (currentBitmapBuffer + 1) % 2;
             dispatchQueue.postRunnable(() -> {
                 if (bitmapBuffers[nextBitmapBuffer] == null) {
@@ -162,25 +101,15 @@ public class SpoilerEffectBitmapFactory {
                 if (backgroundBitmap == null) {
                     backgroundBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8);
                     backgroundCanvas = new Canvas(backgroundBitmap);
-                    doDraw(backgroundCanvas, new Rect(0, 0, size, size));
                 } else {
-                    // Refresh only the area covered by visible spoilers this frame; keep the rest of
-                    // the tile's previous noise. Erasing the whole tile and repainting just the clip
-                    // made any spoiler that didn't refresh its region this frame sample transparent
-                    // pixels -> blink while scrolling (worst for cells entering at the screen edges,
-                    // whose invalidation is deferred by Choreographer60FpsContent).
-                    backgroundCanvas.drawRect(clipRegionDump, clearPaint);
+                    backgroundBitmap.eraseColor(Color.TRANSPARENT);
                 }
-                backgroundCanvas.save();
-                backgroundCanvas.clipRect(clipRegionDump);
-                doDraw(backgroundCanvas, clipRegionDump);
-                backgroundCanvas.restore();
+                doDraw(backgroundCanvas);
                 Utilities.copyBitmaps(backgroundBitmap, bitmapBuffers[nextBitmapBuffer].bitmap);
                 AndroidUtilities.runOnUIThread(() -> {
                     currentBitmapBuffer = nextBitmapBuffer;
                     shaderPaint.setShader(bitmapBuffers[currentBitmapBuffer].shader);
                     isRunning = false;
-                    isDrawnWithClipRegion = true;
                 });
             });
         }

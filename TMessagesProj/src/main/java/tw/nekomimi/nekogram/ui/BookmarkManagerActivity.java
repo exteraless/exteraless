@@ -302,7 +302,7 @@ public class BookmarkManagerActivity extends BaseFragment {
         contentLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         tabsViewPositionWatcher = new ViewPositionWatcher(contentLayout);
         tabsBackgroundDrawableFactory.setSourceRootView(tabsViewPositionWatcher, contentLayout);
-        actionBar.setDrawBlurBackground(contentLayout);
+        actionBar.setDrawBlurBackground(contentLayout::drawBlurRect);
         fragmentView = contentLayout;
 
         viewPages = new ViewPage[2];
@@ -882,8 +882,6 @@ public class BookmarkManagerActivity extends BaseFragment {
                 blur3Invalidated = true;
                 contentLayout.invalidate();
                 actionBar.invalidate();
-            } else {
-                contentLayout.invalidateBlur();
             }
             if (tabsContainer != null) {
                 tabsContainer.invalidate();
@@ -944,8 +942,7 @@ public class BookmarkManagerActivity extends BaseFragment {
             super.dispatchDraw(canvas);
         }
 
-        @Override
-        public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
+        public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || tabsBackgroundSourceFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
                 canvas.drawRect(rectTmp, blurScrimPaint);
                 return;

@@ -14,10 +14,12 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.CheckBoxCell;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.NewsSettingsActivity;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
@@ -58,6 +60,8 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
     private static final int ID_INCLUDE_ARCHIVED = Integer.MAX_VALUE;
     private static final int ID_ADD_NEW_CHANNELS = Integer.MAX_VALUE - 3;
     private static final int ID_CREATE_CATEGORY = Integer.MAX_VALUE - 4;
+    private static final int ID_FEED_SOURCE = Integer.MAX_VALUE - 5;
+    private static final int ID_NEWS_SETTINGS = Integer.MAX_VALUE - 6;
     private static final int ID_CATEGORY_BASE = -1000;
 
     private static final Comparator<TLRPC.Chat> BY_TITLE =
@@ -258,6 +262,11 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
             items.add(UItem.asCheck(ID_BOTTOM_TAB, getString(R.string.FeedBottomTab),
                     getString(R.string.FeedBottomTabInfo), true)
                     .setChecked(AppearanceConfig.showFeedTab()));
+            items.add(UItem.asButton(ID_FEED_SOURCE, getString(R.string.FeedSource),
+                    feedSourceTitle(AppearanceConfig.feedSource())));
+            if (getMessagesController().newsFeedAllowed()) {
+                items.add(UItem.asButton(ID_NEWS_SETTINGS, getString(R.string.FeedNewsSettings)));
+            }
             items.add(UItem.asCheck(ID_UNREAD_COUNTER, getString(R.string.FeedUnreadCounter))
                     .setChecked(AppearanceConfig.showFeedUnreadCounter()));
             items.add(UItem.asCheck(ID_INCLUDE_ARCHIVED, getString(R.string.FeedIncludeArchived))
@@ -329,6 +338,12 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
             update();
             NotificationCenter.getInstance(currentAccount)
                     .postNotificationName(NotificationCenter.feedTabVisibleToggled);
+            NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(NotificationCenter.dialogsNeedReload);
+        } else if (item.id == ID_FEED_SOURCE) {
+            showFeedSourcePicker();
+        } else if (item.id == ID_NEWS_SETTINGS) {
+            presentFragment(new NewsSettingsActivity(null));
         } else if (item.id == ID_UNREAD_COUNTER) {
             AppearanceConfig.showFeedUnreadCounter.toggleConfigBool();
             update();
@@ -351,6 +366,38 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
             FeedConfig.getInstance(currentAccount).setExcluded(-chat.id, !checked);
             setCheckedAndRefresh(item, checked);
         }
+    }
+
+    private String feedSourceTitle(int source) {
+        if (source == AppearanceConfig.FEED_SOURCE_LOCAL) {
+            return getString(R.string.FeedSourceLocal);
+        }
+        if (source == AppearanceConfig.FEED_SOURCE_TELEGRAM) {
+            return getString(R.string.FeedSourceTelegram);
+        }
+        return getString(R.string.FeedSourceAuto);
+    }
+
+    private void showFeedSourcePicker() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        CharSequence[] labels = new CharSequence[]{
+                getString(R.string.FeedSourceAuto),
+                getString(R.string.FeedSourceLocal),
+                getString(R.string.FeedSourceTelegram)
+        };
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
+        builder.setTitle(getString(R.string.FeedSource));
+        builder.setItems(labels, (dialog, which) -> {
+            AppearanceConfig.feedSource.setConfigInt(which);
+            update();
+            NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(NotificationCenter.feedTabVisibleToggled);
+            NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(NotificationCenter.dialogsNeedReload);
+        });
+        showDialog(builder.create());
     }
 
     public boolean onLongClick(UItem item, View view, int position, float x, float y) {

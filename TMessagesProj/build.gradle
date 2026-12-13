@@ -13,6 +13,9 @@ plugins {
 idea {
     module {
         excludeDirs += [
+            file('jni/twidget/twidget'),
+            file('jni/twidget/widget-sandbox'),
+            file('jni/twidget/nova-safe'),
             file('jni/third_party'),
             file('jni/ffmpeg'),
             file('jni/tlottie'),
@@ -382,6 +385,7 @@ dependencies {
     implementation 'com.caverock:androidsvg-aar:1.4'
     implementation 'androidx.sharetarget:sharetarget:1.2.0'
     implementation 'androidx.interpolator:interpolator:1.0.0'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.0.0'
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.biometric:biometric:1.1.0'
     implementation 'androidx.car.app:app:1.7.0'

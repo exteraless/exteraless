@@ -182,10 +182,10 @@ public final class AnimatedFileDrawable extends BitmapDrawable implements Animat
             BitmapsCache.incrementTaskCounter();
             RLottieDrawable.lottieCacheGenerateQueue.postRunnable(cacheGenRunnable = () -> {
                 try {
-                        bitmapsCache.createCache();
-                    } catch (Throwable e) {
-                        FileLog.e(e);
-                    }
+                    bitmapsCache.createCache();
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
                 AndroidUtilities.runOnUIThread(() -> {
                     if (cacheGenRunnable != null) {
                         BitmapsCache.decrementTaskCounter();

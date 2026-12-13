@@ -140,7 +140,8 @@ target_include_directories(tgnet PUBLIC
         boringssl/include/
         prebuild/include)
 # Every Rust library as one prebuilt static archive (prebuild/build_rust_bundle.sh): tlottie, tinyasr, tinylid,
-# Wallet Engine (gram-wallet) and the MTProto engine over a single copy of the Rust standard library. The engine runs
+# Wallet Engine (gram-wallet), the MTProto engine and the widgets' client share (twidget_client) over a single copy of
+# the Rust standard library. The engine runs
 # tgnet's sessions in engine mode (tgnet/EngineHost.h), chosen by the debug switch SharedConfig.mtprotoRustEngine.
 add_library(tgrust STATIC IMPORTED)
 set_target_properties(tgrust PROPERTIES
@@ -155,7 +156,7 @@ set(WALLET_ENGINE_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/prebuild/include/walle
 add_library(wallet_engine_cpp STATIC
         ${WALLET_ENGINE_INCLUDE_DIR}/wallet_engine.cpp
         ${WALLET_ENGINE_INCLUDE_DIR}/gram_wallet.cpp)
-# Keep C++20 local: existing JNI sources include Breakpad's C++17-only headers.
+# Keep C++20 local: the legacy JNI sources build as C++17.
 # Any new source that includes wallet_engine.hpp must also opt into C++20.
 target_compile_features(wallet_engine_cpp PRIVATE cxx_std_20)
 # Keep unused bindings discardable even when voip resets CMAKE_CXX_FLAGS below.
@@ -212,7 +213,8 @@ add_library(${NATIVE_LIB} SHARED
 
 # HTML widgets are libtwidget.so, apart from the client library: the isolated engine process loads only it
 # (WidgetEngineService), the client never does. What the client needs of the same code (the gesture policy, the CPU
-# filter pass; no widget code reaches either) is compiled into the client library (twidget_client_sources).
+# filter pass; no widget code reaches either) is Rust in tgrust, with its JNI in the client library
+# (twidget_client_sources).
 include(twidget/twidget.cmake)
 add_library(twidget SHARED twidget/twidget-onload.cpp twidget/twidget-seccomp.cpp)
 twidget_target_sources(twidget)

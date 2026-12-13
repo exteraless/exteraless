@@ -503,6 +503,19 @@ object AppearanceConfig {
         return showFeedTab.Bool()
     }
 
+    const val FEED_SOURCE_AUTO = 0
+    const val FEED_SOURCE_LOCAL = 1
+    const val FEED_SOURCE_TELEGRAM = 2
+
+    @JvmField
+    val feedSource = addConfig("OEAppearanceFeedSource", ConfigItem.configTypeInt, FEED_SOURCE_AUTO)
+
+    @JvmStatic
+    fun feedSource(): Int {
+        ensureLoaded()
+        return feedSource.Int()
+    }
+
     /** Счётчик непрочитанных постов на вкладке ленты. */
     @JvmField
     val showFeedUnreadCounter =

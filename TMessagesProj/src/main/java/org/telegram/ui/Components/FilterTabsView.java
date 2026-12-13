@@ -1582,6 +1582,10 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         addTab(new Tab(id, text, emoticon, noanimate), stableId, isDefault, isLocked);
     }
 
+    public void addTab(int id, int stableId, CharSequence text, boolean noanimate, boolean isDefault, boolean isLocked) {
+        addTab(id, stableId, text, null, noanimate, isDefault, isLocked);
+    }
+
     private void addTab(Tab tab, int stableId, boolean isDefault, boolean isLocked) {
         int id = tab.id;
         int position = tabs.size();

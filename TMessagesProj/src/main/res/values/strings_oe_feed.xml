@@ -38,4 +38,11 @@
     <string name="FeedCategoryUnsavedChanges">Save changes to this category?</string>
     <string name="FeedHiddenFromAll">Hidden from All</string>
     <string name="FeedAllChannelsExcludedInfo">Hidden channels still appear in their categories.</string>
+    <string name="FeedSource">Feed Source</string>
+    <string name="FeedSourceAuto">Auto</string>
+    <string name="FeedSourceLocal">My Channels</string>
+    <string name="FeedSourceTelegram">Telegram News</string>
+    <string name="FeedSwitchToTelegramNews">Switch to Telegram News</string>
+    <string name="FeedSwitchToLocal">Switch to My Channels</string>
+    <string name="FeedNewsSettings">Telegram News Settings</string>
 </resources>

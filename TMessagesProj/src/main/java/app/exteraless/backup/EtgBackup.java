@@ -348,6 +348,9 @@ public final class EtgBackup {
         bool(list, "navigationDrawer", AppearanceConfig.navigationDrawer);
         bool(list, "immersiveDrawerAnimation", AppearanceConfig.immersiveDrawerAnimation);
         bool(list, "showFeedTab", AppearanceConfig.showFeedTab);
+        list.add(new Entry(SECTION_EXTERA, "feedSource", KIND_INT, 0, 2, null,
+                () -> new JsonPrimitive(AppearanceConfig.feedSource()),
+                value -> AppearanceConfig.feedSource.setConfigInt(value.getAsInt())));
         bool(list, "hideStickerTime", NekoConfig.hideTimeForSticker);
         list.add(new Entry(SECTION_EXTERA, "stickerTimeMode", KIND_INT, 0, 2, null,
                 () -> new JsonPrimitive(ChatsConfig.stickerTimeMode()),

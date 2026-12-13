@@ -38,4 +38,11 @@
     <string name="FeedCategoryUnsavedChanges">你已编辑此分类。要保存更改吗?</string>
     <string name="FeedHiddenFromAll">已从“全部”隐藏</string>
     <string name="FeedAllChannelsExcludedInfo">隐藏的频道仍会显示在其分类中。</string>
+    <string name="FeedSource">信息流来源</string>
+    <string name="FeedSourceAuto">自动</string>
+    <string name="FeedSourceLocal">我的频道</string>
+    <string name="FeedSourceTelegram">Telegram 新闻</string>
+    <string name="FeedSwitchToTelegramNews">切换到 Telegram 新闻</string>
+    <string name="FeedSwitchToLocal">切换到我的频道</string>
+    <string name="FeedNewsSettings">Telegram 新闻设置</string>
 </resources>
