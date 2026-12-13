@@ -38,13 +38,6 @@ def apply():
             continue
 
         raw_im = Image.open(src).convert("RGB").resize((512, 512), Image.LANCZOS)
-        if fname == "1.png":
-            mask = Image.new("L", (512, 512), 0)
-            from PIL import ImageDraw
-            ImageDraw.Draw(mask).rounded_rectangle([0, 0, 511, 511], radius=115, fill=255)
-            logo_out = raw_im.convert("RGBA")
-            logo_out.putalpha(mask)
-            logo_out.save(os.path.join(icons_dir, "logo_round.png"))
         bg_rgb = raw_im.getpixel((2, 2))
         bg_hex = "#{:02X}{:02X}{:02X}".format(*bg_rgb)
         padded_im = Image.new("RGB", (512, 512), bg_rgb)
