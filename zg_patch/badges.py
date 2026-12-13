@@ -707,7 +707,7 @@ public class ZgProfileCustomizeActivity extends BaseNekoSettingsActivity {
 '''
 
     store_java = '''package app.exteraless.settings;
-
+    
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
