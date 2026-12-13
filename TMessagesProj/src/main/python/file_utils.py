@@ -145,8 +145,7 @@ def _own_roots(plugin_id: str):
     if private:
         base = os.path.dirname(private)
         roots = [root for root in roots if root == private or not _encloses(root, base)]
-    if media_cache:
-        _own_roots_cache[plugin_id] = roots
+    _own_roots_cache[plugin_id] = roots
     return roots
 
 
@@ -168,8 +167,8 @@ def _own_files(plugin_id: str):
     return resolved
 
 
-def _is_own_path(plugin_id: str, path) -> bool:
-    target = _real(path)
+def _is_own_path(plugin_id: str, path, canonical: bool = False) -> bool:
+    target = os.path.normcase(str(path)) if canonical else _real(path)
     if target in _own_files(plugin_id):
         return True
     for root in _own_roots(plugin_id):

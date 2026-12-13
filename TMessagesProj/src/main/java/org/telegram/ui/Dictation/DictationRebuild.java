@@ -164,11 +164,11 @@ public class DictationRebuild {
      * sweep 0 / 1 in layout coordinates (the glow band mapped into the field).
      */
     public boolean begin(float band0, float band1, boolean dark, int tintColor) {
-        cancel();
+        stop();
         final Layout l = et.getLayout();
         if (l == null || l.getWidth() <= 0 || l.getHeight() <= 0) return false;
         try {
-            oldBmp = Bitmap.createBitmap(l.getWidth() + AndroidUtilities.dp(4), l.getHeight(), Bitmap.Config.ARGB_8888);
+            oldBmp = Bitmap.createBitmap(l.getWidth() + AndroidUtilities.dp(4), sampleHeight(l), Bitmap.Config.ARGB_8888);
         } catch (Throwable e) {
             return false;
         }
@@ -176,7 +176,12 @@ public class DictationRebuild {
         // only the rows that were visible (the field may be scrolled) take part
         oldScroll = et.getScrollY();
         visH = Math.max(1, et.getHeight() - et.getTotalPaddingTop() - et.getTotalPaddingBottom());
-        oldN = sample(oldBmp, MAX_OLD, true);
+        try {
+            oldN = sample(oldBmp, MAX_OLD, true);
+        } catch (OutOfMemoryError e) {
+            cancel();
+            return false;
+        }
         et.getLocationInWindow(loc);
         oldOriginWin = loc[1] + et.getTotalPaddingTop() - oldScroll + offsetY();
         f0 = band0;
@@ -200,7 +205,7 @@ public class DictationRebuild {
         if (l != null && l.getWidth() > 0 && l.getHeight() > 0) {
             Bitmap b = null;
             try {
-                b = Bitmap.createBitmap(l.getWidth() + AndroidUtilities.dp(4), l.getHeight(), Bitmap.Config.ARGB_8888);
+                b = Bitmap.createBitmap(l.getWidth() + AndroidUtilities.dp(4), sampleHeight(l), Bitmap.Config.ARGB_8888);
                 drawLayout(l, new Canvas(b));
                 newN = sample(b, MAX_NEW, false);
             } catch (Throwable ignore) {
@@ -239,7 +244,17 @@ public class DictationRebuild {
         return timeToFront(w + SLOPE * (oldScroll + visH)) + (long) (revealLag * 1000);
     }
 
+    private int sampleHeight(Layout l) {
+        final int visible = Math.max(1, et.getHeight() - et.getTotalPaddingTop() - et.getTotalPaddingBottom());
+        return Math.max(1, Math.min(l.getHeight(), et.getScrollY() + visible + AndroidUtilities.dp(48)));
+    }
+
     public void cancel() {
+        stop();
+        pxBuf = null;
+    }
+
+    private void stop() {
         active = false;
         start = 0;
         if (oldBmp != null) {

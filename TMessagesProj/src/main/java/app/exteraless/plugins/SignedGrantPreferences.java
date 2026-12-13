@@ -29,6 +29,7 @@ final class SignedGrantPreferences implements SharedPreferences {
     private final SharedPreferences delegate;
     private final Predicate<String> grantKeyFilter;
     private final Map<String, Boolean> verified = new ConcurrentHashMap<>();
+    private static final int VERIFIED_LIMIT = 512;
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
     private volatile SecretKey key;
     private volatile boolean unavailable;
@@ -155,6 +156,81 @@ final class SignedGrantPreferences implements SharedPreferences {
         return ok;
     }
 
+    private boolean keystoreDown() {
+        return key() == null;
+    }
+
+    private Object degraded(String name, Object value) {
+        if (value == null || !isGrant(name)) {
+            return value;
+        }
+        if (PluginsConstants.KEY_UNSAFE_MODE.equals(name)) {
+            return Boolean.FALSE;
+        }
+        if (name.startsWith(PluginsConstants.KEY_PLUGIN_LEVEL_PREFIX) && value instanceof Integer) {
+            return Math.min((Integer) value, PluginTrustLevel.GATED);
+        }
+        if (name.startsWith(PluginsConstants.KEY_PLUGIN_PERMS_PREFIX) && value instanceof String) {
+            StringBuilder out = new StringBuilder();
+            for (String perm : ((String) value).split(",")) {
+                String trimmed = perm.trim();
+                if (trimmed.isEmpty() || PluginPermissions.HOOKS.equals(trimmed)
+                        || PluginPermissions.NATIVE.equals(trimmed)) {
+                    continue;
+                }
+                if (out.length() > 0) {
+                    out.append(',');
+                }
+                out.append(trimmed);
+            }
+            return out.toString();
+        }
+        return value;
+    }
+
+    private Object checked(String name, Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (isGrant(name) && keystoreDown()) {
+            return degraded(name, value);
+        }
+        return valid(name, value) ? value : null;
+    }
+
+    private Object rawValue(String name) {
+        try {
+            return delegate.getString(name, null);
+        } catch (ClassCastException ignore) {
+        }
+        try {
+            return delegate.getInt(name, 0);
+        } catch (ClassCastException ignore) {
+        }
+        try {
+            return delegate.getBoolean(name, false);
+        } catch (ClassCastException ignore) {
+        }
+        try {
+            return delegate.getLong(name, 0L);
+        } catch (ClassCastException ignore) {
+        }
+        try {
+            return delegate.getFloat(name, 0f);
+        } catch (ClassCastException ignore) {
+        }
+        return null;
+    }
+
+    private void forgetVerified(String name) {
+        if (verified.size() > VERIFIED_LIMIT) {
+            verified.clear();
+            return;
+        }
+        String prefix = name + '\u0000';
+        verified.keySet().removeIf(entry -> entry.startsWith(prefix));
+    }
+
     private void report(String name) {
         if (reported.add(name)) {
             FileLog.e("SignedGrantPreferences: ignoring unsigned or tampered record " + name);
@@ -169,8 +245,9 @@ final class SignedGrantPreferences implements SharedPreferences {
             if (name == null || name.startsWith(SIG_PREFIX)) {
                 continue;
             }
-            if (valid(name, entry.getValue())) {
-                out.put(name, entry.getValue());
+            Object value = checked(name, entry.getValue());
+            if (value != null) {
+                out.put(name, value);
             }
         }
         return out;
@@ -178,8 +255,8 @@ final class SignedGrantPreferences implements SharedPreferences {
 
     @Override
     public String getString(String name, String defValue) {
-        String value = delegate.getString(name, null);
-        return value != null && valid(name, value) ? value : defValue;
+        Object value = checked(name, delegate.getString(name, null));
+        return value instanceof String ? (String) value : defValue;
     }
 
     @Override
@@ -192,8 +269,8 @@ final class SignedGrantPreferences implements SharedPreferences {
         if (!delegate.contains(name)) {
             return defValue;
         }
-        int value = delegate.getInt(name, defValue);
-        return valid(name, value) ? value : defValue;
+        Object value = checked(name, delegate.getInt(name, defValue));
+        return value instanceof Integer ? (Integer) value : defValue;
     }
 
     @Override
@@ -201,8 +278,8 @@ final class SignedGrantPreferences implements SharedPreferences {
         if (!delegate.contains(name)) {
             return defValue;
         }
-        long value = delegate.getLong(name, defValue);
-        return valid(name, value) ? value : defValue;
+        Object value = checked(name, delegate.getLong(name, defValue));
+        return value instanceof Long ? (Long) value : defValue;
     }
 
     @Override
@@ -210,8 +287,8 @@ final class SignedGrantPreferences implements SharedPreferences {
         if (!delegate.contains(name)) {
             return defValue;
         }
-        float value = delegate.getFloat(name, defValue);
-        return valid(name, value) ? value : defValue;
+        Object value = checked(name, delegate.getFloat(name, defValue));
+        return value instanceof Float ? (Float) value : defValue;
     }
 
     @Override
@@ -219,8 +296,8 @@ final class SignedGrantPreferences implements SharedPreferences {
         if (!delegate.contains(name)) {
             return defValue;
         }
-        boolean value = delegate.getBoolean(name, defValue);
-        return valid(name, value) ? value : defValue;
+        Object value = checked(name, delegate.getBoolean(name, defValue));
+        return value instanceof Boolean ? (Boolean) value : defValue;
     }
 
     @Override
@@ -231,8 +308,7 @@ final class SignedGrantPreferences implements SharedPreferences {
         if (!isGrant(name)) {
             return true;
         }
-        Object value = delegate.getAll().get(name);
-        return valid(name, value);
+        return checked(name, rawValue(name)) != null;
     }
 
     @Override
@@ -259,6 +335,7 @@ final class SignedGrantPreferences implements SharedPreferences {
 
         private Editor signed(String name, Object value) {
             if (isGrant(name)) {
+                forgetVerified(name);
                 String signature = sign(name, value);
                 if (signature != null) {
                     editor.putString(SIG_PREFIX + name, signature);
@@ -313,6 +390,7 @@ final class SignedGrantPreferences implements SharedPreferences {
             editor.remove(name);
             if (isGrant(name)) {
                 editor.remove(SIG_PREFIX + name);
+                forgetVerified(name);
             }
             return this;
         }
@@ -321,6 +399,7 @@ final class SignedGrantPreferences implements SharedPreferences {
         public Editor clear() {
             editor.clear();
             editor.putBoolean(KEY_SEALED, true);
+            verified.clear();
             return this;
         }
 

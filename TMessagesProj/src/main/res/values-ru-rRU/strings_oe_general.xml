@@ -5,16 +5,9 @@
 
     <!-- Translate Messages -->
     <string name="OEGeneralTranslateHeader">Перевод сообщений</string>
-    <string name="OEGeneralTranslateButton">Кнопка перевода</string>
-    <string name="OEGeneralTranslateWholeChat">Перевод всего чата</string>
-    <string name="OEGeneralTranslationProvider">Сервис перевода</string>
-    <string name="OEGeneralTranslationTarget">Язык перевода</string>
-    <string name="OEGeneralTranslationTargetDefault">Язык приложения</string>
-    <string name="OEGeneralDoNotTranslate">Не переводить</string>
-    <string name="OEGeneralTranslateInfo">Кнопка «Перевести» появится в контекстном меню сообщения.</string>
 
     <!-- General -->
-    <string name="OEGeneralSectionHeader">Основные</string>
+    <string name="OEGeneralSectionHeader">Интерфейс и форматы</string>
     <string name="OEGeneralDisableNumberRounding">Не округлять числа</string>
     <string name="OEGeneralDisableNumberRoundingValue">1,23 тыс. → 1 234</string>
     <string name="OEGeneralFormatTimeWithSeconds">Показывать секунды</string>
@@ -22,38 +15,36 @@
     <string name="OEGeneralRelativeLastSeen">Относительное время в сети</string>
     <string name="OEGeneralInAppVibration">Вибрация в приложении</string>
     <string name="OEGeneralFilterZalgo">Фильтровать «Zalgo»</string>
-    <string name="OEGeneralFilterZalgoInfo">Убирает комбинируемые символы, ломающие вёрстку текста: Z̷͍͌ā̸̜l̸̞̂g̷͍̝o̶̩̓ превращается в Zalgo.</string>
+    <string name="OEGeneralFilterZalgoInfo">Убирает лишние диакритические знаки, ломающие текст. Пример: %1$s</string>
 
 
     <!-- Download Speed Boost -->
     <string name="OEGeneralSpeedHeader">Ускорение загрузки</string>
-    <string name="OEGeneralNetworkSpeedHeader">Сеть и загрузка</string>
     <string name="OEGeneralBackupHeader">Резервная копия</string>
     <string name="OEGeneralSpeedOff">Выкл.</string>
     <string name="OEGeneralSpeedFast">Быстро</string>
     <string name="OEGeneralSpeedUltra">Ультра</string>
     <string name="OEGeneralUploadBoost">Ускорение выгрузки</string>
-    <string name="OEGeneralSpeedBoostInfo">Режим «Ультра» может вызвать проблемы с сетью или аккумулятором. Ускорение выгрузки отправляет файлы более крупными частями и увеличивает расход трафика.</string>
+    <string name="OEGeneralSpeedBoostInfo">«Ультра» повышает нагрузку на сеть и батарею; ускорение выгрузки расходует больше трафика.</string>
 
     <!-- Storage -->
     <string name="OEGeneralStorageHeader">Хранилище</string>
     <string name="OEGeneralSavePath">Папка сохранения</string>
     <string name="OEGeneralSavePathDefault">По умолчанию</string>
     <string name="OEGeneralSavePathHint">Имя папки</string>
-    <string name="OEGeneralSavePathInfo">Имя папки внутри Downloads, куда сохраняются файлы. Допустимы буквы, цифры, пробел, точка, дефис и подчёркивание.</string>
+    <string name="OEGeneralSavePathAllowedChars">Буквы, цифры, пробел, . - _</string>
+    <string name="OEGeneralSavePathInfo">Папка внутри Downloads для сохранённых файлов.</string>
 
     <!-- Profile -->
     <string name="OEGeneralProfileHeader">Профиль</string>
     <string name="OEGeneralHidePhone">Скрыть номер телефона</string>
     <string name="OEGeneralShowIdAndDc">Показывать ID и DC</string>
-    <string name="OEGeneralShowIdAndDcInfo">Показывает ID пользователя или чата и номер дата-центра в профиле.</string>
 
     <!-- Archive -->
     <string name="OEGeneralArchiveHeader">Список чатов и архив</string>
     <string name="OEGeneralHideArchive">Скрыть папку «Архив»</string>
     <string name="OEGeneralArchiveOnPull">Открывать архив потягиванием</string>
     <string name="OEGeneralDisableUnarchiveSwipe">Отключить свайп «Из архива»</string>
-    <string name="OEGeneralDisableUnarchiveSwipeInfo">Свайп влево не будет убирать чат из архива.</string>
 
     <!-- Google -->
 
@@ -68,42 +59,42 @@
     <string name="OEGeneralResetSettings">Сброс настроек</string>
     <string name="OEGeneralResetSettingsInfo">Все настройки вернутся к значениям по умолчанию, приложение перезапустится.</string>
     <string name="OEGeneralResetSettingsDone">Настройки exteraless сброшены.</string>
-    <string name="OEGeneralDeleteAccount">Удалить аккаунт</string>
     <string name="DeepLFormalityDefault">Тон: как есть</string>
     <string name="DeepLFormalityInformal">Тон: неформальный</string>
     <string name="DeepLFormalityFormal">Тон: формальный</string>
-    <string name="OEGeneralSavePathInfoFolder">Файлы сохраняются в Downloads/%1$s. Только буквы, цифры, пробел, точка, дефис и подчёркивание.</string>
+    <string name="OEGeneralSavePathInfoFolder">Файлы сохраняются в Downloads/%1$s.</string>
     <string name="OEGeneralNagramHeader">Дополнительно</string>
     <string name="OEGeneralNagramSettings">Настройки NagramX</string>
     <string name="OEGeneralAyuMoments">AyuMoments</string>
-    <string name="OEGeneralAyuMomentsInfo">Сохранение удалённых и изменённых сообщений, режим призрака и regex-фильтры. Функции работают, пока включены, — даже если не открывать этот экран.</string>
     <string name="OEGeneralAyuMomentsDisableAll">Отключить все функции AyuMoments</string>
     <string name="OELastActivityFormatted">последняя активность %1$s</string>
     <string name="OELastActivityDateFormatted">последняя активность %1$s</string>
     <string name="OEBottomNavigationModeFloating">Плавающая</string>
-    <string name="OEGeneralNotificationsHeader">Уведомления</string>
+    <string name="OEGeneralNotificationsHeader">Уведомления и устройство</string>
     <string name="OEGeneralPushStatus">Состояние пушей</string>
     <string name="OEGeneralPushStatusBlocked">заблокированы системой</string>
     <string name="OEGeneralPushStatusNoToken">нет токена</string>
     <string name="OEGeneralPushStatusNotRegistered">не зарегистрирован</string>
     <string name="OEGeneralPushStatusNothing">ничего не приходило</string>
     <string name="OEGeneralBatteryOptimization">Оптимизация батареи</string>
-    <string name="OEGeneralBatteryOptimizationOn">Включена — пуши могут опаздывать</string>
-    <string name="OEGeneralBatteryOptimizationOff">Отключена</string>
+    <string name="OEGeneralBatteryOptimizationOn">Ограничено</string>
+    <string name="OEGeneralBatteryOptimizationOff">Нет ограничений</string>
     <string name="OEGeneralBatteryOptimizationUnavailable">Настройки батареи недоступны на этом устройстве</string>
-    <string name="OEGeneralNotificationsInfo">Нажмите на состояние пушей, чтобы скопировать диагностику в буфер — прикладывайте её к сообщению о проблеме с уведомлениями. Если оптимизация батареи включена, Android может задерживать или терять пуши, пока приложение в фоне.</string>
+    <string name="OEGeneralNotificationsInfo">Нажмите на состояние пушей, чтобы скопировать диагностику. Отключите оптимизацию батареи, если уведомления приходят с задержкой.</string>
     <string name="OEGeneralGoogleHeader">Google</string>
     <string name="OEGeneralCrashReports">Отчёты о сбоях</string>
-    <string name="OEGeneralCrashReportsInfo">Отправляет стек падений в Firebase Crashlytics, чтобы их чинили без ручных баг-репортов. По умолчанию выключено, и пока выключено, с устройства ничего не уходит.</string>
+    <string name="OEGeneralCrashReportsInfo">Отправлять отчёты о падениях в Firebase Crashlytics для исправления ошибок.</string>
     <string name="OEGeneralContentCapture">Доступ системы к тексту на экране</string>
-    <string name="OEGeneralContentCaptureInfo">Нужен для Live Translate на Pixel и системных подсказок. Пока выключено, система не видит текст чатов, а списки листаются плавнее.</string>
+    <string name="OEGeneralContentCaptureInfo">Для Live Translate и подсказок Android. Выключение ускоряет прокрутку.</string>
+    <string name="OEGeneralNoBlurMedia">Не размывать спойлеры на медиа</string>
+    <string name="OEGeneralNoBlurMediaInfo">Также раскрывает скрытый чувствительный контент.</string>
     <string name="OEGeneralMapsHeader">Карты</string>
-    <string name="OEGeneralUseOsmMapInfo">Выбор места и трансляции геопозиции рисуются тайлами OpenStreetMap вместо Google Maps. Превью локаций в сообщениях по-прежнему приходят с серверов Telegram.</string>
     <string name="OEGeneralMapProvider">Провайдер карт</string>
     <string name="OEGeneralMapPreview">Превью локаций</string>
     <string name="OEGeneralMapDriftingFix">Исправлять смещение карты</string>
+    <string name="OEGeneralMapDriftingFixInfo">Для материкового Китая</string>
     <string name="OECrashTitle">exteraless аварийно завершился</string>
-    <string name="OEGeneralNetworkHeader">Сеть</string>
+    <string name="OEGeneralNetworkHeader">Сеть и хранилище</string>
     <string name="OEPrivacyFalseBottom">Двойное дно</string>
     <string name="OEPrivacyFalseBottomShowIn">Показывать в разделе «%1$s»</string>
     <string name="AskBeforeOpeningStory">Спрашивать перед открытием истории</string>
@@ -113,11 +104,11 @@
     <string name="AskBeforeOpeningStoryNormal">Смотреть</string>
     <string name="GhostScheduledSend">Отправлять отложкой</string>
     <string name="GhostScheduledSendNotice">Пока онлайн скрыт, сообщения уходят как отложенные через 12 секунд, и вы не появляетесь в сети.</string>
-    <string name="CloudConfigIncludeApiKeys">Сохранять AI-ключи</string>
-    <string name="CloudConfigIncludeApiKeysDesc">Ключи API сервисов ИИ и перевода тоже попадут в облако.</string>
+    <string name="CloudConfigIncludeApiKeys">Сохранять API-ключи</string>
+    <string name="CloudConfigIncludeApiKeysDesc">Включая ключи ИИ и переводчиков.</string>
     <string name="OECloudTitle">Облако</string>
-    <string name="OECloudHeroTitle">Настройки в облаке</string>
-    <string name="OECloudHeroText">Храните настройки exteraless в Telegram и восстанавливайте их на любом устройстве с этим аккаунтом.</string>
+    <string name="OECloudHeroTitle">Облачная синхронизация</string>
+    <string name="OECloudHeroText">Синхронизируйте настройки exteraless между устройствами через Telegram.</string>
     <string name="OECloudStatus">Состояние</string>
     <string name="OECloudLocal">Это устройство</string>
     <string name="OECloudRemote">Облако</string>
@@ -129,14 +120,13 @@
     <string name="OECloudRestore">Восстановить из облака</string>
     <string name="OECloudRestoring">Восстановление…</string>
     <string name="OECloudRestoreAction">Восстановить</string>
-    <string name="OECloudRestoreConfirm">Текущие настройки заменятся копией из облака, после чего приложение перезапустится.</string>
+    <string name="OECloudRestoreConfirm">Текущие настройки будут заменены копией из облака, и приложение перезапустится.</string>
     <string name="OECloudClear">Очистить облако</string>
     <string name="OECloudClearing">Очистка…</string>
     <string name="OECloudClearAction">Очистить</string>
     <string name="OECloudClearConfirm">Копия в облаке будет удалена. Настройки на этом устройстве останутся как есть.</string>
     <string name="OECloudOptions">Параметры</string>
     <string name="OECloudAutoSync">Автосинхронизация</string>
-    <string name="OECloudAutoSyncInfo">Сохранять после каждого изменения настроек</string>
     <string name="OEAyuSaveReadDate">Сохранять дату прочтения</string>
     <string name="OEAyuGhostHeader">Призрак</string>
     <string name="OEAyuSavingHeader">Сохранение</string>
@@ -150,7 +140,6 @@
     <string name="OEAyuForwardLoadingMedia">Загрузка медиа</string>
     <string name="OEAyuForwardLoadingCount">Файлов: %1$d из %2$d</string>
     <string name="OEAyuForwardLoadFailed">Не удалось загрузить медиа для пересылки</string>
-    <string name="OEUpdateAvailable">Доступно обновление: %1$s</string>
     <string name="OEUpdateInstall">Обновить</string>
     <string name="OEUpdateInstallSize">Обновить (%1$s)</string>
     <string name="OEUpdateLater">Позже</string>
@@ -165,7 +154,6 @@
     <string name="OEUpdateTitle">Доступно обновление</string>
     <string name="OEUpdateDownloadProgress">%1$s из %2$s</string>
     <string name="OEAyuSaveInArchived">Сохранять в архивных чатах</string>
-    <string name="OEAyuSaveInArchivedInfo">Удалённые и изменённые сообщения из чатов в архиве тоже сохраняются.</string>
     <string name="OEAyuDatabaseExport">Экспорт базы</string>
     <string name="OEAyuDatabaseImport">Импорт базы</string>
     <string name="OEAyuDatabaseImportInfo">Удалённые и изменённые сообщения из файла добавятся к уже сохранённым. Подходят выгрузки exteraless и AyuGram. Медиа из другого приложения могут не открыться.</string>

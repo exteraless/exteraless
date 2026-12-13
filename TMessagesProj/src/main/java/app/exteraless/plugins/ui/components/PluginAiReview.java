@@ -31,6 +31,9 @@ public final class PluginAiReview {
 
     private static final int MAX_SOURCE = 48 * 1024;
     private static final long CACHE_TTL = 5 * 60 * 1000L;
+    private static final String REVIEW_ROLE = "You review third-party plugin code for a Telegram client. Keep the answer in this shape. First line: the verdict in one word — SAFE, SUSPICIOUS or DANGEROUS — and one sentence saying why. Then the findings, one per item: a single short line each — what the code does and where. Right after each finding put the long part inside <details><summary>short title</summary> the explanation, the quoted line and the reasoning </details>. Keep everything outside those tags short enough to read at a glance. If there are no findings, say so in a single line. Do not retell the code, do not give general advice, do not invent what is not in the source.";
+    private static final String REVIEW_PROMPT = "Review this Telegram client plugin for anything that could harm the user: hidden data collection, sending messages or files to third parties, credential theft, code downloaded at runtime.\n\nWrite the answer in %2$s.\n\nPlugin: %1$s\n\nSource:\n```python\n%3$s\n```";
+    private static final String REVIEW_TOOLS_PROMPT = "Review this Telegram client plugin for anything that could harm the user: hidden data collection, sending messages or files to third parties, credential theft, code downloaded at runtime.\n\nWrite the answer in %2$s.\n\nPlugin: %1$s\n\nThe source is not included here — read it with the tools. Files: %3$s.\nEmbedded data (base64 strings and binary files): %4$s\n\nRead every file to the end with read_source, a range at a time, and decode every embedded blob with decode_base64 to see what it really contains: code, DEX, native libraries, URLs, keys. Base the verdict only on what you actually read, and say which parts you could not inspect.";
 
     private static final Map<String, Cached> CACHE = new HashMap<>();
 
@@ -72,8 +75,7 @@ public final class PluginAiReview {
             }
             plainPrompt = buildPrompt(plugin, capabilities, source);
         }
-        Role role = new Role(getString(R.string.PluginsAiReview),
-                getString(R.string.PluginsAiReviewRole));
+        Role role = new Role(getString(R.string.PluginsAiReview), REVIEW_ROLE);
         String key = cacheKey(file);
         final String plain = plainPrompt;
         if (AiConfig.getDisableTools()) {
@@ -146,7 +148,7 @@ public final class PluginAiReview {
 
     private static String buildToolsPrompt(Plugin plugin, Map<String, List<String>> capabilities,
                                            PluginReviewTools tools) {
-        return LocaleController.formatString(R.string.PluginsAiReviewToolsPrompt,
+        return String.format(Locale.US, REVIEW_TOOLS_PROMPT,
                 facts(plugin, capabilities), language(), tools.summary(), tools.blobSummary());
     }
 
@@ -190,7 +192,7 @@ public final class PluginAiReview {
 
     private static String buildPrompt(Plugin plugin, Map<String, List<String>> capabilities,
                                       String source) {
-        return LocaleController.formatString(R.string.PluginsAiReviewPrompt,
+        return String.format(Locale.US, REVIEW_PROMPT,
                 facts(plugin, capabilities), language(), source);
     }
 }

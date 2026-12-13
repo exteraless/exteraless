@@ -12,6 +12,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.UserConfig;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 import app.exteraless.ai.data.Message;
@@ -41,6 +42,21 @@ public final class AiConfig {
     private static final String KEY_REPLACE_TELEGRAM_SUMMARIES = "replaceTelegramSummaries";
 
     private static final Gson GSON = new Gson();
+
+    private static final int MAX_HISTORY_MESSAGES = 32;
+    private static final int MAX_HISTORY_SYMBOLS = 24000;
+
+    private static final Object CACHE_LOCK = new Object();
+    private static String servicesRaw;
+    private static ArrayList<Service> servicesCache;
+    private static String rolesRaw;
+    private static ArrayList<Role> rolesCache;
+    private static String historyRaw;
+    private static ArrayList<Message> historyCache;
+    private static String selectedRawKey;
+    private static String selectedIdKey;
+    private static int selectedHashKey;
+    private static Service selectedCache;
 
     private AiConfig() {
     }
@@ -148,42 +164,129 @@ public final class AiConfig {
     }
 
     public static ArrayList<Service> getServices() {
-        ArrayList<Service> services = read(KEY_SERVICES,
-                new TypeToken<ArrayList<Service>>() {}.getType());
-        boolean changed = false;
-        for (Service service : services) {
-            if (service.ensureId()) {
-                changed = true;
+        ArrayList<Service> templates = cachedServices();
+        ArrayList<Service> result = new ArrayList<>(templates.size());
+        for (Service service : templates) {
+            result.add(copyService(service));
+        }
+        return result;
+    }
+
+    private static ArrayList<Service> cachedServices() {
+        synchronized (CACHE_LOCK) {
+            String raw = getPreferences().getString(KEY_SERVICES, null);
+            if (servicesCache != null && Objects.equals(raw, servicesRaw)) {
+                return servicesCache;
             }
+            ArrayList<Service> services = parse(KEY_SERVICES, raw,
+                    new TypeToken<ArrayList<Service>>() {}.getType());
+            boolean changed = false;
+            for (Service service : services) {
+                if (service.ensureId()) {
+                    changed = true;
+                }
+            }
+            if (changed) {
+                raw = GSON.toJson(services);
+                getEditor().putString(KEY_SERVICES, raw).apply();
+                raw = getPreferences().getString(KEY_SERVICES, raw);
+            }
+            servicesRaw = raw;
+            servicesCache = services;
+            selectedCache = null;
+            return services;
         }
-        if (changed) {
-            saveServices(services);
-        }
-        return services;
+    }
+
+    private static Service copyService(Service service) {
+        Service copy = new Service(service.getId(), service.getUrl(), service.getModel(), service.getKey());
+        copy.setName(service.getName());
+        copy.setReasoningEffort(service.getReasoningEffort());
+        return copy;
+    }
+
+    private static Role copyRole(Role role) {
+        return new Role(role.getName(), role.getPrompt())
+                .setEmojiId(role.getEmojiId())
+                .setSuggestion(role.isSuggestion());
     }
 
     public static void saveServices(ArrayList<Service> services) {
-        getEditor().putString(KEY_SERVICES, GSON.toJson(services)).apply();
+        synchronized (CACHE_LOCK) {
+            getEditor().putString(KEY_SERVICES, GSON.toJson(services)).apply();
+            servicesCache = null;
+            selectedCache = null;
+        }
     }
 
     public static ArrayList<Role> getRoles() {
-        return read(KEY_ROLES, new TypeToken<ArrayList<Role>>() {}.getType());
+        ArrayList<Role> templates;
+        synchronized (CACHE_LOCK) {
+            String raw = getPreferences().getString(KEY_ROLES, null);
+            if (rolesCache == null || !Objects.equals(raw, rolesRaw)) {
+                rolesCache = parse(KEY_ROLES, raw, new TypeToken<ArrayList<Role>>() {}.getType());
+                rolesRaw = raw;
+            }
+            templates = rolesCache;
+        }
+        ArrayList<Role> result = new ArrayList<>(templates.size());
+        for (Role role : templates) {
+            result.add(role == null ? null : copyRole(role));
+        }
+        return result;
     }
 
     public static void saveRoles(ArrayList<Role> roles) {
-        getEditor().putString(KEY_ROLES, GSON.toJson(roles)).apply();
+        synchronized (CACHE_LOCK) {
+            getEditor().putString(KEY_ROLES, GSON.toJson(roles)).apply();
+            rolesCache = null;
+        }
     }
 
     public static ArrayList<Message> getConversationHistory() {
-        return read(KEY_HISTORY, new TypeToken<ArrayList<Message>>() {}.getType());
+        synchronized (CACHE_LOCK) {
+            String raw = getPreferences().getString(KEY_HISTORY, null);
+            if (historyCache == null || !Objects.equals(raw, historyRaw)) {
+                historyCache = parse(KEY_HISTORY, raw, new TypeToken<ArrayList<Message>>() {}.getType());
+                historyRaw = raw;
+            }
+            return new ArrayList<>(historyCache);
+        }
     }
 
     public static void saveConversationHistory(ArrayList<Message> history) {
-        getEditor().putString(KEY_HISTORY, GSON.toJson(history)).apply();
+        ArrayList<Message> trimmed = trimHistory(history == null ? new ArrayList<>() : history);
+        synchronized (CACHE_LOCK) {
+            getEditor().putString(KEY_HISTORY, GSON.toJson(trimmed)).apply();
+            historyCache = null;
+        }
     }
 
     public static void clearConversationHistory() {
-        getEditor().remove(KEY_HISTORY).apply();
+        synchronized (CACHE_LOCK) {
+            getEditor().remove(KEY_HISTORY).apply();
+            historyCache = null;
+        }
+    }
+
+    public static ArrayList<Message> trimHistory(List<Message> history) {
+        final ArrayList<Message> out = new ArrayList<>();
+        int length = 0;
+        for (int i = history.size() - 1; i >= 0 && out.size() < MAX_HISTORY_MESSAGES; i--) {
+            final Message message = history.get(i);
+            if (message == null || TextUtils.isEmpty(message.role()) || TextUtils.isEmpty(message.content())) {
+                continue;
+            }
+            length += message.content().length();
+            if (length > MAX_HISTORY_SYMBOLS && !out.isEmpty()) {
+                break;
+            }
+            out.add(0, new Message(message.role(), message.content()));
+        }
+        while (!out.isEmpty() && "assistant".equals(out.get(0).role())) {
+            out.remove(0);
+        }
+        return out;
     }
 
     public static void removeLastFromHistory() {
@@ -196,26 +299,46 @@ public final class AiConfig {
     }
 
     public static Service getSelectedService() {
-        ArrayList<Service> services = getServices();
-        if (services.isEmpty()) {
-            return DEFAULT_SERVICE;
-        }
-        String selectedId = getSelectedServiceId();
-        if (!TextUtils.isEmpty(selectedId)) {
-            for (Service service : services) {
-                if (Objects.equals(service.getId(), selectedId)) {
-                    return service;
+        Service selected;
+        synchronized (CACHE_LOCK) {
+            ArrayList<Service> services = cachedServices();
+            if (services.isEmpty()) {
+                return DEFAULT_SERVICE;
+            }
+            String selectedId = getSelectedServiceId();
+            int legacyHash = getSelectedServiceHash();
+            if (selectedCache != null && servicesRaw == selectedRawKey
+                    && Objects.equals(selectedId, selectedIdKey) && legacyHash == selectedHashKey) {
+                return copyService(selectedCache);
+            }
+            selected = null;
+            if (!TextUtils.isEmpty(selectedId)) {
+                for (Service service : services) {
+                    if (Objects.equals(service.getId(), selectedId)) {
+                        selected = service;
+                        break;
+                    }
                 }
             }
-        }
-        int legacyHash = getSelectedServiceHash();
-        for (Service service : services) {
-            if (service.getLegacyHash() == legacyHash) {
-                setSelectedServiceId(service.getId());
-                return service;
+            if (selected == null) {
+                for (Service service : services) {
+                    if (service.getLegacyHash() == legacyHash) {
+                        selected = service;
+                        selectedId = service.getId();
+                        setSelectedServiceId(selectedId);
+                        break;
+                    }
+                }
             }
+            if (selected == null) {
+                selected = services.get(0);
+            }
+            selectedCache = selected;
+            selectedRawKey = servicesRaw;
+            selectedIdKey = selectedId;
+            selectedHashKey = legacyHash;
         }
-        return services.get(0);
+        return copyService(selected);
     }
 
     public static void setSelectedServices(Service service) {
@@ -233,8 +356,7 @@ public final class AiConfig {
         getEditor().remove(KEY_SELECTED_SERVICE_ID).remove(KEY_SELECTED_SERVICE_HASH).apply();
     }
 
-    private static <T> ArrayList<T> read(String key, java.lang.reflect.Type type) {
-        String raw = getPreferences().getString(key, null);
+    private static <T> ArrayList<T> parse(String key, String raw, java.lang.reflect.Type type) {
         if (TextUtils.isEmpty(raw)) {
             return new ArrayList<>();
         }

@@ -250,6 +250,13 @@ public class VoiceFieldOverlay extends View {
         updateColors(); // [VOICE-FIELD-WALLPAPER] measured where the chat's wallpaper is reachable
     }
 
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(sendLongPress);
+        rbCancel();
+    }
+
     /** [VOICE-FIELD-WALLPAPER] a chat theme / wallpaper changed while the field lives: colours again (cheap check per show) */
     private void checkThemeColors() {
         final int send = Theme.getColor(Theme.key_chat_messagePanelSend, rp);
@@ -2390,7 +2397,12 @@ public class VoiceFieldOverlay extends View {
         ol.draw(oc);
         shimmerOff();
         rbFromBusy = busy;
-        rbOldN = rbSample(rbOldBmp, 1100, true);
+        try {
+            rbOldN = rbSample(rbOldBmp, 1100, true);
+        } catch (OutOfMemoryError e) {
+            rbCancel();
+            return;
+        }
         android.graphics.Bitmap b = null;
         rbNewN = 0;
         try {

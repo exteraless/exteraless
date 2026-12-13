@@ -17,49 +17,38 @@ object AudioEnhance {
     fun initVoiceEnhance(
         audioRecord: AudioRecord
     ) {
+        releaseVoiceEnhance()
         if (!NaConfig.noiseSuppressAndVoiceEnhance.Bool()) return
         if (AutomaticGainControl.isAvailable()) {
-            automaticGainControl =
+            automaticGainControl = runCatching {
                 AutomaticGainControl.create(
                     audioRecord.audioSessionId
-                )
-            automaticGainControl?.enabled =
-                true
+                )?.also { it.enabled = true }
+            }.getOrNull()
         }
         if (AcousticEchoCanceler.isAvailable()) {
-            acousticEchoCanceler =
+            acousticEchoCanceler = runCatching {
                 AcousticEchoCanceler.create(
                     audioRecord.audioSessionId
-                )
-            acousticEchoCanceler?.enabled =
-                true
+                )?.also { it.enabled = true }
+            }.getOrNull()
         }
         if (NoiseSuppressor.isAvailable()) {
-            noiseSuppressor =
+            noiseSuppressor = runCatching {
                 NoiseSuppressor.create(
                     audioRecord.audioSessionId
-                )
-            noiseSuppressor?.enabled =
-                true
+                )?.also { it.enabled = true }
+            }.getOrNull()
         }
     }
 
     fun releaseVoiceEnhance() {
-        if (automaticGainControl != null) {
-            automaticGainControl?.release()
-            automaticGainControl =
-                null
-        }
-        if (acousticEchoCanceler != null) {
-            acousticEchoCanceler?.release()
-            acousticEchoCanceler =
-                null
-        }
-        if (noiseSuppressor != null) {
-            noiseSuppressor?.release()
-            noiseSuppressor =
-                null
-        }
+        automaticGainControl?.let { runCatching { it.release() } }
+        automaticGainControl = null
+        acousticEchoCanceler?.let { runCatching { it.release() } }
+        acousticEchoCanceler = null
+        noiseSuppressor?.let { runCatching { it.release() } }
+        noiseSuppressor = null
     }
 
     fun isAvailable(): Boolean {

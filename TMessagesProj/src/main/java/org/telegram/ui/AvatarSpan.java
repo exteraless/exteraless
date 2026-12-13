@@ -64,7 +64,7 @@ public class AvatarSpan extends ReplacementSpan {
         if (this.parent == parent) return;
         if (this.parent != null) {
            this.parent.removeOnAttachStateChangeListener(parentAttachListener);
-           if (this.parent.isAttachedToWindow() && !parent.isAttachedToWindow()) {
+           if (this.parent.isAttachedToWindow() && (parent == null || !parent.isAttachedToWindow())) {
                imageReceiver.onDetachedFromWindow();
            }
         }

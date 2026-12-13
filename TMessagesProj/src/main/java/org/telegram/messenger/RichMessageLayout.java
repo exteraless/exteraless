@@ -128,6 +128,7 @@ import org.telegram.ui.Components.spoilers.SpoilerEffect2;
 import org.telegram.ui.iv.RichHtml;
 import org.telegram.ui.iv.RichTextStyle;
 import org.telegram.ui.iv.Latex;
+import org.telegram.ui.iv.RichMediaItem;
 import org.telegram.ui.PremiumPreviewFragment;
 import org.telegram.ui.web.WebInstantView;
 import org.telegram.utils.code.highlight.CodeHighlighting;
@@ -1804,17 +1805,29 @@ public class RichMessageLayout {
 
         final boolean part = isPart;
         final int bottom = Math.min(height, dp(PART_MAX_HEIGHT_DP));
-        if (part) {
-            canvas.saveLayerAlpha(-padLeft, 0, getMinWidth() + padRight, bottom, 0xFF, Canvas.ALL_SAVE_FLAG);
+        if (!part) {
+            drawInternal(canvas, tp);
+            return;
         }
-        drawInternal(canvas, tp);
-        if (part) {
-            AndroidUtilities.rectTmp.set(-padLeft, bottom - dp(32), getMinWidth() + padRight, bottom);
-            clip.draw(canvas, AndroidUtilities.rectTmp, GradientClip.BOTTOM, 1.0f);
-            canvas.restore();
+        final int left = -padLeft;
+        final int right = getMinWidth() + padRight;
+        final int fadeTop = Math.max(0, bottom - dp(36));
+        final boolean hasVisibleClip = cell != null && cell.visibleHeight > 0;
+        final float visibleTop = hasVisibleClip ? cell.childPosition - cell.textY : 0f;
+        final float visibleBottom = hasVisibleClip ? visibleTop + cell.visibleHeight : bottom;
 
-            drawShowMoreButton(canvas, bottom);
-        }
+        canvas.save();
+        canvas.clipRect(left, 0, right, fadeTop);
+        drawInternal(canvas, tp, true, visibleTop, Math.min(visibleBottom, fadeTop));
+        canvas.restore();
+
+        final int save = canvas.saveLayerAlpha(left, fadeTop, right, bottom, 0xFF, Canvas.ALL_SAVE_FLAG);
+        drawInternal(canvas, tp, true, Math.max(visibleTop, fadeTop), Math.min(visibleBottom, bottom));
+        AndroidUtilities.rectTmp.set(left, bottom - dp(32), right, bottom);
+        clip.draw(canvas, AndroidUtilities.rectTmp, GradientClip.BOTTOM, 1.0f);
+        canvas.restoreToCount(save);
+
+        drawShowMoreButton(canvas, bottom);
     }
 
     public void draw(Canvas canvas, int padLeft, int padRight, ChatMessageTransitionParams tp, float clipTop, float clipBottom) {
@@ -4730,11 +4743,18 @@ public class RichMessageLayout {
             drawTitle(canvas);
             canvas.save();
             canvas.translate(0, titleHeight);
-            canvas.saveLayerAlpha(
-                -root.padLeft, 0,
-                root.getMinWidth() + root.padRight - padding.left - padding.right, contentHeight,
-                0xFF, Canvas.ALL_SAVE_FLAG
-            );
+            final int right = root.getMinWidth() + root.padRight - padding.left - padding.right;
+            final boolean scrollable = maxScrollX > 0;
+            if (scrollable) {
+                canvas.saveLayerAlpha(
+                    -root.padLeft, 0,
+                    right, contentHeight,
+                    0xFF, Canvas.ALL_SAVE_FLAG
+                );
+            } else {
+                canvas.save();
+                canvas.clipRect(-root.padLeft, 0, right, contentHeight);
+            }
             canvas.save();
             canvas.translate(-scrollX, 0);
             for (int i = 0, N = tableLayout.getChildCount(); i < N; i++) {
@@ -4743,12 +4763,13 @@ public class RichMessageLayout {
             }
             canvas.restore();
 
-            AndroidUtilities.rectTmp.set(-root.padLeft, 0, -root.padLeft + dp(12), contentHeight);
-            root.clip.draw(canvas, AndroidUtilities.rectTmp, GradientClip.LEFT, 1.0f);
+            if (scrollable) {
+                AndroidUtilities.rectTmp.set(-root.padLeft, 0, -root.padLeft + dp(12), contentHeight);
+                root.clip.draw(canvas, AndroidUtilities.rectTmp, GradientClip.LEFT, 1.0f);
 
-            final int right = root.getMinWidth() + root.padRight - padding.left - padding.right;
-            AndroidUtilities.rectTmp.set(right - dp(12), 0, right, contentHeight);
-            root.clip.draw(canvas, AndroidUtilities.rectTmp, GradientClip.RIGHT, 1.0f);
+                AndroidUtilities.rectTmp.set(right - dp(12), 0, right, contentHeight);
+                root.clip.draw(canvas, AndroidUtilities.rectTmp, GradientClip.RIGHT, 1.0f);
+            }
 
             canvas.restore();
             canvas.restore();
@@ -7043,6 +7064,8 @@ public class RichMessageLayout {
         public final ImageReceiver imageReceiver = new ImageReceiver();
         public final ImageReceiver blurImageReceiver = new ImageReceiver();
         private Bitmap blurSource;
+        private boolean blurPending;
+        private int blurGeneration;
         protected RadialProgress2 radialProgress;
         protected int imgWidth, imgHeight;
         protected boolean autoDownload;
@@ -7109,15 +7132,22 @@ public class RichMessageLayout {
             final Bitmap bitmap = imageReceiver.getBitmap();
             if (bitmap == null || bitmap.isRecycled()) return;
             if (bitmap == blurSource && blurImageReceiver.getBitmap() != null) return;
-            blurSource = bitmap;
-            blurImageReceiver.setImageBitmap(Utilities.stackBlurBitmapMax(bitmap, false));
-            if (fancyBlurFilter == null) {
-                final ColorMatrix colorMatrix = new ColorMatrix();
-                AndroidUtilities.multiplyBrightnessColorMatrix(colorMatrix, .9f);
-                AndroidUtilities.adjustSaturationColorMatrix(colorMatrix, +.6f);
-                fancyBlurFilter = new ColorMatrixColorFilter(colorMatrix);
-            }
-            blurImageReceiver.setColorFilter(fancyBlurFilter);
+            if (blurPending) return;
+            final int generation = ++blurGeneration;
+            blurPending = RichMediaItem.blurAsync(bitmap, blurred -> {
+                if (generation != blurGeneration) return;
+                blurPending = false;
+                blurSource = bitmap;
+                blurImageReceiver.setImageBitmap(blurred);
+                if (fancyBlurFilter == null) {
+                    final ColorMatrix colorMatrix = new ColorMatrix();
+                    AndroidUtilities.multiplyBrightnessColorMatrix(colorMatrix, .9f);
+                    AndroidUtilities.adjustSaturationColorMatrix(colorMatrix, +.6f);
+                    fancyBlurFilter = new ColorMatrixColorFilter(colorMatrix);
+                }
+                blurImageReceiver.setColorFilter(fancyBlurFilter);
+                if (view != null) view.invalidate();
+            });
         }
 
         private final Path clipPath = new Path();
@@ -7216,6 +7246,8 @@ public class RichMessageLayout {
                 blurImageReceiver.setImageCoords(x, y, w, h);
                 blurImageReceiver.setAlpha(imageReceiver.getCurrentAlpha());
                 blurImageReceiver.draw(canvas);
+            } else if (imageReceiver.hasBitmapImage()) {
+                RichMediaItem.drawBlurFallback(canvas, x, y, x + w, y + h, imageReceiver.getCurrentAlpha());
             }
             final SpoilerEffect2 effect = root.getMediaSpoilerEffect();
             if (effect != null) {
@@ -7441,6 +7473,8 @@ public class RichMessageLayout {
             imageReceiver.onDetachedFromWindow();
             blurImageReceiver.onDetachedFromWindow();
             blurSource = null;
+            blurPending = false;
+            blurGeneration++;
             DownloadController.getInstance(root.currentAccount).removeLoadingFileObserver(this);
         }
 
@@ -8495,6 +8529,8 @@ public class RichMessageLayout {
         public final ImageReceiver imageReceiver = new ImageReceiver();
         public final ImageReceiver blurImageReceiver = new ImageReceiver();
         private Bitmap blurSource;
+        private boolean blurPending;
+        private int blurGeneration;
         private static ColorMatrixColorFilter fancyBlurFilter;
         public RadialProgress2 radialProgress;
 
@@ -8707,6 +8743,8 @@ public class RichMessageLayout {
             imageReceiver.onDetachedFromWindow();
             blurImageReceiver.onDetachedFromWindow();
             blurSource = null;
+            blurPending = false;
+            blurGeneration++;
             DownloadController.getInstance(root.currentAccount).removeLoadingFileObserver(this);
         }
 
@@ -8721,15 +8759,22 @@ public class RichMessageLayout {
             final Bitmap bitmap = imageReceiver.getBitmap();
             if (bitmap == null || bitmap.isRecycled()) return;
             if (bitmap == blurSource && blurImageReceiver.getBitmap() != null) return;
-            blurSource = bitmap;
-            blurImageReceiver.setImageBitmap(Utilities.stackBlurBitmapMax(bitmap, false));
-            if (fancyBlurFilter == null) {
-                final ColorMatrix colorMatrix = new ColorMatrix();
-                AndroidUtilities.multiplyBrightnessColorMatrix(colorMatrix, .9f);
-                AndroidUtilities.adjustSaturationColorMatrix(colorMatrix, +.6f);
-                fancyBlurFilter = new ColorMatrixColorFilter(colorMatrix);
-            }
-            blurImageReceiver.setColorFilter(fancyBlurFilter);
+            if (blurPending) return;
+            final int generation = ++blurGeneration;
+            blurPending = RichMediaItem.blurAsync(bitmap, blurred -> {
+                if (generation != blurGeneration) return;
+                blurPending = false;
+                blurSource = bitmap;
+                blurImageReceiver.setImageBitmap(blurred);
+                if (fancyBlurFilter == null) {
+                    final ColorMatrix colorMatrix = new ColorMatrix();
+                    AndroidUtilities.multiplyBrightnessColorMatrix(colorMatrix, .9f);
+                    AndroidUtilities.adjustSaturationColorMatrix(colorMatrix, +.6f);
+                    fancyBlurFilter = new ColorMatrixColorFilter(colorMatrix);
+                }
+                blurImageReceiver.setColorFilter(fancyBlurFilter);
+                if (parentView != null) parentView.invalidate();
+            });
         }
 
         public void updateButtonState(View view, boolean animated) {
@@ -8901,6 +8946,8 @@ public class RichMessageLayout {
                 blurImageReceiver.setImageCoords(x, y, w, h);
                 blurImageReceiver.setAlpha(imageReceiver.getCurrentAlpha());
                 blurImageReceiver.draw(canvas);
+            } else if (imageReceiver.hasBitmapImage()) {
+                RichMediaItem.drawBlurFallback(canvas, x, y, x + w, y + h, imageReceiver.getCurrentAlpha());
             }
             final SpoilerEffect2 effect = root.getMediaSpoilerEffect();
             if (effect != null) {

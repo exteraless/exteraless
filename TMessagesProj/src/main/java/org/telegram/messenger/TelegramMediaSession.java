@@ -288,20 +288,26 @@ public class TelegramMediaSession {
             try {
                 ArrayList<Long> usersToLoad = new ArrayList<>();
                 ArrayList<Long> chatsToLoad = new ArrayList<>();
-                SQLiteCursor cursor = messagesStorage.getDatabase().queryFinalized(String.format(Locale.US, "SELECT DISTINCT uid FROM media_v4 WHERE uid != 0 AND mid > 0 AND type = %d", MediaDataController.MEDIA_MUSIC));
-                while (cursor.next()) {
-                    long dialogId = cursor.longValue(0);
-                    if (DialogObject.isEncryptedDialog(dialogId)) {
-                        continue;
+                SQLiteCursor cursor = null;
+                try {
+                    cursor = messagesStorage.getDatabase().queryFinalized(String.format(Locale.US, "SELECT DISTINCT uid FROM media_v4 WHERE uid != 0 AND mid > 0 AND type = %d", MediaDataController.MEDIA_MUSIC));
+                    while (cursor.next()) {
+                        long dialogId = cursor.longValue(0);
+                        if (DialogObject.isEncryptedDialog(dialogId)) {
+                            continue;
+                        }
+                        loadedDialogs.add(dialogId);
+                        if (DialogObject.isUserDialog(dialogId)) {
+                            usersToLoad.add(dialogId);
+                        } else {
+                            chatsToLoad.add(-dialogId);
+                        }
                     }
-                    loadedDialogs.add(dialogId);
-                    if (DialogObject.isUserDialog(dialogId)) {
-                        usersToLoad.add(dialogId);
-                    } else {
-                        chatsToLoad.add(-dialogId);
+                } finally {
+                    if (cursor != null) {
+                        cursor.dispose();
                     }
                 }
-                cursor.dispose();
 
                 if (!usersToLoad.isEmpty()) {
                     ArrayList<TLRPC.User> usersArrayList = new ArrayList<>();
@@ -372,30 +378,42 @@ public class TelegramMediaSession {
             ArrayList<MessageObject> arrayList = new ArrayList<>();
             ArrayList<MediaSessionCompat.QueueItem> queueList = new ArrayList<>();
             try {
-                SQLiteCursor cursor = messagesStorage.getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND +mid > 0 AND type = %d ORDER BY date DESC, mid DESC", did, MediaDataController.MEDIA_MUSIC));
-                while (cursor.next()) {
-                    NativeByteBuffer data = cursor.byteBufferValue(0);
-                    if (data == null) {
-                        continue;
-                    }
-                    TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-                    message.readAttachPath(data, UserConfig.getInstance(account).clientUserId);
-                    data.reuse();
-                    if (!MessageObject.isMusicMessage(message)) {
-                        continue;
-                    }
+                SQLiteCursor cursor = null;
+                try {
+                    cursor = messagesStorage.getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND +mid > 0 AND type = %d ORDER BY date DESC, mid DESC", did, MediaDataController.MEDIA_MUSIC));
+                    while (cursor.next()) {
+                        NativeByteBuffer data = cursor.byteBufferValue(0);
+                        if (data == null) {
+                            continue;
+                        }
+                        TLRPC.Message message;
+                        try {
+                            message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                            if (message != null) {
+                                message.readAttachPath(data, UserConfig.getInstance(account).clientUserId);
+                            }
+                        } finally {
+                            data.reuse();
+                        }
+                        if (message == null || !MessageObject.isMusicMessage(message)) {
+                            continue;
+                        }
 
-                    message.id = cursor.intValue(1);
-                    message.dialog_id = did;
-                    MessageObject messageObject = new MessageObject(account, message, false, true);
-                    arrayList.add(messageObject);
-                    MediaDescriptionCompat.Builder builder = new MediaDescriptionCompat.Builder()
-                            .setMediaId(did + "_" + arrayList.size())
-                            .setTitle(messageObject.getMusicTitle())
-                            .setSubtitle(messageObject.getMusicAuthor());
-                    queueList.add(new MediaSessionCompat.QueueItem(builder.build(), queueList.size()));
+                        message.id = cursor.intValue(1);
+                        message.dialog_id = did;
+                        MessageObject messageObject = new MessageObject(account, message, false, true);
+                        arrayList.add(messageObject);
+                        MediaDescriptionCompat.Builder builder = new MediaDescriptionCompat.Builder()
+                                .setMediaId(did + "_" + arrayList.size())
+                                .setTitle(messageObject.getMusicTitle())
+                                .setSubtitle(messageObject.getMusicAuthor());
+                        queueList.add(new MediaSessionCompat.QueueItem(builder.build(), queueList.size()));
+                    }
+                } finally {
+                    if (cursor != null) {
+                        cursor.dispose();
+                    }
                 }
-                cursor.dispose();
                 Collections.reverse(arrayList);
                 Collections.reverse(queueList);
             } catch (Exception e) {

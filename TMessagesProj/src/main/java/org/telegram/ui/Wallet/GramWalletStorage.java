@@ -84,7 +84,21 @@ public class GramWalletStorage {
     private static final int AUTH_SECONDS = 30;
     private static final int MAX_FILE_BYTES = 4 * 1024 * 1024;
     private static final Object LOCK = new Object();
-    private static final Map<String, Long> EPOCHS = new HashMap<>();
+    private static final Map<String, Long> EPOCHS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<String, Snapshot> SNAPSHOTS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, ArrayList<String>> WALLETS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final class Snapshot {
+        final int lastUsage;
+        final boolean locked;
+        final java.util.Set<String> keys;
+
+        Snapshot(Wallet wallet) {
+            lastUsage = wallet.lastUsage;
+            locked = wallet.locked;
+            keys = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(wallet.records.keySet()));
+        }
+    }
     // Also prevents competing wallet biometric prompts from replacing each other's callbacks.
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> new Thread(r, "GramWalletStorage"));
 
@@ -140,31 +154,36 @@ public class GramWalletStorage {
     public String getAddress() { return address; }
 
     public int getLastUsage() {
-        synchronized (LOCK) {
-            try { return load().lastUsage; } catch (Exception e) { failed(e); return 0; }
-        }
+        try { return snapshot().lastUsage; } catch (Exception e) { failed(e); return 0; }
     }
 
     public byte[][] getPublicKeys() {
-        synchronized (LOCK) {
-            try {
-                ArrayList<byte[]> keys = new ArrayList<>();
-                for (String key : load().records.keySet()) keys.add(unhex(key));
-                return keys.toArray(new byte[0][]);
-            } catch (Exception e) { failed(e); return new byte[0][]; }
-        }
+        try {
+            ArrayList<byte[]> keys = new ArrayList<>();
+            for (String key : snapshot().keys) keys.add(unhex(key));
+            return keys.toArray(new byte[0][]);
+        } catch (Exception e) { failed(e); return new byte[0][]; }
     }
 
     public boolean containsSecretPhrase(byte[] publicKey) {
         if (publicKey == null || publicKey.length == 0) return false;
-        synchronized (LOCK) {
-            try { return load().records.containsKey(hex(publicKey)); } catch (Exception e) { failed(e); return false; }
-        }
+        try { return snapshot().keys.contains(hex(publicKey)); } catch (Exception e) { failed(e); return false; }
     }
 
     public boolean isProtectedByFingerprint() {
+        try { return snapshot().locked; } catch (Exception e) { failed(e); return true; }
+    }
+
+    private Snapshot snapshot() throws Exception {
+        String path = file.getAbsolutePath();
+        Snapshot cached = SNAPSHOTS.get(path);
+        if (cached != null) return cached;
         synchronized (LOCK) {
-            try { return load().locked; } catch (Exception e) { failed(e); return true; }
+            cached = SNAPSHOTS.get(path);
+            if (cached != null) return cached;
+            Snapshot fresh = new Snapshot(load());
+            SNAPSHOTS.put(path, fresh);
+            return fresh;
         }
     }
 
@@ -237,6 +256,7 @@ public class GramWalletStorage {
                             try {
                                 wallet.lastUsage = now();
                                 if (!file.exists()) {
+                                    SNAPSHOTS.remove(file.getAbsolutePath());
                                     if (!legacyPrefs().edit().putInt("lastUsageDate", wallet.lastUsage).commit()) throw new IOException("usage write");
                                     notifyChanged();
                                 } else persist(wallet, new LinkedHashMap<>());
@@ -353,7 +373,11 @@ public class GramWalletStorage {
     }
 
     public static ArrayList<String> getWallets(Context context, long userId) {
+        ArrayList<String> cached = WALLETS.get(userId);
+        if (cached != null) return new ArrayList<>(cached);
         synchronized (LOCK) {
+            cached = WALLETS.get(userId);
+            if (cached != null) return new ArrayList<>(cached);
             ArrayList<String> result = new ArrayList<>();
             File[] files = directory(context).listFiles();
             if (files != null) for (File file : files) {
@@ -381,6 +405,7 @@ public class GramWalletStorage {
                     if (wallet.userId == userId && !wallet.records.isEmpty() && !result.contains(address)) result.add(address);
                 } catch (Exception e) { FileLog.e(e); }
             }
+            WALLETS.put(userId, new ArrayList<>(result));
             return result;
         }
     }
@@ -446,6 +471,8 @@ public class GramWalletStorage {
         byte[] bytes = serialize(next);
         if (bytes.length > MAX_FILE_BYTES) throw new IOException("wallet too large");
         File staging = new File(directory, file.getName() + ".pending");
+        SNAPSHOTS.remove(file.getAbsolutePath());
+        WALLETS.clear();
         try {
             try (FileOutputStream out = new FileOutputStream(staging)) {
                 out.write(bytes);
@@ -465,6 +492,7 @@ public class GramWalletStorage {
             }
             // Same directory/filesystem; rename publishes the verified bytes atomically.
             Os.rename(staging.getAbsolutePath(), file.getAbsolutePath());
+            SNAPSHOTS.put(file.getAbsolutePath(), new Snapshot(reread));
             notifyChanged();
         } finally {
             if (staging.exists() && !staging.delete()) FileLog.e(new IOException("wallet staging cleanup"));
@@ -669,7 +697,7 @@ public class GramWalletStorage {
     private static File directory(Context context) { return new File(context.getNoBackupFilesDir(), "gramwallets"); }
     private int now() { return ConnectionsManager.getInstance(currentAccount).getCurrentTime(); }
     private void failed(Exception e) { lastError = e; FileLog.e(e); }
-    private long epoch() { synchronized (LOCK) { Long value = EPOCHS.get(file.getAbsolutePath()); return value == null ? 0 : value; } }
+    private long epoch() { Long value = EPOCHS.get(file.getAbsolutePath()); return value == null ? 0 : value; }
     private void invalidate() {
         EPOCHS.put(file.getAbsolutePath(), epoch() + 1);
         GramWalletStorageAuth.cancel(file.getAbsolutePath());

@@ -31,6 +31,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.WebFile;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
@@ -42,6 +43,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.LocationActivity;
 
+import java.util.List;
 import java.util.Locale;
 
 import app.exteraless.pillstack.PillStackConfig;
@@ -90,9 +92,15 @@ public class WeatherSettingsActivity extends BaseNekoSettingsActivity {
 
     private FrameLayout addressContainer;
     private TextView addressText;
+    private final boolean fromPillStack;
 
     public WeatherSettingsActivity() {
+        this(false);
+    }
+
+    public WeatherSettingsActivity(boolean fromPillStack) {
         super();
+        this.fromPillStack = fromPillStack;
         PillStackConfig.init();
     }
 
@@ -136,6 +144,21 @@ public class WeatherSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public int getSearchGuid() {
+        return 34000;
+    }
+
+    @Override
+    public int getSearchIcon() {
+        return R.drawable.msg_location;
+    }
+
+    @Override
+    public String getSearchPrefix() {
+        return "OEPillWeather";
+    }
+
+    @Override
     protected String getKey() {
         return "pillstackweather";
     }
@@ -144,12 +167,17 @@ public class WeatherSettingsActivity extends BaseNekoSettingsActivity {
     protected void updateRows() {
         super.updateRows();
 
-        pillsRow = addRow("pills");
-        pillsDividerRow = addRow();
+        if (fromPillStack) {
+            pillsRow = -1;
+            pillsDividerRow = -1;
+        } else {
+            pillsRow = addRow("pills");
+            pillsDividerRow = addRow();
+        }
 
-        locationHeaderRow = addRow("weatherLocation");
-        currentLocationRow = addRow("weatherCurrentLocation");
-        customLocationRow = addRow("weatherCustomLocation");
+        locationHeaderRow = addRow("weatherLocationHeader");
+        currentLocationRow = addRow("PillStackWeatherCurrentLocation", "weatherCurrentLocation");
+        customLocationRow = addRow("PillStackWeatherSelectLocation", "weatherCustomLocation");
 
         boolean current = PillStackConfig.useCurrentLocation();
         if (current) {
@@ -162,10 +190,10 @@ public class WeatherSettingsActivity extends BaseNekoSettingsActivity {
         locationInfoRow = addRow();
 
         if (current && !isLocationPermissionGranted()) {
-            permissionRow = addRow("weatherPermission");
+            permissionRow = addRow("PillStackWeatherPermissionGrant", "weatherPermission");
             permissionInfoRow = addRow();
         } else if (current && !isLocationEnabled()) {
-            permissionRow = addRow("weatherLocationServices");
+            permissionRow = addRow("PillStackWeatherServicesEnable", "weatherLocationServices");
             permissionInfoRow = addRow();
         } else {
             permissionRow = -1;
@@ -386,10 +414,23 @@ public class WeatherSettingsActivity extends BaseNekoSettingsActivity {
         updateRowsAndNotify();
     }
 
+    private boolean hasPreviousPillStack() {
+        if (getParentLayout() == null) {
+            return false;
+        }
+        List<BaseFragment> stack = getParentLayout().getFragmentStack();
+        return stack != null && stack.size() >= 2
+                && stack.get(stack.size() - 2) instanceof PillStackSettingsActivity;
+    }
+
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == pillsRow) {
-            presentFragment(new PillStackSettingsActivity());
+        if (pillsRow != -1 && position == pillsRow) {
+            if (hasPreviousPillStack()) {
+                finishFragment();
+            } else {
+                presentFragment(new PillStackSettingsActivity());
+            }
         } else if (position == currentLocationRow) {
             if (!PillStackConfig.useCurrentLocation()) {
                 applyLocationMode(true);
@@ -432,16 +473,16 @@ public class WeatherSettingsActivity extends BaseNekoSettingsActivity {
             if (position == currentLocationRow || position == customLocationRow) {
                 return TYPE_RADIO;
             }
-            if (position == mapPreviewRow) {
+            if (mapPreviewRow != -1 && position == mapPreviewRow) {
                 return TYPE_MAP_PREVIEW;
             }
-            if (position == addressRow) {
+            if (addressRow != -1 && position == addressRow) {
                 return TYPE_ADDRESS;
             }
-            if (position == pillsDividerRow) {
+            if (pillsDividerRow != -1 && position == pillsDividerRow) {
                 return TYPE_SHADOW;
             }
-            if (position == locationInfoRow || position == permissionInfoRow) {
+            if (position == locationInfoRow || (permissionInfoRow != -1 && position == permissionInfoRow)) {
                 return TYPE_INFO_PRIVACY;
             }
             return TYPE_TEXT;

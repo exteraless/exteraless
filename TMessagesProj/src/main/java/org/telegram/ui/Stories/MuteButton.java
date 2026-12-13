@@ -2,6 +2,8 @@ package org.telegram.ui.Stories;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -63,7 +65,9 @@ public class MuteButton extends FrameLayout {
                 final int p = dp(1);
                 progressDrawable.setBounds(p, p, getWidth()-p-p, getHeight()-p-p);
                 progressDrawable.draw(canvas);
-                invalidate();
+                if (getAlpha() > 0f && getVisibility() == View.VISIBLE) {
+                    invalidate();
+                }
             }
         };
         addView(loadingView, LayoutHelper.createFrame(42, 42, Gravity.CENTER));
@@ -96,6 +100,23 @@ public class MuteButton extends FrameLayout {
             loadingViewAnimator.addUpdateListener(a -> {
                 loadingView.setAlpha((float) a.getAnimatedValue());
             });
+            if (connected) {
+                loadingViewAnimator.addListener(new AnimatorListenerAdapter() {
+                    private boolean cancelled;
+
+                    @Override
+                    public void onAnimationCancel(Animator animation) {
+                        cancelled = true;
+                    }
+
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (!cancelled && MuteButton.this.connected) {
+                            loadingView.setVisibility(View.GONE);
+                        }
+                    }
+                });
+            }
             loadingViewAnimator.setDuration(320);
             loadingViewAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
             loadingViewAnimator.start();

@@ -18,7 +18,8 @@ public class NativeInstance {
     private Instance.OnSignalBarsUpdatedListener onSignalBarsUpdatedListener;
     private Instance.OnSignalingDataListener onSignalDataListener;
     private Instance.OnRemoteMediaStateUpdatedListener onRemoteMediaStateUpdatedListener;
-    private long nativePtr;
+    private volatile long nativePtr;
+    private final Object stopLock = new Object();
     private String persistentStateFilePath;
 
     private PayloadCallback payloadCallback;
@@ -184,8 +185,8 @@ public class NativeInstance {
     public native void prepareForStream(boolean isRtpStream);
     public native void resetGroupInstance(boolean set, boolean disconnect);
 
-    private Instance.FinalState finalState;
-    private CountDownLatch stopBarrier;
+    private volatile Instance.FinalState finalState;
+    private volatile CountDownLatch stopBarrier;
     private void onStop(Instance.FinalState state) {
         finalState = state;
         if (stopBarrier != null) {
@@ -194,18 +195,29 @@ public class NativeInstance {
     }
 
     public Instance.FinalState stop() {
-        stopBarrier = new CountDownLatch(1);
-        stopNative();
-        try {
-            stopBarrier.await();
-        } catch (Exception e) {
-            FileLog.e(e);
+        synchronized (stopLock) {
+            if (nativePtr == 0 || isGroup) {
+                return finalState;
+            }
+            CountDownLatch barrier = new CountDownLatch(1);
+            stopBarrier = barrier;
+            stopNative();
+            try {
+                barrier.await();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            return finalState;
         }
-        return finalState;
     }
 
     public void stopGroup() {
-        stopGroupNative();
+        synchronized (stopLock) {
+            if (nativePtr == 0) {
+                return;
+            }
+            stopGroupNative();
+        }
     }
 
     private static native long makeGroupNativeInstance(NativeInstance instance, String persistentStateFilePath, boolean highQuality, long videoCapturer, boolean screencast, boolean noiseSupression, boolean conference, int audioDeviceMode, boolean referenceEngine, String opusDnnWeightsPath, int dredFixedPacketLossPercent, boolean dredReceiveEnabled, short customBitrate);

@@ -242,7 +242,7 @@ public class VoiceLiveController implements DictationRecognizer.Listener, VoiceL
     }
 
     private void prepare() {
-        if (!selfTested) {
+        if (!selfTested && org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) {
             selfTested = true;
             FileLog.d("VoiceLive: resampler self-test (expect 1000Hz≈0dB, 12000Hz<-50dB): " + VoiceLiveResampler.selfTest());
         }
@@ -537,10 +537,15 @@ public class VoiceLiveController implements DictationRecognizer.Listener, VoiceL
                         editView.setLayerType(android.view.View.LAYER_TYPE_NONE, null);
                         return;
                     }
-                    final int k = Math.round(255 * (1f - d));
-                    final android.graphics.Paint lp = new android.graphics.Paint();
-                    lp.setColorFilter(new android.graphics.LightingColorFilter(android.graphics.Color.rgb(k, k, k), 0));
-                    editView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, lp);
+                    final int k = Math.max(0, Math.min(255, Math.round(255 * (1f - d))));
+                    if (editDimPaint == null) editDimPaint = new android.graphics.Paint();
+                    android.graphics.LightingColorFilter filter = EDIT_DIM_FILTERS[k];
+                    if (filter == null) {
+                        filter = new android.graphics.LightingColorFilter(android.graphics.Color.rgb(k, k, k), 0);
+                        EDIT_DIM_FILTERS[k] = filter;
+                    }
+                    editDimPaint.setColorFilter(filter);
+                    editView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, editDimPaint);
                 }
                 @Override public void onMicFade(float a) { host.setFieldMicFade(a); }
                 @Override public void onMicLine(float cy, float k) {
@@ -744,6 +749,8 @@ public class VoiceLiveController implements DictationRecognizer.Listener, VoiceL
     private int editWordsBase; // words already in the edit text; later ones form the live tail
     private int tailStart;
     private float editDim;
+    private android.graphics.Paint editDimPaint;
+    private static final android.graphics.LightingColorFilter[] EDIT_DIM_FILTERS = new android.graphics.LightingColorFilter[256];
     private String lastTail = "";
     private int lastAllSize;
 

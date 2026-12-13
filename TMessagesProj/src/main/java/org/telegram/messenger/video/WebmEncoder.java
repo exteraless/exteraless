@@ -169,21 +169,26 @@ public class WebmEncoder {
 
             photo = BitmapFactory.decodeFile(params.videoPath);
 
-            mediaEntities.addAll(params.mediaEntities);
-            for (int a = 0, N = mediaEntities.size(); a < N; a++) {
-                VideoEditedInfo.MediaEntity entity = mediaEntities.get(a);
-                if (
-                    entity.type == VideoEditedInfo.MediaEntity.TYPE_STICKER ||
-                    entity.type == VideoEditedInfo.MediaEntity.TYPE_PHOTO ||
-                    entity.type == VideoEditedInfo.MediaEntity.TYPE_ROUND
-                ) {
-                    initStickerEntity(entity);
-                } else if (entity.type == VideoEditedInfo.MediaEntity.TYPE_TEXT) {
-                    initTextEntity(entity);
+            try {
+                mediaEntities.addAll(params.mediaEntities);
+                for (int a = 0, N = mediaEntities.size(); a < N; a++) {
+                    VideoEditedInfo.MediaEntity entity = mediaEntities.get(a);
+                    if (
+                        entity.type == VideoEditedInfo.MediaEntity.TYPE_STICKER ||
+                        entity.type == VideoEditedInfo.MediaEntity.TYPE_PHOTO ||
+                        entity.type == VideoEditedInfo.MediaEntity.TYPE_ROUND
+                    ) {
+                        initStickerEntity(entity);
+                    } else if (entity.type == VideoEditedInfo.MediaEntity.TYPE_TEXT) {
+                        initTextEntity(entity);
+                    }
                 }
-            }
 
-            clearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+                clearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+            } catch (Throwable t) {
+                release();
+                throw t;
+            }
         }
 
         public void release() {

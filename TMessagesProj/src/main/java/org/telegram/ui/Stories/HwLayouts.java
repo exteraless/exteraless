@@ -82,6 +82,12 @@ class HwFrameLayout extends FrameLayout {
         }
         super.invalidate(l, t, r, b);
     }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        hwViews.remove(this);
+    }
 }
 
 class HwTextureView extends TextureView {

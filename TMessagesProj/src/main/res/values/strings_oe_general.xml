@@ -5,19 +5,12 @@
 
     <!-- Translate Messages -->
     <string name="OEGeneralTranslateHeader">Translate Messages</string>
-    <string name="OEGeneralTranslateButton">Translate Button</string>
-    <string name="OEGeneralTranslateWholeChat">Translate Whole Chat</string>
-    <string name="OEGeneralTranslationProvider">Translation Provider</string>
-    <string name="OEGeneralTranslationTarget">Target Language</string>
-    <string name="OEGeneralTranslationTargetDefault">App Language</string>
-    <string name="OEGeneralDoNotTranslate">Do Not Translate</string>
-    <string name="OEGeneralTranslateInfo">The \'Translate\' button will appear in the message context menu.</string>
 
     <!-- App Navigation -->
     <string name="OEBottomNavigationModeFloating">Floating</string>
 
     <!-- General -->
-    <string name="OEGeneralSectionHeader">General</string>
+    <string name="OEGeneralSectionHeader">Interface and Formats</string>
     <string name="OEGeneralDisableNumberRounding">Disable Number Rounding</string>
     <string name="OEGeneralDisableNumberRoundingValue">1.23K → 1,234</string>
     <string name="OEGeneralFormatTimeWithSeconds">Format Time with Seconds</string>
@@ -25,39 +18,37 @@
     <string name="OEGeneralRelativeLastSeen">Relative Last Seen</string>
     <string name="OEGeneralInAppVibration">In-App Vibration</string>
     <string name="OEGeneralFilterZalgo">Filter \"Zalgo\"</string>
-    <string name="OEGeneralFilterZalgoInfo">Removes stacked combining marks that break text layout. Example: %1$s</string>
+    <string name="OEGeneralFilterZalgoInfo">Removes stacked symbols that break text layout. Example: %1$s</string>
 
 
     <!-- Download Speed Boost -->
     <string name="OEGeneralSpeedHeader">Download Speed Boost</string>
-    <string name="OEGeneralNetworkSpeedHeader">Network and downloads</string>
     <string name="OEGeneralBackupHeader">Backup</string>
     <string name="OEGeneralSpeedOff">Off</string>
     <string name="OEGeneralSpeedFast">Fast</string>
     <string name="OEGeneralSpeedUltra">Ultra</string>
     <string name="OEGeneralUploadBoost">Upload Speed Boost</string>
-    <string name="OEGeneralSpeedBoostInfo">Ultra Boost can cause problems with your network or battery. Upload Speed Boost uploads files in bigger chunks and increases traffic usage.</string>
+    <string name="OEGeneralSpeedBoostInfo">Ultra increases battery and network load; upload boost may use more data.</string>
 
     <!-- Storage -->
     <string name="OEGeneralStorageHeader">Storage</string>
     <string name="OEGeneralSavePath">Save Path</string>
     <string name="OEGeneralSavePathDefault">Default</string>
     <string name="OEGeneralSavePathHint">Folder name</string>
-    <string name="OEGeneralSavePathInfo">Name of the folder inside Downloads where saved files are placed. Letters, digits, spaces, dot, dash and underscore only.</string>
-    <string name="OEGeneralSavePathInfoFolder">Saved files are placed in Downloads/%1$s. Letters, digits, spaces, dot, dash and underscore only.</string>
+    <string name="OEGeneralSavePathAllowedChars">Letters, digits, spaces, . - _</string>
+    <string name="OEGeneralSavePathInfo">Folder inside Downloads for saved files.</string>
+    <string name="OEGeneralSavePathInfoFolder">Files are saved to Downloads/%1$s.</string>
 
     <!-- Profile -->
     <string name="OEGeneralProfileHeader">Profile</string>
     <string name="OEGeneralHidePhone">Hide Phone Number</string>
     <string name="OEGeneralShowIdAndDc">Show ID and DC</string>
-    <string name="OEGeneralShowIdAndDcInfo">Shows the user or chat ID and the data center number on the profile page.</string>
 
     <!-- Archive -->
     <string name="OEGeneralArchiveHeader">Chat List and Archive</string>
     <string name="OEGeneralHideArchive">Hide Archive Folder</string>
     <string name="OEGeneralArchiveOnPull">Open Archive on Pull-down</string>
     <string name="OEGeneralDisableUnarchiveSwipe">Disable \"Unarchive\" Swipe</string>
-    <string name="OEGeneralDisableUnarchiveSwipeInfo">Swiping left will not remove a chat from the archive.</string>
 
     <!-- Google -->
 
@@ -72,40 +63,40 @@
     <string name="OEGeneralResetSettings">Reset Settings</string>
     <string name="OEGeneralResetSettingsInfo">All settings will be reset to their default values, and the app will restart.</string>
     <string name="OEGeneralResetSettingsDone">exteraless preferences have been reset.</string>
-    <string name="OEGeneralDeleteAccount">Delete Account</string>
     <string name="DeepLFormalityDefault">Tone: as it comes</string>
     <string name="DeepLFormalityInformal">Tone: informal</string>
     <string name="DeepLFormalityFormal">Tone: formal</string>
     <string name="OEGeneralNagramHeader">Extras</string>
     <string name="OEGeneralNagramSettings">NagramX settings</string>
     <string name="OEGeneralAyuMoments">AyuMoments</string>
-    <string name="OEGeneralAyuMomentsInfo">Saving deleted and edited messages, ghost mode and regex filters. The features keep working while they are on, whether or not you open this screen.</string>
     <string name="OEGeneralAyuMomentsDisableAll">Turn off all AyuMoments features</string>
     <string name="OELastActivityFormatted">last activity %1$s</string>
     <string name="OELastActivityDateFormatted">last activity %1$s</string>
-    <string name="OEGeneralNotificationsHeader">Notifications</string>
+    <string name="OEGeneralNotificationsHeader">Notifications and Device</string>
     <string name="OEGeneralPushStatus">Push status</string>
     <string name="OEGeneralPushStatusBlocked">blocked by system</string>
     <string name="OEGeneralPushStatusNoToken">no token</string>
     <string name="OEGeneralPushStatusNotRegistered">not registered</string>
     <string name="OEGeneralPushStatusNothing">nothing received</string>
     <string name="OEGeneralBatteryOptimization">Battery optimization</string>
-    <string name="OEGeneralBatteryOptimizationOn">Enabled — pushes may be delayed</string>
-    <string name="OEGeneralBatteryOptimizationOff">Disabled</string>
+    <string name="OEGeneralBatteryOptimizationOn">Restricted</string>
+    <string name="OEGeneralBatteryOptimizationOff">Unrestricted</string>
     <string name="OEGeneralBatteryOptimizationUnavailable">Battery settings are unavailable on this device</string>
-    <string name="OEGeneralNotificationsInfo">Tap the push status to copy diagnostics to the clipboard — attach it when reporting a notification problem. If battery optimization is enabled, Android may delay or drop pushes while the app is in the background.</string>
+    <string name="OEGeneralNotificationsInfo">Tap Push Status to copy diagnostics. Disable battery optimization if notifications are delayed.</string>
     <string name="OEGeneralGoogleHeader">Google</string>
     <string name="OEGeneralCrashReports">Crash reports</string>
-    <string name="OEGeneralCrashReportsInfo">Sends crash stack traces to Firebase Crashlytics so failures can be fixed without a manual report. Off by default; nothing leaves the device while it is off.</string>
+    <string name="OEGeneralCrashReportsInfo">Send crash reports to Firebase Crashlytics to help fix bugs.</string>
     <string name="OEGeneralContentCapture">Share screen content with Android</string>
-    <string name="OEGeneralContentCaptureInfo">Needed for Pixel Live Translate and system on-screen suggestions. While off, the system does not see chat text and lists scroll smoother.</string>
+    <string name="OEGeneralContentCaptureInfo">For Pixel Live Translate and system suggestions. Turning off improves scrolling.</string>
+    <string name="OEGeneralNoBlurMedia">Disable spoiler blur on media</string>
+    <string name="OEGeneralNoBlurMediaInfo">Also reveals hidden sensitive media.</string>
     <string name="OEGeneralMapsHeader">Maps</string>
-    <string name="OEGeneralUseOsmMapInfo">Draws the location picker and live locations with OpenStreetMap tiles instead of Google Maps. Location previews inside messages still come from Telegram servers.</string>
     <string name="OEGeneralMapProvider">Map provider</string>
     <string name="OEGeneralMapPreview">Location previews</string>
     <string name="OEGeneralMapDriftingFix">Fix map drifting</string>
+    <string name="OEGeneralMapDriftingFixInfo">For mainland China</string>
     <string name="OECrashTitle">exteraless crashed</string>
-    <string name="OEGeneralNetworkHeader">Network</string>
+    <string name="OEGeneralNetworkHeader">Network and Storage</string>
     <string name="OEGeneralDnsOverHttps" translatable="false">DNS over HTTPS</string>
     <string name="OEPrivacyFalseBottom">False Bottom</string>
     <string name="OEPrivacyFalseBottomShowIn">Show in %1$s</string>
@@ -116,11 +107,11 @@
     <string name="AskBeforeOpeningStoryNormal">View</string>
     <string name="GhostScheduledSend">Send as scheduled</string>
     <string name="GhostScheduledSendNotice">While your online status is hidden, messages are sent as scheduled ones 12 seconds later, so you don\'t appear online.</string>
-    <string name="CloudConfigIncludeApiKeys">Save AI keys</string>
-    <string name="CloudConfigIncludeApiKeysDesc">API keys of AI and translation services are uploaded to the cloud too.</string>
+    <string name="CloudConfigIncludeApiKeys">Include API keys</string>
+    <string name="CloudConfigIncludeApiKeysDesc">Sync AI and translation keys.</string>
     <string name="OECloudTitle">Cloud</string>
-    <string name="OECloudHeroTitle">Settings in the cloud</string>
-    <string name="OECloudHeroText">Keep your exteraless settings in Telegram and restore them on any device signed in to this account.</string>
+    <string name="OECloudHeroTitle">Cloud Sync</string>
+    <string name="OECloudHeroText">Sync exteraless settings across your devices via Telegram.</string>
     <string name="OECloudStatus">Status</string>
     <string name="OECloudLocal">This device</string>
     <string name="OECloudRemote">Cloud</string>
@@ -132,14 +123,13 @@
     <string name="OECloudRestore">Restore from cloud</string>
     <string name="OECloudRestoring">Restoring…</string>
     <string name="OECloudRestoreAction">Restore</string>
-    <string name="OECloudRestoreConfirm">Your current settings will be replaced with the cloud copy, then the app restarts.</string>
+    <string name="OECloudRestoreConfirm">Current settings will be replaced with the cloud copy and the app will restart.</string>
     <string name="OECloudClear">Clear cloud</string>
     <string name="OECloudClearing">Clearing…</string>
     <string name="OECloudClearAction">Clear</string>
     <string name="OECloudClearConfirm">The cloud copy will be deleted. Settings on this device stay as they are.</string>
     <string name="OECloudOptions">Options</string>
     <string name="OECloudAutoSync">Auto-sync</string>
-    <string name="OECloudAutoSyncInfo">Upload after every settings change</string>
     <string name="OEAyuSaveReadDate">Save Read Date</string>
     <string name="OEAyuGhostHeader">Ghost</string>
     <string name="OEAyuSavingHeader">Saving</string>
@@ -153,7 +143,6 @@
     <string name="OEAyuForwardLoadingMedia">Loading media</string>
     <string name="OEAyuForwardLoadingCount">Files: %1$d of %2$d</string>
     <string name="OEAyuForwardLoadFailed">Couldn\'t load media for forwarding</string>
-    <string name="OEUpdateAvailable">Update available: %1$s</string>
     <string name="OEUpdateInstall">Update</string>
     <string name="OEUpdateInstallSize">Update (%1$s)</string>
     <string name="OEUpdateLater">Later</string>
@@ -168,7 +157,6 @@
     <string name="OEUpdateTitle">Update available</string>
     <string name="OEUpdateDownloadProgress">%1$s of %2$s</string>
     <string name="OEAyuSaveInArchived">Save in archived chats</string>
-    <string name="OEAyuSaveInArchivedInfo">Deleted and edited messages from chats in the archive are saved too.</string>
     <string name="OEAyuDatabaseExport">Export database</string>
     <string name="OEAyuDatabaseImport">Import database</string>
     <string name="OEAyuDatabaseImportInfo">Deleted and edited messages from this file will be added to the ones already saved. Exports from exteraless and AyuGram are supported. Media from another app may be unavailable.</string>

@@ -1,28 +1,69 @@
 package app.exteraless.links
 
-class UrlCleaner internal constructor(private val rules: List<AdGuardRule>) {
+class UrlCleaner internal constructor(rules: List<AdGuardRule>) {
+
+    private val genericLiterals = HashSet<String>()
+    private val hostRules = HashMap<String, MutableList<AdGuardRule>>()
+    private val fallbackRules = ArrayList<AdGuardRule>()
+
+    init {
+        for (rule in rules) {
+            val m = rule.urlMatcher
+            when {
+                m is UrlMatcher.Host && m.hostRegex == null ->
+                    hostRules.getOrPut(m.host) { ArrayList(2) }.add(rule)
+                rule.domainInclude.isNotEmpty() -> {
+                    for (domain in rule.domainInclude.toSet()) {
+                        hostRules.getOrPut(domain) { ArrayList(2) }.add(rule)
+                    }
+                }
+                m is UrlMatcher.Any && !rule.exception && rule.domainExclude.isEmpty() &&
+                    rule.paramMatcher is ParamMatcher.Literal ->
+                    genericLiterals.add(rule.paramMatcher.name)
+                else -> fallbackRules.add(rule)
+            }
+        }
+        fallbackRules.trimToSize()
+    }
 
     fun clean(url: String): String {
         val parsed = ParsedUrl.parse(url) ?: return url
+        if (!parsed.hadQuery) return url
 
         val host = parsed.host.lowercase()
-        val pathAndQuery = parsed.pathAndQuery
-        val applicable = rules.filter { it.matchesUrl(host, pathAndQuery, url) }
-        if (applicable.isEmpty()) return url
+        val pathAndQuery by lazy(LazyThreadSafetyMode.NONE) { parsed.pathAndQuery }
+        val applicable = ArrayList<AdGuardRule>()
+        var from = 0
+        while (true) {
+            hostRules[if (from == 0) host else host.substring(from)]?.let { candidates ->
+                for (rule in candidates) {
+                    if (rule.matchesUrl(host, pathAndQuery, url)) applicable.add(rule)
+                }
+            }
+            val dot = host.indexOf('.', from)
+            if (dot < 0) break
+            from = dot + 1
+        }
+        for (rule in fallbackRules) {
+            if (rule.matchesUrl(host, pathAndQuery, url)) applicable.add(rule)
+        }
+        if (applicable.isEmpty() && genericLiterals.isEmpty()) return url
         if (applicable.any { it.exception && it.paramMatcher is ParamMatcher.All }) return url
 
         val (exceptions, removals) = applicable.partition { it.exception }
-        if (removals.isEmpty()) return url
 
-        val (dropped, kept) = parsed.params.partition { (k, v) ->
-            removals.any { it.paramMatcher.matches(k, v) } &&
+        val kept = ArrayList<Pair<String, String?>>(parsed.params.size)
+        var droppedAny = false
+        for (param in parsed.params) {
+            val (k, v) = param
+            val remove = (k in genericLiterals || removals.any { it.paramMatcher.matches(k, v) }) &&
                 exceptions.none { it.paramMatcher.matches(k, v) }
+            if (remove) droppedAny = true else kept.add(param)
         }
 
-        val stripDelim = parsed.hadQuery && kept.isEmpty() &&
-            removals.any { it.paramMatcher is ParamMatcher.All }
+        val stripDelim = kept.isEmpty() && removals.any { it.paramMatcher is ParamMatcher.All }
 
-        if (dropped.isEmpty() && !stripDelim) return url
+        if (!droppedAny && !stripDelim) return url
         return parsed.rebuild(kept)
     }
 

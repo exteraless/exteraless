@@ -468,8 +468,15 @@ class AndroidBackend final : public twlite::Backend {
                     const std::string &features, twlite::FontMetrics &out) override {
         auto *e = env();
         auto text = bytes(e, families);
+        if (!text)
+            check(e);
         // OpenType features as `tag=value` pairs (`tnum=1,zero=1`), empty for the font's defaults.
         auto settings = bytes(e, features);
+        if (!settings && e->ExceptionCheck()) {
+            if (text)
+                e->DeleteLocalRef(text);
+            check(e);
+        }
         auto values = static_cast<jfloatArray>(
             e->CallObjectMethod(object_, font_, text, size, weight, jboolean(italic), settings));
         e->DeleteLocalRef(text);
@@ -495,6 +502,8 @@ class AndroidBackend final : public twlite::Backend {
     float text_width(int id, const std::string &value) override {
         auto *e = env();
         auto text = bytes(e, value);
+        if (!text)
+            check(e);
         float result = e->CallFloatMethod(object_, width_, id, text);
         e->DeleteLocalRef(text);
         check(e);
@@ -506,6 +515,8 @@ class AndroidBackend final : public twlite::Backend {
             signal(10, "renderer asked for " + url.substr(0, 160));
         auto *e = env();
         auto text = bytes(e, url);
+        if (!text)
+            check(e);
         auto values = static_cast<jfloatArray>(e->CallObjectMethod(object_, image_, id, text));
         e->DeleteLocalRef(text);
         check(e);
@@ -521,6 +532,8 @@ class AndroidBackend final : public twlite::Backend {
     std::string intl(const std::string &request) {
         auto *e = env();
         auto text = bytes(e, request);
+        if (!text)
+            check(e);
         auto result = static_cast<jbyteArray>(e->CallObjectMethod(object_, intl_, text));
         e->DeleteLocalRef(text);
         check(e);
@@ -532,6 +545,8 @@ class AndroidBackend final : public twlite::Backend {
     void signal(int kind, const std::string &value = {}) {
         auto *e = env();
         auto text = bytes(e, value);
+        if (!text)
+            check(e);
         e->CallVoidMethod(object_, signal_, kind, text);
         e->DeleteLocalRef(text);
         check(e);
@@ -586,6 +601,8 @@ class AndroidBackend final : public twlite::Backend {
     void selectable_text(const std::string &runs) {
         auto *e = env();
         auto text = bytes(e, runs);
+        if (!text)
+            check(e);
         e->CallVoidMethod(object_, text_, text);
         e->DeleteLocalRef(text);
         check(e);
@@ -594,6 +611,8 @@ class AndroidBackend final : public twlite::Backend {
     void layer(int index, int version, const std::string &list) {
         auto *e = env();
         auto text = bytes(e, list);
+        if (!text)
+            check(e);
         e->CallVoidMethod(object_, layer_, index, version, text);
         e->DeleteLocalRef(text);
         check(e);
@@ -602,7 +621,14 @@ class AndroidBackend final : public twlite::Backend {
                 const twlite::BuildStats &stats) {
         auto *e = env();
         auto text = bytes(e, list);
+        if (!text)
+            check(e);
         auto layers = bytes(e, composition);
+        if (!layers && e->ExceptionCheck()) {
+            if (text)
+                e->DeleteLocalRef(text);
+            check(e);
+        }
         e->CallVoidMethod(object_, record_, text, layers, clock, w, h, dpr, float(stats.parse_ms), stats.passes,
                           stats.builds);
         e->DeleteLocalRef(text);

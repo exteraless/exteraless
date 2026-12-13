@@ -2029,7 +2029,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 ArrayList<MessageObject> arr = (ArrayList<MessageObject>) args[2];
                 boolean enc = DialogObject.isEncryptedDialog(did);
                 int loadIndex = did == playlistMergeDialogId ? 1 : 0;
-                if (!arr.isEmpty()) {
+                if (!arr.isEmpty() || Boolean.TRUE.equals(args[5])) {
                     playlistEndReached[loadIndex] = (Boolean) args[5];
                 }
                 int addedCount = 0;
@@ -2961,7 +2961,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             AccountInstance.getInstance(playingMessageObject.currentAccount).getMediaDataController().loadMedia(playingMessageObject.getDialogId(), 50, playlistMaxId[0], 0, MediaDataController.MEDIA_MUSIC, playlistTopicId, 1, playlistClassGuid, 0, null, null);
         } else if (playlistMergeDialogId != 0 && !playlistEndReached[1]) {
             loadingPlaylist = true;
-            AccountInstance.getInstance(playingMessageObject.currentAccount).getMediaDataController().loadMedia(playlistMergeDialogId, 50, playlistMaxId[0], 0, MediaDataController.MEDIA_MUSIC, 0, 1, playlistClassGuid, 0, null, null);
+            AccountInstance.getInstance(playingMessageObject.currentAccount).getMediaDataController().loadMedia(playlistMergeDialogId, 50, playlistMaxId[1], 0, MediaDataController.MEDIA_MUSIC, 0, 1, playlistClassGuid, 0, null, null);
         }
     }
 

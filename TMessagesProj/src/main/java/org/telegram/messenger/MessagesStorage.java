@@ -12216,15 +12216,15 @@ public class MessagesStorage extends BaseController {
         if (userIds == null || userIds.isEmpty() || result == null) {
             return;
         }
-        if (userIds.size() > 50) {
-            for (int i = 0; i < userIds.size(); ++i) {
-                long userId = userIds.get(i);
-                TLRPC.User user = getMessagesController().getUser(userId);
-                if (user != null) {
-                    result.add(user);
-                    userIds.remove(i);
-                    i--;
-                }
+        final boolean shouldPutUnknown = putUnknown && userIds.size() > 50;
+        final MessagesController messagesController = getMessagesController();
+        for (int i = 0; i < userIds.size(); ++i) {
+            long userId = userIds.get(i);
+            TLRPC.User user = messagesController.getUser(userId);
+            if (user != null && !user.min) {
+                result.add(user);
+                userIds.remove(i);
+                i--;
             }
         }
         if (!userIds.isEmpty()) {
@@ -12240,8 +12240,8 @@ public class MessagesStorage extends BaseController {
                                 user.status.expires = cursor.intValue(1);
                             }
                             result.add(user);
-                            if (userIds.size() > 50 && putUnknown) {
-                                getMessagesController().putUser(user, true, false);
+                            if (shouldPutUnknown) {
+                                messagesController.putUser(user, true, false);
                             }
                         }
                     }
@@ -12257,15 +12257,14 @@ public class MessagesStorage extends BaseController {
         if (userIds == null || userIds.isEmpty() || result == null) {
             return;
         }
-        if (userIds.size() > 50) {
-            Iterator<Long> iterator = userIds.iterator();
-            while (iterator.hasNext()) {
-                Long userId = iterator.next();
-                TLRPC.User user = getMessagesController().getUser(userId);
-                if (user != null) {
-                    result.add(user);
-                    iterator.remove();
-                }
+        final MessagesController messagesController = getMessagesController();
+        Iterator<Long> iterator = userIds.iterator();
+        while (iterator.hasNext()) {
+            Long userId = iterator.next();
+            TLRPC.User user = messagesController.getUser(userId);
+            if (user != null && !user.min) {
+                result.add(user);
+                iterator.remove();
             }
         }
         if (!userIds.isEmpty()) {

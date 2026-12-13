@@ -50,6 +50,9 @@ public class VideoPlayerCaptions {
         int getCaptionsViewIndex();
         /** {@link #isAvailable} or {@link #isActive} changed: the menu item shows it. */
         void onCaptionsStateChanged();
+        default boolean isVideoPlaying() {
+            return true;
+        }
     }
 
     private static final String PREF = "asr_video_captions";
@@ -73,14 +76,33 @@ public class VideoPlayerCaptions {
     private ArrayList<StoryCaptions.Segment> segments;
     private StoryCaptions.Segment current;
     private boolean shown;
+    private long lastTickMs = -1;
+    private float lastTickBottom = Float.NaN;
+    private int lastTickHeight = -1;
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             if (!active || textView == null || !textView.isAttachedToWindow()) return;
+            final long ms = host.getVideoPosition();
+            final float bottom = host.getCaptionsBottom();
+            final int height = textView.getHeight();
+            if (!host.isVideoPlaying() && ms == lastTickMs && bottom == lastTickBottom && height == lastTickHeight) {
+                textView.postDelayed(this, 200);
+                return;
+            }
+            lastTickMs = ms;
+            lastTickBottom = bottom;
+            lastTickHeight = height;
             update();
             textView.postOnAnimation(this);
         }
     };
+
+    private void resetTick() {
+        lastTickMs = -1;
+        lastTickBottom = Float.NaN;
+        lastTickHeight = -1;
+    }
 
     public VideoPlayerCaptions(Host host) {
         this.host = host;
@@ -162,7 +184,10 @@ public class VideoPlayerCaptions {
 
             @Override
             public void onSegments(ArrayList<StoryCaptions.Segment> list, boolean done) {
-                if (captions == engine) segments = list;
+                if (captions == engine) {
+                    segments = list;
+                    resetTick();
+                }
             }
 
             @Override
@@ -172,6 +197,7 @@ public class VideoPlayerCaptions {
                 host.onCaptionsStateChanged();
             }
         });
+        resetTick();
         textView.removeCallbacks(tick);
         textView.postOnAnimation(tick);
     }

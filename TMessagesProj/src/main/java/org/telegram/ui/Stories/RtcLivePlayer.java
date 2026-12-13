@@ -101,7 +101,7 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
         });
     }
 
-    private NativeInstance instance;
+    private volatile NativeInstance instance;
 
     private final VoIPService.ProxyVideoSink instanceSink;
     private boolean isFront;
@@ -180,25 +180,29 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
 
     @Override
     protected void onJoined(TLRPC.TL_dataJSON params, boolean isRtmpStream) {
+        final NativeInstance joinedInstance = instance;
+        AndroidUtilities.runOnUIThread(() -> {
+            if (destroyed || instance == null || instance != joinedInstance) return;
+            onJoinedOnUi(joinedInstance, params, isRtmpStream);
+        });
+    }
+
+    private void onJoinedOnUi(NativeInstance joinedInstance, TLRPC.TL_dataJSON params, boolean isRtmpStream) {
         final boolean isChannelStreaming;
         if (params != null && !params.data.startsWith("{\"stream\":true")) {
             isChannelStreaming = false;
-            if (instance != null) {
-                instance.setJoinResponsePayload(params.data);
-            }
+            joinedInstance.setJoinResponsePayload(params.data);
         } else {
             isChannelStreaming = !isRtmpStream;
-            if (instance != null) {
-                instance.prepareForStream(isRtmpStream);
-            }
+            joinedInstance.prepareForStream(isRtmpStream);
         }
         if (outgoing) {
-            instance.setMuteMicrophone(isMuted);
-            instance.activateVideoCapturer(recordingVideoCapturer);
-            instance.setupOutgoingVideoCreated(recordingVideoCapturer);
+            joinedInstance.setMuteMicrophone(isMuted);
+            joinedInstance.activateVideoCapturer(recordingVideoCapturer);
+            joinedInstance.setupOutgoingVideoCreated(recordingVideoCapturer);
         } else if (isRtmpStream) {
             // the stream's player runs without the engine; after a rejoin it goes on
-            AndroidUtilities.runOnUIThread(this::startRtmpStreamPlayer);
+            startRtmpStreamPlayer();
         } else if (!broadcastListenerRejoining) {
             // (a rejoin keeps the engine and the outputs it already has)
             if (participant == null) {
@@ -212,34 +216,34 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
                         MessagesController.getInstance(currentAccount).putUsers(r.users, false);
                         MessagesController.getInstance(currentAccount).putChats(r.chats, false);
 
-                        if (instance == null || destroyed) {
-                            return;
-                        }
-                        for (int i = 0; i < r.participants.size(); ++i) {
-                            if (DialogObject.getPeerDialogId(r.participants.get(i).peer) == dialogId) {
-                                participant = r.participants.get(i);
-                                break;
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (destroyed || instance == null || instance != joinedInstance) {
+                                return;
                             }
-                        }
+                            for (int i = 0; i < r.participants.size(); ++i) {
+                                if (DialogObject.getPeerDialogId(r.participants.get(i).peer) == dialogId) {
+                                    participant = r.participants.get(i);
+                                    break;
+                                }
+                            }
 
-                        if (participant != null && participant.video != null) {
-                            instance.addIncomingVideoOutput(
-                                QUALITY,
-                                participant.video.endpoint,
-                                pushSources(createSsrcGroups(participant.video)),
-                                instanceSink,
-                                DialogObject.getPeerDialogId(participant.peer)
-                            );
-                            setWatchedEndpoint(participant.video.endpoint);
-                        } else {
-                            AndroidUtilities.runOnUIThread(() -> {
+                            if (participant != null && participant.video != null) {
+                                joinedInstance.addIncomingVideoOutput(
+                                    QUALITY,
+                                    participant.video.endpoint,
+                                    pushSources(createSsrcGroups(participant.video)),
+                                    instanceSink,
+                                    DialogObject.getPeerDialogId(participant.peer)
+                                );
+                                setWatchedEndpoint(participant.video.endpoint);
+                            } else {
                                 setEmptyStream(true);
-                            });
-                        }
+                            }
+                        });
                     }
                 });
             } else if (participant.video != null) {
-                instance.addIncomingVideoOutput(
+                joinedInstance.addIncomingVideoOutput(
                     QUALITY,
                     participant.video.endpoint,
                     pushSources(createSsrcGroups(participant.video)),
@@ -248,9 +252,7 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
                 );
                 setWatchedEndpoint(participant.video.endpoint);
             } else {
-                AndroidUtilities.runOnUIThread(() -> {
-                    setEmptyStream(true);
-                });
+                setEmptyStream(true);
             }
         }
     }
@@ -279,7 +281,8 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
 
                 },
                 (taskPtr, unknown) -> {
-                    if (instance == null) {
+                    final NativeInstance requestInstance = instance;
+                    if (requestInstance == null || destroyed) {
                         return;
                     }
 
@@ -295,9 +298,6 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
                             MessagesController.getInstance(currentAccount).putUsers(r.users, false);
                             MessagesController.getInstance(currentAccount).putChats(r.chats, false);
 
-                            if (instance == null) {
-                                return;
-                            }
                             final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
                             final ArrayList<VoIPService.RequestedParticipant> loaded = new ArrayList<>();
                             for (int i = 0; i < unknown.length; ++i) {
@@ -311,7 +311,12 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
                                 }
                             }
 
-                            instance.onMediaDescriptionAvailable(taskPtr, loaded.toArray(new VoIPService.RequestedParticipant[0]));
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (destroyed || instance == null || instance != requestInstance) {
+                                    return;
+                                }
+                                requestInstance.onMediaDescriptionAvailable(taskPtr, loaded.toArray(new VoIPService.RequestedParticipant[0]));
+                            });
                         }
                     });
                 },

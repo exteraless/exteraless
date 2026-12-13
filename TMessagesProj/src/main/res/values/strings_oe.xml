@@ -2,17 +2,19 @@
 <!-- Строки фич, перенесённых из exteraGram. -->
 <resources>
     <string name="OpenExtera" translatable="false">exteraless</string>
-    <string name="OpenExteraInfo">Make the client truly yours</string>
+    <string name="OpenExteraInfo">Fine-tune your Telegram</string>
 
 
-    <string name="OpenExteraChats">Chats</string>
+    <string name="OpenExteraChats">Chats and Media</string>
     <string name="AddCommaAfterMention">Add Comma after Mention</string>
 
 
     <string name="OpenExteraCategories">Categories</string>
     <string name="OpenExteraGeneral">General</string>
     <string name="OpenExteraAppearance">Appearance</string>
-    <string name="OpenExteraOther">Other</string>
+    <string name="OpenExteraPrivacy">Privacy and AyuMoments</string>
+    <string name="OpenExteraAiAndTranslate">AI and Translation</string>
+    <string name="OpenExteraOther">Data and Diagnostics</string>
 
     <string name="OpenExteraLinks">Links</string>
     <string name="OpenExteraSource">Source Code</string>
@@ -39,23 +41,6 @@
     <string name="AppIconPlus" translatable="false">Plus</string>
     <string name="AppIconsSelect">Select</string>
     <string name="AppIconsKeep">Keep this one</string>
-    <string name="AppIconInfoExteraless"><!-- сюда подпись --></string>
-    <string name="AppIconInfoBlueprint"><!-- сюда подпись --></string>
-    <string name="AppIconInfoRed"><!-- сюда подпись --></string>
-    <string name="AppIconInfoNya"><!-- сюда подпись --></string>
-    <string name="AppIconInfoAyu"><!-- сюда подпись --></string>
-    <string name="AppIconInfoQuack"><!-- сюда подпись --></string>
-    <string name="AppIconInfoGo"><!-- сюда подпись --></string>
-    <string name="AppIconInfoHand"><!-- сюда подпись --></string>
-    <string name="AppIconInfoMono"><!-- сюда подпись --></string>
-    <string name="AppIconInfoNothing"><!-- сюда подпись --></string>
-    <string name="AppIconInfoPlus"><!-- сюда подпись --></string>
-    <string name="AppIconInfoTelegram"><!-- сюда подпись --></string>
-    <string name="AppIconInfoVintage"><!-- сюда подпись --></string>
-    <string name="AppIconInfoAqua"><!-- сюда подпись --></string>
-    <string name="AppIconInfoPremium"><!-- сюда подпись --></string>
-    <string name="AppIconInfoTurbo"><!-- сюда подпись --></string>
-    <string name="AppIconInfoNox"><!-- сюда подпись --></string>
     <string name="OpenExteraPreferences">exteraless Preferences</string>
     <string name="OEDownloadEmojiPacks">Download emoji packs</string>
 
@@ -92,4 +77,5 @@
     <string name="OEProfileJoinedChannel">You subscribed to **%1$s** on %2$s</string>
     <string name="OEProfileChatCreated">**%1$s** was created on %2$s</string>
     <string name="OEProfileJoinDateUnknown">Join date is unavailable</string>
+    <string name="EditAndForward">Edit and Forward</string>
 </resources>

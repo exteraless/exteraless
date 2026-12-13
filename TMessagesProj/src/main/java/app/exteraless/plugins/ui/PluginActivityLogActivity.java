@@ -55,9 +55,9 @@ import app.exteraless.plugins.PythonPluginsEngine;
  */
 public class PluginActivityLogActivity extends BaseFragment {
 
-    private static final int ID_CLEAR = 1;
     private static final int MENU_SEARCH = 2;
     private static final int MENU_EXPORT = 3;
+    private static final int MENU_CLEAR = 4;
     private static final int MAX_SEARCH_ROWS = 500;
     /** id строк журнала: база плюс порядковый номер записи. */
     private static final int ID_ENTRY_BASE = 100;
@@ -96,6 +96,8 @@ public class PluginActivityLogActivity extends BaseFragment {
                     finishFragment();
                 } else if (id == MENU_EXPORT) {
                     exportJournal();
+                } else if (id == MENU_CLEAR) {
+                    clearJournal();
                 }
             }
         });
@@ -119,6 +121,7 @@ public class PluginActivityLogActivity extends BaseFragment {
         search.setSearchFieldHint(getString(R.string.Search));
         ActionBarMenuItem other = menu.addItem(0, R.drawable.ic_ab_other);
         other.addSubItem(MENU_EXPORT, R.drawable.msg_shareout, getString(R.string.PluginActivityExport));
+        other.addSubItem(MENU_CLEAR, R.drawable.msg_delete, getString(R.string.PluginActivityClear));
 
         FrameLayout contentView = new FrameLayout(context);
         contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
@@ -159,30 +162,30 @@ public class PluginActivityLogActivity extends BaseFragment {
             return;
         }
 
-        items.add(UItem.asHeader(getString(R.string.PluginActivityProfile)));
-        Map<String, int[]> profile = collectProfile(entries);
-        if (profile.isEmpty()) {
+        if (entries.isEmpty()) {
             items.add(UItem.asShadow(getString(R.string.PluginActivityNothing)));
-        } else {
+            return;
+        }
+
+        Map<String, int[]> profile = collectProfile(entries);
+        if (!profile.isEmpty()) {
+            items.add(UItem.asHeader(getString(R.string.PluginActivityProfile)));
             for (Map.Entry<String, int[]> row : profile.entrySet()) {
                 int allowed = row.getValue()[0];
                 int denied = row.getValue()[1];
                 CharSequence value = denied == 0
                         ? String.valueOf(allowed)
                         : LocaleController.formatString(R.string.PluginActivityCounts, allowed, denied);
-                items.add(UItem.asButton(0, categoryTitle(row.getKey()), value));
+                items.add(UItem.asSettingsCell(0, categoryTitle(row.getKey()), value).setEnabled(false));
             }
-            items.add(UItem.asShadow(getString(R.string.PluginActivityProfileInfo)));
+            items.add(UItem.asShadow(null));
         }
 
         items.add(UItem.asHeader(getString(R.string.PluginActivityRecent)));
-        if (entries.isEmpty()) {
-            items.add(UItem.asShadow(getString(R.string.PluginActivityNothing)));
-        } else {
+        if (!entries.isEmpty()) {
             int from = Math.max(0, entries.size() - MAX_ROWS);
             CharSequence previousTitle = null;
             int repeats = 0;
-            int lastIndex = -1;
             for (int i = entries.size() - 1; i >= from; i--) {
                 PluginAuditJournal.Entry entry = entries.get(i);
                 CharSequence title = describe(entry);
@@ -198,7 +201,6 @@ public class PluginActivityLogActivity extends BaseFragment {
                 }
                 previousTitle = title;
                 repeats = Math.max(1, entry.count);
-                lastIndex = i;
                 UItem row = UItem.asButton(ID_ENTRY_BASE + i, title, countAndTime(repeats, entry.ts));
                 if (!entry.allowed) {
                     row.red();
@@ -211,7 +213,6 @@ public class PluginActivityLogActivity extends BaseFragment {
             }
         }
 
-        items.add(UItem.asButton(ID_CLEAR, getString(R.string.PluginActivityClear)).red());
         items.add(UItem.asShadow(getString(R.string.PluginActivityInfo)));
     }
 
@@ -418,6 +419,17 @@ public class PluginActivityLogActivity extends BaseFragment {
         return true;
     }
 
+    private void clearJournal() {
+        expanded.clear();
+        PythonPluginsEngine.getInstance().forgetAudit(pluginId);
+        if (listView != null) {
+            listView.adapter.update(true);
+        }
+        BulletinFactory.of(this)
+                .createSimpleBulletin(R.raw.done, getString(R.string.PluginActivityCleared))
+                .show();
+    }
+
     private void onItemClick(UItem item, View view, int position, float x, float y) {
         if (item.id >= ID_ENTRY_BASE) {
             int index = item.id - ID_ENTRY_BASE;
@@ -427,17 +439,6 @@ public class PluginActivityLogActivity extends BaseFragment {
             if (listView != null) {
                 listView.adapter.update(true);
             }
-            return;
         }
-        if (item.id != ID_CLEAR) {
-            return;
-        }
-        PythonPluginsEngine.getInstance().forgetAudit(pluginId);
-        if (listView != null) {
-            listView.adapter.update(true);
-        }
-        BulletinFactory.of(this)
-                .createSimpleBulletin(R.raw.done, getString(R.string.PluginActivityCleared))
-                .show();
     }
 }

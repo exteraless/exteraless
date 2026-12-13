@@ -237,7 +237,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     private boolean mixedPlayWhenReady;
 
     private VideoPlayerDelegate delegate;
-    private AudioVisualizerDelegate audioVisualizerDelegate;
+    private volatile AudioVisualizerDelegate audioVisualizerDelegate;
     private int lastReportedPlaybackState;
     private boolean lastReportedPlayWhenReady;
 
@@ -2117,11 +2117,11 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
         @Override
         public void handleBuffer(ByteBuffer buffer) {
-            if (audioVisualizerDelegate == null) {
+            final AudioVisualizerDelegate visualizerDelegate = audioVisualizerDelegate;
+            if (visualizerDelegate == null) {
                 return;
             }
             if (buffer == AudioProcessor.EMPTY_BUFFER || !mixedPlayWhenReady) {
-                final AudioVisualizerDelegate visualizerDelegate = audioVisualizerDelegate;
                 audioUpdateHandler.postDelayed(() -> {
                     audioUpdateHandler.removeCallbacksAndMessages(null);
                     visualizerDelegate.onVisualizerUpdate(false, true, null);
@@ -2129,7 +2129,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 return;
             }
 
-            if (!audioVisualizerDelegate.needUpdate()) {
+            if (!visualizerDelegate.needUpdate()) {
                 return;
             }
 
@@ -2141,7 +2141,6 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
             if (len > MAX_BUFFER_SIZE) {
                 byteBuffer.rewind();
                 position = 0;
-                final AudioVisualizerDelegate visualizerDelegate = audioVisualizerDelegate;
                 audioUpdateHandler.post(() -> {
                     audioUpdateHandler.removeCallbacksAndMessages(null);
                     visualizerDelegate.onVisualizerUpdate(false, true, null);
@@ -2160,7 +2159,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
             }
             position += len;
 
-            if (position >= BUFFER_SIZE) {
+            if (position >= BUFFER_SIZE * 2) {
                 len = BUFFER_SIZE;
                 byteBuffer.position(0);
                 for (int i = 0; i < len; i++) {
@@ -2210,7 +2209,6 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
                 lastUpdateTime = SystemClock.elapsedRealtime();
 
-                final AudioVisualizerDelegate visualizerDelegate = audioVisualizerDelegate;
                 audioUpdateHandler.postDelayed(() -> visualizerDelegate.onVisualizerUpdate(true, true, partsAmplitude), 130);
             }
         }

@@ -152,15 +152,54 @@ public class LatexInliner {
             return "";
         }
         ensureInit();
+        return inlineLatex(source, 0);
+    }
+
+    private static final int MAX_DEPTH = 64;
+
+    private static String inlineLatex(String source, int depth) {
+        if (source == null || source.isEmpty()) {
+            return "";
+        }
         source = source.trim();
-        return process(source, new int[]{0}, false);
+        return process(source, new int[]{0}, false, depth);
+    }
+
+    private static void skipGroup(String s, int[] pos) {
+        int nesting = 1;
+        while (pos[0] < s.length() && nesting > 0) {
+            final char c = s.charAt(pos[0]++);
+            if (c == '\\') {
+                if (pos[0] < s.length()) {
+                    pos[0]++;
+                }
+            } else if (c == '{') {
+                nesting++;
+            } else if (c == '}') {
+                nesting--;
+            }
+        }
+    }
+
+    private static void skipCommand(String s, int[] pos) {
+        pos[0]++;
+        if (pos[0] >= s.length()) {
+            return;
+        }
+        if (!Character.isLetter(s.charAt(pos[0]))) {
+            pos[0]++;
+            return;
+        }
+        while (pos[0] < s.length() && Character.isLetter(s.charAt(pos[0]))) {
+            pos[0]++;
+        }
     }
 
     /**
      * Processes the source starting at pos[0]. When stopAtBrace is true, stops
      * (and consumes) at the matching closing brace; otherwise runs to end.
      */
-    private static String process(String s, int[] pos, boolean stopAtBrace) {
+    private static String process(String s, int[] pos, boolean stopAtBrace, int depth) {
         final StringBuilder out = new StringBuilder();
         while (pos[0] < s.length()) {
             char c = s.charAt(pos[0]);
@@ -174,21 +213,25 @@ public class LatexInliner {
             }
             if (c == '{') {
                 pos[0]++;
-                out.append(process(s, pos, true));
+                if (depth >= MAX_DEPTH) {
+                    skipGroup(s, pos);
+                } else {
+                    out.append(process(s, pos, true, depth + 1));
+                }
                 continue;
             }
             if (c == '\\') {
-                out.append(readCommand(s, pos));
+                out.append(readCommand(s, pos, depth + 1));
                 continue;
             }
             if (c == '^') {
                 pos[0]++;
-                out.append(applyScript(readArgument(s, pos), true));
+                out.append(applyScript(readArgument(s, pos, depth + 1), true));
                 continue;
             }
             if (c == '_') {
                 pos[0]++;
-                out.append(applyScript(readArgument(s, pos), false));
+                out.append(applyScript(readArgument(s, pos, depth + 1), false));
                 continue;
             }
             if (c == '&' || c == '~') { // alignment tab / nbsp
@@ -203,26 +246,41 @@ public class LatexInliner {
     }
 
     /** Reads one argument: a {group}, a \command, or a single character. */
-    private static String readArgument(String s, int[] pos) {
+    private static String readArgument(String s, int[] pos, int depth) {
         // skip whitespace
         while (pos[0] < s.length() && s.charAt(pos[0]) == ' ') pos[0]++;
         if (pos[0] >= s.length()) {
             return "";
         }
         char c = s.charAt(pos[0]);
+        if (depth >= MAX_DEPTH) {
+            if (c == '{') {
+                pos[0]++;
+                skipGroup(s, pos);
+            } else if (c == '\\') {
+                skipCommand(s, pos);
+            } else {
+                pos[0]++;
+            }
+            return "";
+        }
         if (c == '{') {
             pos[0]++;
-            return process(s, pos, true);
+            return process(s, pos, true, depth + 1);
         }
         if (c == '\\') {
-            return readCommand(s, pos);
+            return readCommand(s, pos, depth + 1);
         }
         pos[0]++;
         return String.valueOf(c);
     }
 
     /** At a backslash. Reads the command name and returns its inlined form. */
-    private static String readCommand(String s, int[] pos) {
+    private static String readCommand(String s, int[] pos, int depth) {
+        if (depth >= MAX_DEPTH) {
+            skipCommand(s, pos);
+            return "";
+        }
         pos[0]++; // skip '\'
         if (pos[0] >= s.length()) {
             return "";
@@ -246,8 +304,8 @@ public class LatexInliner {
             case "frac":
             case "dfrac":
             case "tfrac": {
-                String a = readArgument(s, pos);
-                String b = readArgument(s, pos);
+                String a = readArgument(s, pos, depth + 1);
+                String b = readArgument(s, pos, depth + 1);
                 return wrapIfNeeded(a) + "/" + wrapIfNeeded(b);
             }
             case "sqrt": {
@@ -257,33 +315,33 @@ public class LatexInliner {
                 if (pos[0] < s.length() && s.charAt(pos[0]) == '[') {
                     int close = s.indexOf(']', pos[0]);
                     if (close > 0) {
-                        index = inlineLatex(s.substring(pos[0] + 1, close));
+                        index = inlineLatex(s.substring(pos[0] + 1, close), depth + 1);
                         pos[0] = close + 1;
                     }
                 }
-                String radicand = readArgument(s, pos);
+                String radicand = readArgument(s, pos, depth + 1);
                 String prefix = index != null ? superscriptOrRaw(index) : "";
                 return prefix + "√" + wrapIfNeeded(radicand);
             }
             case "overline":
             case "bar":
-                return readArgument(s, pos); // best-effort: drop the bar
+                return readArgument(s, pos, depth + 1); // best-effort: drop the bar
             case "hat":
-                return readArgument(s, pos) + "̂"; // combining circumflex
+                return readArgument(s, pos, depth + 1) + "̂"; // combining circumflex
             case "vec":
-                return readArgument(s, pos) + "⃗"; // combining right arrow
+                return readArgument(s, pos, depth + 1) + "⃗"; // combining right arrow
             case "dot":
-                return readArgument(s, pos) + "̇";
+                return readArgument(s, pos, depth + 1) + "̇";
             case "tilde":
-                return readArgument(s, pos) + "̃";
+                return readArgument(s, pos, depth + 1) + "̃";
             case "begin":
             case "end":
                 // consume the environment name argument and drop it
-                readArgument(s, pos);
+                readArgument(s, pos, depth + 1);
                 return "";
             case "mathbb": {
                 // blackboard-bold: map the letters that have a single Unicode codepoint
-                String arg = readArgument(s, pos);
+                String arg = readArgument(s, pos, depth + 1);
                 StringBuilder bb = new StringBuilder();
                 for (int i = 0; i < arg.length(); i++) {
                     char ch = arg.charAt(i);
@@ -297,7 +355,7 @@ public class LatexInliner {
         if (KEEP_CONTENT.contains(name)) {
             // \left( \right) etc. take the next single token literally;
             // \text{...} takes a group. readArgument handles both.
-            return readArgument(s, pos);
+            return readArgument(s, pos, depth + 1);
         }
         if (FUNCTIONS.contains(name)) {
             return name;

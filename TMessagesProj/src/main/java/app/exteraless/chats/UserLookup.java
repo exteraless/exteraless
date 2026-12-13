@@ -1,9 +1,11 @@
 package app.exteraless.chats;
 
+import android.app.Activity;
 import android.content.Context;
 import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
@@ -277,6 +279,11 @@ public final class UserLookup {
                 if (cancelled) {
                     return;
                 }
+                if (!isContextAlive()) {
+                    cancelled = true;
+                    dismissProgress();
+                    return;
+                }
                 if (needsStart && attempt == 0) {
                     dismissProgress();
                     askToStart();
@@ -291,8 +298,13 @@ public final class UserLookup {
             });
         }
 
+        private boolean isContextAlive() {
+            Activity activity = AndroidUtilities.findActivity(context);
+            return activity == null || !activity.isFinishing() && !activity.isDestroyed();
+        }
+
         private void showProgress(long delay) {
-            if (progress != null) {
+            if (progress != null || !isContextAlive()) {
                 return;
             }
             progress = new AlertDialog(context, AlertDialog.ALERT_TYPE_SPINNER, resourcesProvider);
@@ -311,12 +323,20 @@ public final class UserLookup {
 
         private void dismissProgress() {
             if (progress != null) {
-                progress.dismiss();
+                AlertDialog dialog = progress;
                 progress = null;
+                try {
+                    dialog.dismiss();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
             }
         }
 
         private void askToStart() {
+            if (!isContextAlive()) {
+                return;
+            }
             new AlertDialog.Builder(context, resourcesProvider)
                     .setTitle(LocaleController.getString(R.string.OEUserLookupTitle))
                     .setMessage(AndroidUtilities.replaceTags(LocaleController.getString(R.string.OEUserLookupStart)))
@@ -326,6 +346,9 @@ public final class UserLookup {
         }
 
         private void startBot() {
+            if (!isContextAlive()) {
+                return;
+            }
             MessagesController controller = MessagesController.getInstance(account);
             TLObject bot = controller.getUserOrChat(BOT_USERNAME);
             if (!(bot instanceof TLRPC.User)) {

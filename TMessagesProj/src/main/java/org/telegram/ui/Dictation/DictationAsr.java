@@ -48,7 +48,9 @@ public final class DictationAsr {
         private volatile long handle;
         private int users;                                     // sessions / transcriptions running on `handle`
         private final ArrayList<Long> retired = new ArrayList<>(); // replaced handles still in use
-        private boolean loadStarted, downloading;
+        private volatile boolean loadStarted, downloading;
+        private int generation;
+        private boolean releasePending;
         private volatile float progress;
         private final ArrayList<Ready> waiting = new ArrayList<>();
         private final java.util.HashSet<String> requestedLangs = new java.util.HashSet<>();
@@ -148,6 +150,7 @@ public final class DictationAsr {
     /** The server's list (or the downloaded files) changed: the models again, the ones there kept (loaded, downloading). */
     static synchronized void rebuildModels() {
         modelsBuilt = true;
+        invalidateFiles();
         final Model[] old = modelArray;
         final ArrayList<Model> out = new ArrayList<>();
         final ArrayList<String[]> local = new ArrayList<>(); // downloaded files' codes, by their names
@@ -214,6 +217,47 @@ public final class DictationAsr {
         for (Model m : out) java.util.Collections.addAll(langs, m.langs);
         modelArray = out.toArray(new Model[0]);
         languageArray = langs.toArray(new String[0]);
+        for (Model m : old) {
+            if (!out.contains(m)) retire(m);
+        }
+    }
+
+    private static void retire(Model m) {
+        final long h;
+        synchronized (m) {
+            m.generation++;
+            m.loadStarted = false;
+            h = m.handle;
+            m.handle = 0;
+            if (h != 0 && m.users > 0) {
+                m.retired.add(h);
+                return;
+            }
+        }
+        if (h != 0) executor.execute(() -> nativeFree(h));
+    }
+
+    public static void releaseLoaded() {
+        final Model[] loaded = modelArray;
+        if (loaded.length == 0) return;
+        executor.execute(() -> {
+            for (Model m : loaded) {
+                long h = 0;
+                synchronized (m) {
+                    if (m.handle == 0) continue;
+                    if (m.users > 0 || !m.waiting.isEmpty()) {
+                        m.releasePending = m.users > 0;
+                        continue;
+                    }
+                    h = m.handle;
+                    m.handle = 0;
+                    m.loadStarted = false;
+                    m.releasePending = false;
+                }
+                nativeFree(h);
+                FileLog.d("Dictation: tinyasr: " + m.name + " released");
+            }
+        });
     }
 
     private static void addModel(ArrayList<Model> out, Model[] old, String[] nameCodes, String[] tags, long bytes) {
@@ -468,6 +512,7 @@ public final class DictationAsr {
     }
 
     private static void changed() {
+        invalidateFiles();
         AndroidUtilities.runOnUIThread(() -> {
             for (Runnable r : new ArrayList<>(listeners)) r.run();
         });
@@ -487,7 +532,22 @@ public final class DictationAsr {
     }
 
     public static boolean isDownloaded(Model m) {
-        return m != null && new File(dir(), m.file()).exists() && new File(dir(), VAD_FILE).exists();
+        return m != null && fileExists(m.file()) && fileExists(VAD_FILE);
+    }
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, Boolean> existingFiles = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean fileExists(String name) {
+        Boolean known = existingFiles.get(name);
+        if (known == null) {
+            known = new File(dir(), name).exists();
+            existingFiles.put(name, known);
+        }
+        return known;
+    }
+
+    static void invalidateFiles() {
+        existingFiles.clear();
     }
 
     public static boolean isDownloading(Model m) {
@@ -670,36 +730,43 @@ public final class DictationAsr {
 
     /** Removes the downloaded files (models in use are freed once nothing runs on them). */
     public static void deleteAll() {
+        final ArrayList<Long> free = new ArrayList<>();
         for (Model m : models()) {
             synchronized (m) {
+                m.generation++;
                 if (m.handle != 0) {
                     if (m.users > 0) {
                         m.retired.add(m.handle);
                     } else {
-                        nativeFree(m.handle);
+                        free.add(m.handle);
                     }
                     m.handle = 0;
                 }
                 m.loadStarted = false;
+                m.releasePending = false;
             }
             synchronized (m.requestedLangs) {
                 m.requestedLangs.clear();
             }
         }
-        final File[] files = dir().listFiles();
-        if (files != null) {
-            for (File f : files) f.delete();
-        }
-        DictationLid.delete(ApplicationLoader.applicationContext);
-        final SharedPreferences.Editor e = prefs().edit();
-        for (String key : prefs().getAll().keySet()) {
-            if (key.startsWith("tinyasr_etag_") || key.startsWith("tinyasr_checked_") || key.startsWith("tinyasr_manual_") || key.startsWith("tinyasr_user_lang_")) e.remove(key);
-        }
-        e.apply();
-        DictationModels.forgetAll();
-        rebuildModels(); // the ones only the files kept go
-        FileLog.d("Dictation: tinyasr: models, VAD and tinylid deleted");
-        changed();
+        invalidateFiles();
+        executor.execute(() -> {
+            for (long h : free) nativeFree(h);
+            final File[] files = dir().listFiles();
+            if (files != null) {
+                for (File f : files) f.delete();
+            }
+            DictationLid.delete(ApplicationLoader.applicationContext);
+            final SharedPreferences.Editor e = prefs().edit();
+            for (String key : prefs().getAll().keySet()) {
+                if (key.startsWith("tinyasr_etag_") || key.startsWith("tinyasr_checked_") || key.startsWith("tinyasr_manual_") || key.startsWith("tinyasr_user_lang_")) e.remove(key);
+            }
+            e.apply();
+            DictationModels.forgetAll();
+            rebuildModels(); // the ones only the files kept go
+            FileLog.d("Dictation: tinyasr: models, VAD and tinylid deleted");
+            changed();
+        });
     }
 
     // ---------------------------------------------------------------- routing
@@ -986,6 +1053,10 @@ public final class DictationAsr {
     private static void load(Model m) {
         final long t0 = SystemClock.elapsedRealtime();
         final File asr = new File(dir(), m.file()), vad = new File(dir(), VAD_FILE);
+        final int generation;
+        synchronized (m) {
+            generation = m.generation;
+        }
         try {
             final long h = nativeLoad(asr.getAbsolutePath(), vad.getAbsolutePath());
             if (h == 0) {
@@ -997,6 +1068,16 @@ public final class DictationAsr {
                 m.loadStarted = false;
                 if (m.handle == 0) notifyReady(m, false);
                 changed();
+                return;
+            }
+            boolean stale;
+            synchronized (m) {
+                stale = m.generation != generation;
+                if (stale) m.loadStarted = false;
+            }
+            if (stale) {
+                nativeFree(h);
+                notifyReady(m, false);
                 return;
             }
             final String[] fileTags = nativeLangs(h);
@@ -1085,6 +1166,7 @@ public final class DictationAsr {
             });
         } finally {
             missingEnd(file);
+            invalidateFiles();
         }
     }
 
@@ -1100,6 +1182,15 @@ public final class DictationAsr {
             if (--m.users > 0) return;
             for (long h : m.retired) nativeFree(h);
             m.retired.clear();
+            if (m.releasePending && m.handle != 0 && m.waiting.isEmpty()) {
+                final long h = m.handle;
+                m.handle = 0;
+                m.loadStarted = false;
+                m.releasePending = false;
+                executor.execute(() -> nativeFree(h));
+            } else {
+                m.releasePending = false;
+            }
         }
     }
 
@@ -1146,7 +1237,7 @@ public final class DictationAsr {
         private volatile boolean stopping, cancelled;
         private volatile int readPos = -1; // [VOICE-FIELD] bytes of the audio pushed so far
         private volatile String heardLanguage; // the engine's own language switches (among the route's languages)
-        private Runnable finished;
+        private volatile Runnable finished;
 
         public Session(DictationAudio audio, Route route, Listener listener) {
             this(audio, route, null, listener);
@@ -1573,20 +1664,20 @@ public final class DictationAsr {
     }
 
     public static Runnable transcribeFile(String path, Route route, FileListener listener) {
-        final boolean[] cancelled = {false};
+        final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
         DictationLid.ensureForFile(ApplicationLoader.applicationContext);
         new Thread(() -> {
             final float[] pcm = decodeSafely(path);
             if (pcm == null) {
                 FileLog.d("Dictation: tinyasr: can't decode " + path);
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (!cancelled[0]) listener.onText(null, null, true);
+                    if (!cancelled.get()) listener.onText(null, null, true);
                 });
                 return;
             }
-            final Route r = !cancelled[0] ? detectRoute(pcm, route) : route;
+            final Route r = !cancelled.get() ? detectRoute(pcm, route) : route;
             AndroidUtilities.runOnUIThread(() -> {
-                if (cancelled[0]) return;
+                if (cancelled.get()) return;
                 if (r == null) {
                     listener.onUnknownLanguage();
                     return;
@@ -1598,8 +1689,8 @@ public final class DictationAsr {
                     final long[] bytes = new long[2];
                     progress[0] = () -> {
                         if (progress[0] == null) return;
-                        if (cancelled[0] || !isDownloading(r.model)) {
-                            if (cancelled[0] || isDownloaded(r.model)) { // loading it now (a moment), or not wanted
+                        if (cancelled.get() || !isDownloading(r.model)) {
+                            if (cancelled.get() || isDownloaded(r.model)) { // loading it now (a moment), or not wanted
                                 removeListener(progress[0]);
                                 progress[0] = null;
                                 listener.onDownload(language, false, 0, 0);
@@ -1617,7 +1708,7 @@ public final class DictationAsr {
                         progress[0] = null;
                         listener.onDownload(null, false, 0, 0);
                     }
-                    if (cancelled[0]) return;
+                    if (cancelled.get()) return;
                     if (!ok) {
                         if (needsManualDownload(r.model)) listener.onModelMissing(r.first()); // tinylid may have picked a model that isn't here
                         else listener.onText(null, null, true);
@@ -1629,14 +1720,14 @@ public final class DictationAsr {
                         } catch (Throwable e) {
                             FileLog.e("Dictation: tinyasr: transcription failed", e);
                             AndroidUtilities.runOnUIThread(() -> {
-                                if (!cancelled[0]) listener.onText(null, null, true);
+                                if (!cancelled.get()) listener.onText(null, null, true);
                             });
                         }
                     }, "DictationAsrFile").start();
                 });
             });
         }, "DictationAsrFile").start();
-        return () -> cancelled[0] = true;
+        return () -> cancelled.set(true);
     }
 
     // ---------------------------------------------------------------- decoded audio (story captions)
@@ -1658,9 +1749,9 @@ public final class DictationAsr {
      * user asked for it: a missing model downloads on any network ({@link #isDownloading}, {@link #progress}).
      */
     public static Runnable transcribe(float[] pcm, Route route, FileListener listener) {
-        final boolean[] cancelled = {false};
+        final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
         whenReady(route.model, true, ok -> {
-            if (cancelled[0]) return;
+            if (cancelled.get()) return;
             if (!ok) {
                 listener.onText(null, null, true);
                 return;
@@ -1671,12 +1762,12 @@ public final class DictationAsr {
                 } catch (Throwable e) {
                     FileLog.e("Dictation: tinyasr: transcription failed", e);
                     AndroidUtilities.runOnUIThread(() -> {
-                        if (!cancelled[0]) listener.onText(null, null, true);
+                        if (!cancelled.get()) listener.onText(null, null, true);
                     });
                 }
             }, "DictationAsrFile").start();
         });
-        return () -> cancelled[0] = true;
+        return () -> cancelled.set(true);
     }
 
     private static final int LID_FILE_SECONDS = 90; // audio tinylid's speech (first 30 s of it) is looked for in
@@ -1709,7 +1800,7 @@ public final class DictationAsr {
         return r;
     }
 
-    private static void transcribe(float[] pcm, Route route, FileListener listener, boolean[] cancelled) {
+    private static void transcribe(float[] pcm, Route route, FileListener listener, java.util.concurrent.atomic.AtomicBoolean cancelled) {
         pinToFastCores();
         final Model model = route.model;
         final long m = acquire(model);
@@ -1719,7 +1810,7 @@ public final class DictationAsr {
             if (m != 0) release(model);
             FileLog.d("Dictation: tinyasr: can't transcribe");
             AndroidUtilities.runOnUIThread(() -> {
-                if (!cancelled[0]) listener.onText(null, null, true);
+                if (!cancelled.get()) listener.onText(null, null, true);
             });
             return;
         }
@@ -1727,7 +1818,7 @@ public final class DictationAsr {
         final ArrayList<Integer> timings = new ArrayList<>();
         try {
             String piece;
-            while (!cancelled[0] && (piece = nativeFileNext(f)) != null) {
+            while (!cancelled.get() && (piece = nativeFileNext(f)) != null) {
                 try {
                     appendWords(text, new JSONArray(piece), timings);
                 } catch (Exception e) {
@@ -1743,11 +1834,11 @@ public final class DictationAsr {
         post(listener, cancelled, text.toString(), timings, true);
     }
 
-    private static void post(FileListener listener, boolean[] cancelled, String text, ArrayList<Integer> timings, boolean done) {
+    private static void post(FileListener listener, java.util.concurrent.atomic.AtomicBoolean cancelled, String text, ArrayList<Integer> timings, boolean done) {
         final int[] words = new int[timings.size()];
         for (int i = 0; i < words.length; i++) words[i] = timings.get(i);
         AndroidUtilities.runOnUIThread(() -> {
-            if (!cancelled[0]) listener.onText(text, words, done);
+            if (!cancelled.get()) listener.onText(text, words, done);
         });
     }
 

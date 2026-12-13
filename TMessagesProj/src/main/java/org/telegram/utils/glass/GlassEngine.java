@@ -546,8 +546,8 @@ public class GlassEngine {
                 && view.getScaleX() != 0
                 && view.getScaleY() != 0;
 
-            final boolean hasDisplayList = isViewVisible && state.drawable.hasDisplayList();
-            final boolean visibilityInvalidated = state.visible != isViewVisible || isViewVisible && !hasDisplayList;
+            final boolean missingDisplayList = isViewVisible && state.drawable.shouldHaveDisplayList() && !state.drawable.hasDisplayList();
+            final boolean visibilityInvalidated = state.visible != isViewVisible || missingDisplayList;
             if (visibilityInvalidated) {
                 state.visible = isViewVisible;
                 state.invalidated = true;

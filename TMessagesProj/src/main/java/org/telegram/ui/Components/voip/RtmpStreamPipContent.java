@@ -278,6 +278,11 @@ public class RtmpStreamPipContent implements PipContent, NotificationCenter.Noti
         if (session == null) {
             return;
         }
+        AndroidUtilities.cancelRunOnUIThread(stallTick);
+        if (stallPlaceholder != null) {
+            stallPlaceholder.release();
+            stallPlaceholder = null;
+        }
         final PipEglRenderer renderer = floatingRenderer;
         floatingRenderer = null;
         fanout.floating = null;

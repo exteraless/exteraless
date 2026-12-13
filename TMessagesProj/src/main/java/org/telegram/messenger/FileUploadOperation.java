@@ -74,7 +74,7 @@ public class FileUploadOperation {
     private ArrayList<byte[]> freeRequestIvs;
     private int requestNum;
     private String uploadingFilePath;
-    private int state;
+    private volatile int state;
     private byte[] readBuffer;
     private FileUploadOperationDelegate delegate;
     public final SparseIntArray requestTokens = new SparseIntArray();
@@ -207,11 +207,21 @@ public class FileUploadOperation {
         AndroidUtilities.runOnUIThread(() -> uiRequestTokens.clear());
     }
 
-    public void cancel() {
-        if (state == 3 || state == 4) {
-            return;
+    private synchronized boolean switchState(int expected, int newState) {
+        if (state != expected) {
+            return false;
         }
-        state = 2;
+        state = newState;
+        return true;
+    }
+
+    public void cancel() {
+        synchronized (this) {
+            if (state == 2 || state == 3 || state == 4) {
+                return;
+            }
+            state = 2;
+        }
         Utilities.stageQueue.postRunnable(() -> {
             for (int a = 0; a < requestTokens.size(); a++) {
                 ConnectionsManager.getInstance(currentAccount).cancelRequest(requestTokens.valueAt(a), true);
@@ -232,7 +242,7 @@ public class FileUploadOperation {
                 remove(fileKey + "_id").
                 remove(fileKey + "_iv").
                 remove(fileKey + "_key").
-                remove(fileKey + "_ivc").commit();
+                remove(fileKey + "_ivc").apply();
         try {
             if (stream != null) {
                 stream.close();
@@ -578,7 +588,9 @@ public class FileUploadOperation {
             if (requestBuffer != null) {
                 requestBuffer.reuse();
             }
-            state = 4;
+            if (!switchState(1, 4)) {
+                return;
+            }
             delegate.didFailedUploadingFile(this);
             cleanup();
             return;
@@ -649,8 +661,7 @@ public class FileUploadOperation {
                 }
                 delegate.didChangedUploadProgress(FileUploadOperation.this, uploadedBytesCount, size);
                 currentUploadRequetsCount--;
-                if (isLastPart && currentUploadRequetsCount == 0 && state == 1) {
-                    state = 3;
+                if (isLastPart && currentUploadRequetsCount == 0 && switchState(1, 3)) {
                     if (key == null) {
                         TLRPC.InputFile result;
                         if (isBigFile) {
@@ -713,7 +724,7 @@ public class FileUploadOperation {
                                 if (isEncrypted) {
                                     editor.putString(fileKey + "_ivc", Utilities.bytesToHex(ivToSave));
                                 }
-                                editor.commit();
+                                editor.apply();
                             }
                         } else {
                             UploadCachedResult result = new UploadCachedResult();
@@ -729,7 +740,9 @@ public class FileUploadOperation {
                     startUploadRequests();
                 }
             } else {
-                state = 4;
+                if (!switchState(1, 4)) {
+                    return;
+                }
                 delegate.didFailedUploadingFile(FileUploadOperation.this);
                 cleanup();
             }

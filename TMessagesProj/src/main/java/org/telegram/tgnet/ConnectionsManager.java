@@ -455,7 +455,7 @@ public class ConnectionsManager extends BaseController {
         }
 
         // --- Ghost Mode ---
-        AyuGhostUtils.InterceptResult interceptResult = AyuGhostUtils.interceptRequest(object, onCompleteOrig);
+        AyuGhostUtils.InterceptResult interceptResult = AyuGhostUtils.interceptRequest(currentAccount, object, onCompleteOrig);
         if (interceptResult.blockRequest()) {
             FileLog.d("GhostMode: Request " + object.getClass().getSimpleName() + " blocked by handler.");
             object.freeResources();
@@ -482,14 +482,14 @@ public class ConnectionsManager extends BaseController {
         // --- exteraless plugins ---
 
         NativeByteBuffer buffer = null;
+        TLObject normalizedRef = null;
+        boolean listening = false;
+        boolean sent = false;
         try {
             final TLObject normalizedObject = FeedRequestNormalizer.normalize(currentAccount, pluginRequest);
+            normalizedRef = normalizedObject;
             buffer = new NativeByteBuffer(normalizedObject.getObjectSize());
             normalizedObject.serializeToStream(buffer);
-            normalizedObject.freeResources();
-            if (normalizedObject != object) {
-                object.freeResources();
-            }
 
             long startRequestTime = 0;
             if (BuildVars.DEBUG_PRIVATE_VERSION && BuildVars.LOGS_ENABLED || (connectionType & ConnectionTypeDownload) != 0) {
@@ -595,6 +595,7 @@ public class ConnectionsManager extends BaseController {
                     FileLog.e(e);
                 }
             }, onQuickAck, onWriteToSocket);
+            listening = true;
             int downloadSize = 0;
             // Only FileLoadOperation opts in. Live call segments retain their existing scheduling.
             if ((flags & RequestFlagDownloadByteBudget) != 0 && (connectionType & 0xffff) == ConnectionTypeDownload) {
@@ -609,11 +610,22 @@ public class ConnectionsManager extends BaseController {
             final long bufferAddress = buffer.address;
             buffer = null;
             native_sendRequest(currentAccount, bufferAddress, flags, datacenterId, connectionType, immediate, requestToken, downloadSize);
+            sent = true;
         } catch (Exception e) {
             FileLog.e(e);
+            if (listening && !sent) {
+                requestCallbacks.remove(requestToken);
+            }
         } finally {
             if (buffer != null) {
                 buffer.reuse();
+            }
+            object.freeResources();
+            if (pluginRequest != object) {
+                pluginRequest.freeResources();
+            }
+            if (normalizedRef != null && normalizedRef != object && normalizedRef != pluginRequest) {
+                normalizedRef.freeResources();
             }
         }
     }
@@ -649,19 +661,17 @@ public class ConnectionsManager extends BaseController {
     public static void onRequestClear(int currentAccount, int requestToken, boolean cancelled) {
         ConnectionsManager connectionsManager = getInstance(currentAccount);
         if (connectionsManager == null) return;
-        RequestCallbacks callbacks = connectionsManager.requestCallbacks.get(requestToken);
+        RequestCallbacks callbacks = connectionsManager.requestCallbacks.remove(requestToken);
         if (cancelled) {
             if (callbacks != null) {
                 if (callbacks.onCancelled != null) {
                     callbacks.onCancelled.run();
                 }
-                connectionsManager.requestCallbacks.remove(requestToken);
 //                FileLog.d("{rc} onRequestClear(" + currentAccount + ", " + requestToken + ", " + cancelled + "): request to cancel is found " + connectionsManager.requestCallbacks.size() + " requests' callbacks");
             } else {
 //                FileLog.d("{rc} onRequestClear(" + currentAccount + ", " + requestToken + ", " + cancelled + "): request to cancel is not found " + connectionsManager.requestCallbacks.size() + " requests' callbacks");
             }
         } else if (callbacks != null) {
-            connectionsManager.requestCallbacks.remove(requestToken);
 //            FileLog.d("{rc} onRequestClear(" + currentAccount + ", " + requestToken + ", " + cancelled + "): " + connectionsManager.requestCallbacks.size() + " requests' callbacks");
         }
     }
@@ -784,6 +794,8 @@ public class ConnectionsManager extends BaseController {
         native_setPushConnectionEnabled(currentAccount, value);
     }
 
+    private static volatile String cachedInstaller;
+
     public void init(int version, int layer, int apiId, String deviceModel, String systemVersion, String appVersion, String langCode, String systemLangCode, String configPath, String logPath, String regId, String cFingerprint, int timezoneOffset, long userId, boolean userPremium, boolean enablePushConnection) {
         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
         final ProxySettings proxySettings = ProxySettings.fromSharedPreferences(preferences);
@@ -797,25 +809,29 @@ public class ConnectionsManager extends BaseController {
                         proxySettings.getUser(), proxySettings.getPassword(), proxySettings.getSecret());
             }
         }
-        String installer = "";
-        try {
-            Context context = ApplicationLoader.applicationContext;
-            if (Build.VERSION.SDK_INT >= 30) {
-                InstallSourceInfo installSourceInfo = context.getPackageManager().getInstallSourceInfo(context.getPackageName());
-                if (installSourceInfo != null) {
-                    installer = installSourceInfo.getInitiatingPackageName();
-                    if (installer == null) {
-                        installer = installSourceInfo.getInstallingPackageName();
-                    }
-                }
-            } else {
-                installer = context.getPackageManager().getInstallerPackageName(context.getPackageName());
-            }
-        } catch (Throwable ignore) {
-
-        }
+        String installer = cachedInstaller;
         if (installer == null) {
             installer = "";
+            try {
+                Context context = ApplicationLoader.applicationContext;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    InstallSourceInfo installSourceInfo = context.getPackageManager().getInstallSourceInfo(context.getPackageName());
+                    if (installSourceInfo != null) {
+                        installer = installSourceInfo.getInitiatingPackageName();
+                        if (installer == null) {
+                            installer = installSourceInfo.getInstallingPackageName();
+                        }
+                    }
+                } else {
+                    installer = context.getPackageManager().getInstallerPackageName(context.getPackageName());
+                }
+            } catch (Throwable ignore) {
+
+            }
+            if (installer == null) {
+                installer = "";
+            }
+            cachedInstaller = installer;
         }
         String packageId = "";
         try {
@@ -831,7 +847,7 @@ public class ConnectionsManager extends BaseController {
         // Debug menu, private builds: the account's sessions run on the Rust MTProto engine (jni/tgnet/EngineHost.h).
         // Read at each account's first init, so a change takes effect after a restart.
         native_setRustEngine(BuildVars.DEBUG_PRIVATE_VERSION && org.telegram.utils.settings.SharedSettings.mtprotoRustEngine.get());
-        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
+        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.getMeasuredDevicePerformanceClass());
         checkConnection();
     }
 

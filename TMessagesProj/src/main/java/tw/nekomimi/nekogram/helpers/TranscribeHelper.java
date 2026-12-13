@@ -25,6 +25,7 @@ import com.google.gson.annotations.SerializedName;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BotWebViewVibrationEffect;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
@@ -58,6 +59,7 @@ import xyz.nextalone.nagram.NaConfig;
 public class TranscribeHelper {
     private static final Gson gson = new Gson();
     private static final ExecutorService executorService = Executors.newCachedThreadPool();
+    private static final long MAX_AUDIO_FILE_SIZE = 25L * 1024 * 1024;
     public static final int TRANSCRIBE_AUTO = 0;
     // public static final int TRANSCRIBE_PREMIUM = 1;
     public static final int TRANSCRIBE_WORKERSAI = 2;
@@ -456,6 +458,31 @@ public class TranscribeHelper {
         }
     }
 
+    private static String prepareAudioPath(String path, boolean video) throws IOException {
+        if (!video) {
+            return path;
+        }
+        File audioFile = File.createTempFile("transcribe_", ".m4a", ApplicationLoader.applicationContext.getCacheDir());
+        try {
+            extractAudio(path, audioFile.getAbsolutePath());
+        } catch (IOException | RuntimeException e) {
+            audioFile.delete();
+            throw e instanceof IOException ? (IOException) e : new IOException(e);
+        }
+        return audioFile.getAbsolutePath();
+    }
+
+    private static byte[] readAudioBytes(String audioPath) throws IOException {
+        File audioFile = new File(audioPath);
+        if (!audioFile.exists()) {
+            throw new IOException("Audio file not found: " + audioPath);
+        }
+        if (audioFile.length() > MAX_AUDIO_FILE_SIZE) {
+            throw new IOException("Audio file is too large: " + audioFile.length());
+        }
+        return Files.readAllBytes(audioFile.toPath());
+    }
+
     private static void deleteExtractedAudio(String audioPath, String sourcePath) {
         if (audioPath != null && !audioPath.equals(sourcePath)) {
             new File(audioPath).delete();
@@ -532,21 +559,17 @@ public class TranscribeHelper {
         executorService.submit(() -> {
             try {
                 String audioPath;
-                if (video) {
-                    var audioFile = new File(path + ".m4a");
-                    try {
-                        extractAudio(path, audioFile.getAbsolutePath());
-                    } catch (Exception e) {
-                        FileLog.e(e);
-                    }
-                    audioPath = audioFile.exists() ? audioFile.getAbsolutePath() : path;
-                } else {
-                    audioPath = path;
+                try {
+                    audioPath = prepareAudioPath(path, video);
+                } catch (IOException e) {
+                    FileLog.e(e);
+                    callback.accept(null, e);
+                    return;
                 }
 
                 byte[] audioBytes;
                 try {
-                    audioBytes = Files.readAllBytes(new File(audioPath).toPath());
+                    audioBytes = readAudioBytes(audioPath);
                 } catch (IOException e) {
                     callback.accept(null, e);
                     return;
@@ -565,11 +588,15 @@ public class TranscribeHelper {
                 try (var response = client.newCall(request.build()).execute()) {
                     var body = response.body().string();
                     var whisperResponse = gson.fromJson(body, WhisperResponse.class);
-                    if (whisperResponse.success && whisperResponse.result != null) {
+                    if (whisperResponse != null && Boolean.TRUE.equals(whisperResponse.success) && whisperResponse.result != null) {
                         callback.accept(whisperResponse.result.text, null);
                     } else {
-                        var errors = whisperResponse.errors;
-                        callback.accept(null, new Exception(errors.size() == 1 ? errors.get(0).message : errors.toString()));
+                        var errors = whisperResponse != null ? whisperResponse.errors : null;
+                        if (errors == null || errors.isEmpty()) {
+                            callback.accept(null, new Exception("Invalid response from Workers AI: HTTP " + response.code()));
+                        } else {
+                            callback.accept(null, new Exception(errors.size() == 1 ? errors.get(0).message : errors.toString()));
+                        }
                     }
                 } catch (Exception e) {
                     callback.accept(null, e);
@@ -597,24 +624,10 @@ public class TranscribeHelper {
         executorService.submit(() -> {
             String audioPath;
             try {
-                if (video) {
-                    var audioFile = new File(path + ".m4a");
-                    try {
-                        extractAudio(path, audioFile.getAbsolutePath());
-                    } catch (Exception e) {
-                        FileLog.e(e);
-                    }
-                    audioPath = audioFile.exists() ? audioFile.getAbsolutePath() : path;
-                } else {
-                    audioPath = path;
-                }
-                File audioFile = new File(audioPath);
+                audioPath = prepareAudioPath(path, video);
                 byte[] audioBytes;
                 try {
-                    if (!audioFile.exists()) {
-                        throw new IOException("Audio file not found: " + audioPath);
-                    }
-                    audioBytes = Files.readAllBytes(audioFile.toPath());
+                    audioBytes = readAudioBytes(audioPath);
                 } finally {
                     deleteExtractedAudio(audioPath, path);
                 }
@@ -692,25 +705,11 @@ public class TranscribeHelper {
             String audioFormatForApi = "wav"; // mp3 or wav
 
             try {
-                if (video) {
-                    var audioFile = new File(path + ".m4a");
-                    try {
-                        extractAudio(path, audioFile.getAbsolutePath());
-                    } catch (Exception e) {
-                        FileLog.e("OpenAI Compatible: Audio extraction failed", e);
-                    }
-                    audioPathToUse = audioFile.exists() ? audioFile.getAbsolutePath() : path;
-                } else {
-                    audioPathToUse = path;
-                }
+                audioPathToUse = prepareAudioPath(path, video);
 
-                File audioFile = new File(audioPathToUse);
                 byte[] audioBytes;
                 try {
-                    if (!audioFile.exists()) {
-                        throw new IOException("Audio file not found: " + audioPathToUse);
-                    }
-                    audioBytes = Files.readAllBytes(audioFile.toPath());
+                    audioBytes = readAudioBytes(audioPathToUse);
                 } finally {
                     deleteExtractedAudio(audioPathToUse, path);
                 }

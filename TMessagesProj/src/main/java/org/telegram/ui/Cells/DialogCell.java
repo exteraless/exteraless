@@ -6721,10 +6721,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
         private void releaseAvatarSpans() {
             if (avatarSpans != null && !avatarSpans.isEmpty()) {
-                final View detachedParent = parent != null && parent.isAttachedToWindow() ? new View(parent.getContext()) : null;
                 for (AvatarSpan span : avatarSpans.values()) {
                     if (span != null) {
-                        span.setParent(detachedParent);
+                        span.setParent(null);
                     }
                 }
             }

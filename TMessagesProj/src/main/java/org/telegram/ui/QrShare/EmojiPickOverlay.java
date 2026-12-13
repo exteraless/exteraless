@@ -8,6 +8,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
 import android.view.MotionEvent;
@@ -15,6 +16,9 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.Emoji;
+import org.telegram.messenger.ImageReceiver;
+import org.telegram.ui.Components.AnimatedEmojiDrawable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -246,7 +250,23 @@ final class EmojiPickOverlay extends View {
             lastCutRect.set(islandRect);
             if (emojiView != null) emojiView.invalidate(); // the grid's fade follows the island's top
         }
-        if (animating || !items.isEmpty() || !picked.isEmpty()) postInvalidateOnAnimation();
+        if (animating || hasLiveItems()) postInvalidateOnAnimation();
+    }
+
+    private boolean hasLiveItems() {
+        for (int i = 0; i < items.size(); i++) {
+            final Drawable d = host.emojiFor(items.get(i).key);
+            if (d == null) continue;
+            if (d instanceof AnimatedEmojiDrawable) {
+                final ImageReceiver ir = ((AnimatedEmojiDrawable) d).getImageReceiver();
+                if (ir == null || !ir.hasBitmapImage() || ir.getLottieAnimation() != null || ir.getAnimation() != null) return true;
+            } else if (d instanceof Emoji.EmojiDrawable) {
+                if (!((Emoji.EmojiDrawable) d).isLoaded()) return true;
+            } else if (d instanceof Animatable && ((Animatable) d).isRunning()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // selection per key: {target(0/1), from, startTime, number, prevNumber, numberChangeTime}

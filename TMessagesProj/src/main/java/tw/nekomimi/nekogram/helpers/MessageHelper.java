@@ -99,7 +99,12 @@ import xyz.nextalone.nagram.NaConfig;
 public class MessageHelper extends BaseController {
 
     private static final MessageHelper[] Instance = new MessageHelper[UserConfig.MAX_ACCOUNT_COUNT];
-    private static final CharsetDecoder utf8Decoder = StandardCharsets.UTF_8.newDecoder();
+    private static final ThreadLocal<CharsetDecoder> utf8Decoder = new ThreadLocal<CharsetDecoder>() {
+        @Override
+        protected CharsetDecoder initialValue() {
+            return StandardCharsets.UTF_8.newDecoder();
+        }
+    };
     private static final ExecutorService deleteHistorySearchExecutor = Executors.newCachedThreadPool();
 
     public MessageHelper(int num) {
@@ -719,7 +724,7 @@ public class MessageHelper extends BaseController {
 
     public static String getTextOrBase64(byte[] data) {
         try {
-            return utf8Decoder.decode(ByteBuffer.wrap(data)).toString();
+            return utf8Decoder.get().decode(ByteBuffer.wrap(data)).toString();
         } catch (CharacterCodingException e) {
             return Base64.encodeToString(data, Base64.NO_PADDING | Base64.NO_WRAP);
         }
@@ -744,7 +749,9 @@ public class MessageHelper extends BaseController {
 
     public ArrayList<File> getFilesToMessage(MessageObject messageObject) {
         ArrayList<File> files = new ArrayList<>();
-        files.add(new File(messageObject.messageOwner.attachPath));
+        if (!TextUtils.isEmpty(messageObject.messageOwner.attachPath)) {
+            files.add(new File(messageObject.messageOwner.attachPath));
+        }
         files.add(getFileLoader().getPathToMessage(messageObject.messageOwner));
         var document = messageObject.getDocument();
         if (document != null) {
@@ -906,11 +913,14 @@ public class MessageHelper extends BaseController {
 
     public static void addMessageToClipboardAsSticker(MessageObject selectedObject, Runnable callback) {
         String path = getPathToMessage(selectedObject);
-        try {
-            if (!TextUtils.isEmpty(path)) {
+        if (TextUtils.isEmpty(path)) {
+            return;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
                 Bitmap image = BitmapFactory.decodeFile(path);
                 if (image != null) {
-                    File file2 = path.endsWith(".jpg") ? new File(path.replace(".jpg", ".webp")) : new File(path + ".webp");
+                    File file2 = new File(ApplicationLoader.applicationContext.getCacheDir(), "clipboard_sticker.webp");
                     try (FileOutputStream stream = new FileOutputStream(file2)) {
                         if (Build.VERSION.SDK_INT >= 30) {
                             image.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, stream);
@@ -920,11 +930,11 @@ public class MessageHelper extends BaseController {
                     } finally {
                         image.recycle();
                     }
-                    addFileToClipboard(file2, callback);
+                    AndroidUtilities.runOnUIThread(() -> addFileToClipboard(file2, callback));
                 }
+            } catch (Throwable ignored) {
             }
-        } catch (Exception ignored) {
-        }
+        });
     }
 
     public static void addFileToClipboard(File file, Runnable callback) {
@@ -942,12 +952,12 @@ public class MessageHelper extends BaseController {
 
     public static String showForwardDate(MessageObject obj, String orig) {
         long date = obj.messageOwner != null && obj.messageOwner.fwd_from != null ? obj.messageOwner.fwd_from.date : 0;
-        String day = LocaleController.formatDate(date);
-        String time = LocaleController.getInstance().getFormatterDay().format(new Date(date * 1000L));
         boolean enabled = NaConfig.INSTANCE.getDateOfForwardedMsg().Bool();
         if (!enabled || date == 0) {
             return orig;
         } else {
+            String day = LocaleController.formatDate(date);
+            String time = LocaleController.getInstance().getFormatterDay().format(new Date(date * 1000L));
             if (day.equals(time)) {
                 return orig + " · " + day;
             } else {

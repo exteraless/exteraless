@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="DownloadingModel">正在下载模型…</string>
+    <string name="DownloadingModelInfo">语言模型下载期间请勿关闭此窗口。</string>
+    <string name="ModelUnzipping">正在解压…</string>
+    <string name="VoskTitle">离线语音识别</string>
+    <string name="VoskLanguages">语言模型</string>
+    <string name="VoskDownloaded">已下载</string>
+    <string name="VoskAvailable">可下载</string>
+    <string name="VoskLanguagesInfo">点按可下载或选择，长按可删除。完全在本地设备上运行。</string>
+    <string name="VoskModelSelected">使用中</string>
+    <string name="VoskDownloadBusy">另一个模型正在下载中</string>
+    <string name="VoskDownloadFailed">无法下载模型</string>
+    <string name="VoskDeleteModelConfirm">删除此模型？</string>
+    <string name="VoskModelsShort">语言模型</string>
+    <string name="TranscribeProviderVosk">Vosk（离线）</string>
+    <string name="TranscribeProviderSystem">系统语音识别</string>
+    <string name="SystemSttService">识别服务</string>
+    <string name="SystemSttServiceDefault">系统默认</string>
+    <string name="SystemSttServiceNone">未找到语音识别服务</string>
+    <string name="SystemSttRequiresAndroid13">系统语音识别需要 Android 13 或更高版本</string>
+    <string name="VoskNothingRecognized">未识别到语音</string>
+    <string name="TranscribeSetupAction">去设置</string>
+    <string name="TranscribeSetupCredentials">语音转文字尚未配置</string>
+    <string name="TranscribeSetupVosk">尚未下载离线模型</string>
+</resources>

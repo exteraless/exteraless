@@ -95,6 +95,9 @@ public final class QrScanOverlay extends FrameLayout {
 
         /** The overlay has shrunk back into the button and is to be removed. */
         void onClosed(QrScanOverlay overlay);
+
+        default void onCoverChanged(boolean covered) {
+        }
     }
 
     // the shape morphs between the button exactly as the QR screen draws it and the whole screen (no swell: the open
@@ -114,7 +117,7 @@ public final class QrScanOverlay extends FrameLayout {
     private static final int FOUND_COLOR = 0xFFFFDE07;   // the outline of a scanned code, as in the story camera
 
     private final Listener listener;
-    private @Nullable CameraView cameraView; // only once the open has finished, released when the close starts
+    private volatile @Nullable CameraView cameraView; // only once the open has finished, released when the close starts
     private @Nullable Object blurNode;    // the camera's blurred render node (Android 12+), see QrRender
 
     private final RectF button = new RectF(), shape = new RectF();
@@ -325,6 +328,8 @@ public final class QrScanOverlay extends FrameLayout {
     private @Nullable BarcodeDetector visionReader;
     private @Nullable QRCodeReader zxingReader;
     private @Nullable Bitmap frameBitmap;
+    private boolean frameDecoding;
+    private final int[][] pixelBuffer = new int[1][];
     private boolean found;
     private @Nullable PointF[] foundPoints;    // in texture shares
     private float foundK;
@@ -368,7 +373,12 @@ public final class QrScanOverlay extends FrameLayout {
         });
 
         applyProgress();
-        animate(1f, OPEN_MS, this::startCamera);
+        animate(1f, OPEN_MS, () -> {
+            if (!destroyed && !closing) {
+                listener.onCoverChanged(true);
+            }
+            startCamera();
+        });
     }
 
     private static Drawable tinted(Context context, int res) {
@@ -391,6 +401,7 @@ public final class QrScanOverlay extends FrameLayout {
         }
         closing = true;
         scanning = false;
+        listener.onCoverChanged(false);
         // the camera's last frame goes on as a bitmap: the camera is released before the close runs
         takeSnapshot();
         releaseCamera();
@@ -407,23 +418,47 @@ public final class QrScanOverlay extends FrameLayout {
         }
         destroyed = true;
         scanning = false;
+        listener.onCoverChanged(false);
         if (animator != null) {
             animator.cancel();
             animator = null;
         }
         releaseCamera();
+        AndroidUtilities.cancelRunOnUIThread(grabFrame);
+        final Bitmap frame = frameBitmap;
+        frameBitmap = null;
         scanHandler.removeCallbacksAndMessages(null);
         scanHandler.post(() -> {
             if (visionReader != null) {
                 visionReader.release();
                 visionReader = null;
             }
-            if (frameBitmap != null) {
-                frameBitmap.recycle();
-                frameBitmap = null;
+            if (frame != null) {
+                frame.recycle();
             }
+            pixelBuffer[0] = null;
             scanThread.quitSafely();
         });
+        snapshotGlassPaint.setShader(null);
+        snapshotBlurShader = null;
+        if (snapshot != null) {
+            snapshot.recycle();
+            snapshot = null;
+        }
+        if (snapshotBlur != null) {
+            snapshotBlur.recycle();
+            snapshotBlur = null;
+        }
+        if (cornerBitmap != null) {
+            cornerBitmap.recycle();
+            cornerBitmap = null;
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        destroy();
     }
 
     /** The progress runs linearly in time; the phases have their own curves, see {@link #stretch()}. */
@@ -940,41 +975,70 @@ public final class QrScanOverlay extends FrameLayout {
             return;
         }
         scanning = true;
-        scanHandler.postDelayed(scanFrame, SCAN_INTERVAL);
+        AndroidUtilities.runOnUIThread(grabFrame, SCAN_INTERVAL);
     }
 
-    private final Runnable scanFrame = new Runnable() {
+    private void scheduleGrab() {
+        if (scanning && !destroyed) {
+            AndroidUtilities.cancelRunOnUIThread(grabFrame);
+            AndroidUtilities.runOnUIThread(grabFrame, SCAN_INTERVAL);
+        }
+    }
+
+    private final Runnable grabFrame = new Runnable() {
         @Override
         public void run() {
             final CameraView camera = cameraView;
-            if (!scanning || camera == null) {
+            if (!scanning || destroyed || closing || camera == null || frameDecoding) {
                 return;
             }
             final TextureView tv = camera.getTextureView();
-            int w = tv.getWidth(), h = tv.getHeight();
-            if (w > 0 && h > 0) {
-                if (w > MAX_FRAME_SIDE || h > MAX_FRAME_SIDE) {
-                    final float s = Math.min((float) MAX_FRAME_SIDE / w, (float) MAX_FRAME_SIDE / h);
-                    w = Math.max(1, (int) (w * s));
-                    h = Math.max(1, (int) (h * s));
+            int w = tv != null ? tv.getWidth() : 0, h = tv != null ? tv.getHeight() : 0;
+            if (w <= 0 || h <= 0 || !tv.isAvailable()) {
+                scheduleGrab();
+                return;
+            }
+            if (w > MAX_FRAME_SIDE || h > MAX_FRAME_SIDE) {
+                final float s = Math.min((float) MAX_FRAME_SIDE / w, (float) MAX_FRAME_SIDE / h);
+                w = Math.max(1, (int) (w * s));
+                h = Math.max(1, (int) (h * s));
+            }
+            Bitmap frame = frameBitmap;
+            try {
+                if (frame == null || frame.isRecycled() || frame.getWidth() != w || frame.getHeight() != h) {
+                    if (frame != null && !frame.isRecycled()) {
+                        frame.recycle();
+                    }
+                    frame = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                    frameBitmap = frame;
                 }
-                if (frameBitmap == null || frameBitmap.getWidth() != w || frameBitmap.getHeight() != h) {
-                    frameBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                }
+                tv.getBitmap(frame);
+            } catch (Throwable e) {
+                FileLog.e(e);
+                scheduleGrab();
+                return;
+            }
+            frameDecoding = true;
+            final Bitmap decodeFrame = frame;
+            scanHandler.post(() -> {
+                Scanned scanned = null;
                 try {
-                    tv.getBitmap(frameBitmap);
-                    final Scanned scanned = decode(frameBitmap, visionReader, zxingReader, accept);
-                    if (scanned != null) {
-                        AndroidUtilities.runOnUIThread(() -> onFound(scanned));
-                        return;
+                    if (scanning && !decodeFrame.isRecycled()) {
+                        scanned = decode(decodeFrame, visionReader, zxingReader, accept, pixelBuffer);
                     }
                 } catch (Throwable e) {
                     FileLog.e(e);
                 }
-            }
-            if (scanning) {
-                scanHandler.postDelayed(this, SCAN_INTERVAL);
-            }
+                final Scanned result = scanned;
+                AndroidUtilities.runOnUIThread(() -> {
+                    frameDecoding = false;
+                    if (result != null) {
+                        onFound(result);
+                    } else {
+                        scheduleGrab();
+                    }
+                });
+            });
         }
     };
 
@@ -991,6 +1055,11 @@ public final class QrScanOverlay extends FrameLayout {
     /** The first Telegram link in the frame; other codes are ignored and the scan goes on. */
     @Nullable
     private static Scanned decode(Bitmap bitmap, @Nullable BarcodeDetector visionReader, @Nullable QRCodeReader zxingReader, Utilities.CallbackReturn<String, Boolean> accept) {
+        return decode(bitmap, visionReader, zxingReader, accept, null);
+    }
+
+    @Nullable
+    private static Scanned decode(Bitmap bitmap, @Nullable BarcodeDetector visionReader, @Nullable QRCodeReader zxingReader, Utilities.CallbackReturn<String, Boolean> accept, @Nullable int[][] pixelBuffer) {
         final int w = bitmap.getWidth(), h = bitmap.getHeight();
         if (visionReader != null && visionReader.isOperational()) {
             final SparseArray<Barcode> codes = visionReader.detect(new Frame.Builder().setBitmap(bitmap).build());
@@ -1011,7 +1080,13 @@ public final class QrScanOverlay extends FrameLayout {
         if (zxingReader == null) {
             return null;
         }
-        final int[] pixels = new int[w * h];
+        int[] pixels = pixelBuffer != null ? pixelBuffer[0] : null;
+        if (pixels == null || pixels.length != w * h) {
+            pixels = new int[w * h];
+            if (pixelBuffer != null) {
+                pixelBuffer[0] = pixels;
+            }
+        }
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h);
         try {
             final Result result = zxingReader.decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(w, h, pixels))));

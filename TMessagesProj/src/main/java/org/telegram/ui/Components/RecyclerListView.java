@@ -2785,7 +2785,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
 
 //        drawSectionsBackgrounds(canvas);
-        final boolean ownsDrawPositions = sectionsItemDecoration != null && !drawPositionsValid;
+        final boolean ownsDrawPositions = (sectionsItemDecoration != null || bitmapSectionsItemDecoration != null) && !drawPositionsValid;
         if (ownsDrawPositions) {
             buildDrawPositions();
         }
@@ -3367,7 +3367,20 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         drawPositionsValid = true;
     }
 
-    private View findDrawnViewByPosition(int position) {
+    boolean beginDrawPositions() {
+        if (drawPositionsValid) return false;
+        buildDrawPositions();
+        return true;
+    }
+
+    void endDrawPositions(boolean owned) {
+        if (owned) {
+            drawPositionsValid = false;
+            drawPositions.clear();
+        }
+    }
+
+    View findDrawnViewByPosition(int position) {
         if (position == NO_POSITION) return null;
         if (drawPositionsValid) {
             final View child = drawPositions.get(position);

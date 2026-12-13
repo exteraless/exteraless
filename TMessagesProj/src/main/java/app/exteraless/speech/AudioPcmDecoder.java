@@ -18,6 +18,7 @@ public final class AudioPcmDecoder {
     public static final int TARGET_RATE = 16000;
     private static final int CHUNK_SAMPLES = 8000;
     private static final long DEQUEUE_TIMEOUT = 10000;
+    private static final long STALL_TIMEOUT_MS = 15_000;
 
     private AudioPcmDecoder() {}
 
@@ -65,8 +66,12 @@ public final class AudioPcmDecoder {
             Resampler resampler = new Resampler(sourceRate, channels);
             boolean inputDone = false;
             boolean outputDone = false;
+            long lastProgress = android.os.SystemClock.elapsedRealtime();
 
             while (!outputDone) {
+                if (android.os.SystemClock.elapsedRealtime() - lastProgress > STALL_TIMEOUT_MS) {
+                    throw new java.io.IOException("decoder stalled");
+                }
                 if (!inputDone) {
                     int index = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT);
                     if (index >= 0) {
@@ -83,6 +88,9 @@ public final class AudioPcmDecoder {
                 }
 
                 int index = codec.dequeueOutputBuffer(info, DEQUEUE_TIMEOUT);
+                if (index >= 0 || index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    lastProgress = android.os.SystemClock.elapsedRealtime();
+                }
                 if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     MediaFormat outputFormat = codec.getOutputFormat();
                     if (outputFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {

@@ -12,6 +12,7 @@
 namespace {
 
 constexpr float kDefaultCurveTolerance = 0.125f;
+constexpr size_t kMaxJsonSize = 8 * 1024 * 1024;
 
 struct LayerColorReplacements {
     // The C ABI borrows these UTF-8 buffers during tlottie_new_with_options.
@@ -100,6 +101,12 @@ static bool readFile(const char *path, std::string &out) {
     char buffer[16 * 1024];
     int read;
     while ((read = gzread(file, buffer, sizeof(buffer))) > 0) {
+        if (out.size() + static_cast<size_t>(read) > kMaxJsonSize) {
+            gzclose(file);
+            out.clear();
+            out.shrink_to_fit();
+            return false;
+        }
         out.append(buffer, static_cast<size_t>(read));
     }
     const bool ok = read == 0;

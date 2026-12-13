@@ -2205,7 +2205,48 @@ public class QrShareView extends View {
         if (revealing) canvas.restoreToCount(revealSave);
 
         updateEmojiPanel();
+        if (paused || covered) return;
         invalidate(); // the backdrop is alive (floating pattern, timer)
+    }
+
+    private boolean paused, covered, sensorRegistered;
+
+    public void onPause() {
+        paused = true;
+        updateSensors();
+    }
+
+    public void onResume() {
+        paused = false;
+        updateSensors();
+        invalidate();
+    }
+
+    public void setCovered(boolean covered) {
+        if (this.covered == covered) return;
+        this.covered = covered;
+        updateSensors();
+        if (!covered) invalidate();
+    }
+
+    private void updateSensors() {
+        final boolean want = isAttachedToWindow() && !paused && !covered;
+        if (want == sensorRegistered) return;
+        if (sensors == null) {
+            sensors = (android.hardware.SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        }
+        if (sensors == null) return;
+        if (want) {
+            final android.hardware.Sensor g = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY);
+            if (g != null) {
+                sensors.registerListener(gravityListener, g, android.hardware.SensorManager.SENSOR_DELAY_GAME);
+                sensorRegistered = true;
+            }
+        } else {
+            sensors.unregisterListener(gravityListener);
+            sensorRegistered = false;
+            haveG = false;
+        }
     }
 
     private long lastStep;
@@ -4901,8 +4942,8 @@ public class QrShareView extends View {
         org.telegram.messenger.NotificationCenter.getInstance(currentAccount).addWeakObserver(giftsObserver, org.telegram.messenger.NotificationCenter.starUserGiftsLoaded);
         loadGifts(); // pages that came while detached
         sensors = (android.hardware.SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
-        final android.hardware.Sensor g = sensors != null ? sensors.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY) : null;
-        if (g != null) sensors.registerListener(gravityListener, g, android.hardware.SensorManager.SENSOR_DELAY_GAME);
+        sensorRegistered = false;
+        updateSensors();
     }
 
     @Override
@@ -4911,6 +4952,7 @@ public class QrShareView extends View {
         org.telegram.messenger.NotificationCenter.getInstance(currentAccount).removeObserver(giftsObserver, org.telegram.messenger.NotificationCenter.starUserGiftsLoaded);
         removeCallbacks(prewarmGiftsRunnable);
         if (sensors != null) sensors.unregisterListener(gravityListener);
+        sensorRegistered = false;
         haveG = false;
         // detached mid-press (no UP / CANCEL): no wave may wait for the next attach
         pressedRipple = -1;
@@ -7204,6 +7246,32 @@ public class QrShareView extends View {
         giftThumbs.clear();
         for (TilePattern tp : giftPatterns.values()) if (tp.d != null) tp.d.detach();
         giftPatterns.clear();
+        backdropRoundPaint.setShader(null);
+        backdropShader = null;
+        backdropValid = false;
+        backdrop = recycleBitmap(backdrop);
+        backdropRing = recycleBitmap(backdropRing);
+        bgLight = recycleBitmap(bgLight);
+        edgeBitmap = recycleBitmap(edgeBitmap);
+        edgeFor = null;
+        cardShadow = recycleBitmap(cardShadow);
+        cardShadowPx = null;
+        discardNode(bgNode);
+        discardNode(blurNode);
+        discardNode(liftNode);
+    }
+
+    private static Bitmap recycleBitmap(Bitmap bitmap) {
+        if (bitmap != null && !bitmap.isRecycled()) {
+            bitmap.recycle();
+        }
+        return null;
+    }
+
+    private static void discardNode(Object node) {
+        if (node != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            ((android.graphics.RenderNode) node).discardDisplayList();
+        }
     }
 
     public int navColor() {

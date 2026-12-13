@@ -632,7 +632,13 @@ public class FileLoadOperation {
         }
         if (save) {
             if (modified) {
-                ArrayList<FileLoadOperation.Range> rangesFinal = new ArrayList<>(ranges);
+                final int rangesCount = ranges.size();
+                final long[] rangesFinal = new long[rangesCount * 2];
+                for (int a = 0; a < rangesCount; a++) {
+                    Range rangeSnapshot = ranges.get(a);
+                    rangesFinal[a * 2] = rangeSnapshot.start;
+                    rangesFinal[a * 2 + 1] = rangeSnapshot.end;
+                }
                 if (fileWriteRunnable != null) {
                     filesQueue.cancelRunnable(fileWriteRunnable);
                 }
@@ -646,7 +652,7 @@ public class FileLoadOperation {
                         if (filePartsStream == null) {
                             return;
                         }
-                        int countFinal = rangesFinal.size();
+                        int countFinal = rangesFinal.length / 2;
                         int bufferSize = 4 + 8 * 2 * countFinal;
                         if (filesQueueByteBuffer == null) {
                             filesQueueByteBuffer = new ImmutableByteArrayOutputStream(bufferSize);
@@ -655,9 +661,8 @@ public class FileLoadOperation {
                         }
                         filesQueueByteBuffer.writeInt(countFinal);
                         for (int a = 0; a < countFinal; a++) {
-                            Range rangeFinal = rangesFinal.get(a);
-                            filesQueueByteBuffer.writeLong(rangeFinal.start);
-                            filesQueueByteBuffer.writeLong(rangeFinal.end);
+                            filesQueueByteBuffer.writeLong(rangesFinal[a * 2]);
+                            filesQueueByteBuffer.writeLong(rangesFinal[a * 2 + 1]);
                         }
                         synchronized (FileLoadOperation.this) {
                             if (filePartsStream == null) {
@@ -678,8 +683,11 @@ public class FileLoadOperation {
                                 } catch (Exception e) {
                                     FileLog.e(e);
                                 }
-                                filePartsStream.close();
-                                filePartsStream = null;
+                                try {
+                                    filePartsStream.close();
+                                } finally {
+                                    filePartsStream = null;
+                                }
                             }
                         }
                     } catch (Exception e) {
@@ -1684,9 +1692,10 @@ public class FileLoadOperation {
                 if (cacheFileTempLocal != null) {
                     if (ungzip) {
                         try {
-                            GZIPInputStream gzipInputStream = new GZIPInputStream(new FileInputStream(cacheFileTempLocal));
-                            FileLoader.copyFile(gzipInputStream, cacheFileGzipTemp, 1024 * 1024 * 2);
-                            gzipInputStream.close();
+                            try (FileInputStream gzipFileStream = new FileInputStream(cacheFileTempLocal);
+                                 GZIPInputStream gzipInputStream = new GZIPInputStream(gzipFileStream)) {
+                                FileLoader.copyFile(gzipInputStream, cacheFileGzipTemp, 1024 * 1024 * 2);
+                            }
                             cacheFileTempLocal.delete();
                             cacheFileTempLocal = cacheFileGzipTemp;
                             ungzip = false;

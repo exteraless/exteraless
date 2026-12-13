@@ -2761,6 +2761,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         if (ChatObject.isChannel(chatLocal)) {
             getMessagesController().startShortPoll(chatLocal, classGuid, true);
         }
+        if (avatarContainer != null) {
+            avatarContainer.onDestroy();
+        }
         super.onFragmentDestroy();
         if (retainedReadDialog) {
             retainedReadDialog = false;

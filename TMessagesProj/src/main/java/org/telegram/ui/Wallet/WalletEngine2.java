@@ -458,20 +458,29 @@ public class WalletEngine2 implements AutoCloseable {
     public synchronized void balance(
         Utilities.Callback2<Long, String /* error message*/> onResult
     ) {
-        worker.execute(() -> {
-            Long balance = null;
-            String error = null;
-            try {
-                balance = nativeBalance(ptr);
-            } catch (RuntimeException e) {
-                error = e.getMessage() == null ? "NULL_ERROR" : e.getMessage();
-            }
-            final Long result = balance;
-            final String failure = error;
-            AndroidUtilities.runOnUIThread(() -> {
-                onResult.run(result, failure);
+        if (closed) {
+            AndroidUtilities.runOnUIThread(() -> onResult.run(null, "NO_WALLET_ENGINE"));
+            return;
+        }
+        try {
+            worker.execute(() -> {
+                Long balance = null;
+                String error = null;
+                try {
+                    if (closed) throw new IllegalStateException("NO_WALLET_ENGINE");
+                    balance = nativeBalance(ptr);
+                } catch (RuntimeException e) {
+                    error = e.getMessage() == null ? "NULL_ERROR" : e.getMessage();
+                }
+                final Long result = balance;
+                final String failure = error;
+                AndroidUtilities.runOnUIThread(() -> {
+                    onResult.run(closed ? null : result, closed ? "NO_WALLET_ENGINE" : failure);
+                });
             });
-        });
+        } catch (RejectedExecutionException e) {
+            AndroidUtilities.runOnUIThread(() -> onResult.run(null, "NO_WALLET_ENGINE"));
+        }
     }
 
     /**

@@ -35,26 +35,32 @@ public class GoldPrice {
     private static long cacheTimestamp;
 
     public static void clearCache() {
-        cacheTimestamp = 0;
+        synchronized (sync) {
+            cacheTimestamp = 0;
+        }
     }
 
     public static BigDecimal getCached() {
-        if (cacheValue == null) {
-            try {
-                String raw = PillStackConfig.goldPriceCache.String();
-                if (raw != null && !raw.isEmpty()) {
-                    cacheValue = new BigDecimal(raw);
-                    cacheTimestamp = PillStackConfig.goldPriceCacheTime.Long();
+        synchronized (sync) {
+            if (cacheValue == null) {
+                try {
+                    String raw = PillStackConfig.goldPriceCache.String();
+                    if (raw != null && !raw.isEmpty()) {
+                        cacheValue = new BigDecimal(raw);
+                        cacheTimestamp = PillStackConfig.goldPriceCacheTime.Long();
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
                 }
-            } catch (Exception e) {
-                FileLog.e(e);
             }
+            return cacheValue;
         }
-        return cacheValue;
     }
 
     private static boolean isStale() {
-        return getCached() == null || cacheTimestamp == 0 || System.currentTimeMillis() - cacheTimestamp >= CACHE_TTL;
+        synchronized (sync) {
+            return getCached() == null || cacheTimestamp == 0 || System.currentTimeMillis() - cacheTimestamp >= CACHE_TTL;
+        }
     }
 
     public static void fetch(Utilities.Callback<BigDecimal> callback) {
@@ -94,8 +100,10 @@ public class GoldPrice {
                                 }
                                 BigDecimal price = parse(body.string());
                                 if (price != null) {
-                                    cacheValue = price;
-                                    cacheTimestamp = System.currentTimeMillis();
+                                    synchronized (sync) {
+                                        cacheValue = price;
+                                        cacheTimestamp = System.currentTimeMillis();
+                                    }
                                     saveCache(price);
                                 }
                                 complete(price != null ? price : getCached());

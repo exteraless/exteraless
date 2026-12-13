@@ -92,7 +92,7 @@ public abstract class BasePill extends FrameLayout {
 
     private void scheduleNextUpdate() {
         removeCallbacks(autoRefreshRunnable);
-        if (!stackVisible || getVisibility() != VISIBLE) {
+        if (!stackVisible || getVisibility() != VISIBLE || !isAttachedToWindow()) {
             return;
         }
         long interval = getRefreshInterval();

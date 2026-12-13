@@ -840,7 +840,9 @@ public class FilterCreateActivity extends BaseFragment implements NotificationCe
     private void deleteFolder(View view) {
         if (filter != null && filter.isChatlist()) {
             FolderBottomSheet.showForDeletion(this, filter.id, success -> {
-                finishFragment();
+                if (success && !isFinished && !finishing) {
+                    finishFragment();
+                }
             });
         } else {
             AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());

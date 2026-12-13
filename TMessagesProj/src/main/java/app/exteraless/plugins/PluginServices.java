@@ -131,8 +131,9 @@ public final class PluginServices {
         // pluginId сюда не передаётся (зовётся из сгенерированного байткода), но он
         // зашит в classKey: ClassProxyFactory.generateInternal собирает ключ как
         // pluginId + ":" + sha256(spec), а двоеточие в __id__ запрещено валидатором.
-        if (!PluginPermissions.check(pluginIdOfClassKey(classKey), PluginPermissions.HOOKS,
-                "invokeSuper")) {
+        String permission = ClassProxyFactory.classNeedsHooks(classKey)
+                ? PluginPermissions.HOOKS : PluginPermissions.UI;
+        if (!PluginPermissions.check(pluginIdOfClassKey(classKey), permission, "invokeSuper")) {
             return null;
         }
         return ClassProxyFactory.invokeSuper(classKey, proxy, methodSig, args);
@@ -208,20 +209,62 @@ public final class PluginServices {
         if (callback == null) {
             return () -> { };
         }
-        return () -> runWhenUnfrozen(() -> {
+        final String owner = callbackOwner();
+        return () -> runWhenUnfrozen(() -> callMarked(owner, () -> {
             try {
                 callback.call();
             } catch (Throwable t) {
                 FileLog.e("plugin callback failed", t);
             }
-        });
+        }));
+    }
+
+    private static String callbackOwner() {
+        String owner = null;
+        try {
+            owner = PluginSinkGate.callingPlugin();
+        } catch (Throwable ignore) {
+        }
+        if (owner == null) {
+            try {
+                owner = PythonPluginsEngine.getInstance().pluginFromPythonStack();
+            } catch (Throwable ignore) {
+            }
+        }
+        return owner;
+    }
+
+    private static void callMarked(String owner, Runnable call) {
+        if (owner == null) {
+            PluginRuntime.enterPython();
+            try {
+                call.run();
+            } finally {
+                PluginRuntime.exitPython();
+            }
+            return;
+        }
+        String previous = PluginRuntime.enter(owner);
+        try {
+            call.run();
+        } finally {
+            PluginRuntime.exit(previous);
+        }
     }
 
     private static final long FROZEN_RETRY_MS = 300L;
 
     static void runWhenUnfrozen(Runnable task) {
         if (org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
-            UI_HANDLER.postDelayed(() -> runWhenUnfrozen(task), FROZEN_RETRY_MS);
+            Runnable retry = () -> runWhenUnfrozen(task);
+            Looper looper = Looper.myLooper();
+            if (looper == Looper.getMainLooper()) {
+                UI_HANDLER.postDelayed(retry, FROZEN_RETRY_MS);
+            } else if (looper != null) {
+                new Handler(looper).postDelayed(retry, FROZEN_RETRY_MS);
+            } else {
+                org.telegram.messenger.Utilities.globalQueue.postRunnable(retry, FROZEN_RETRY_MS);
+            }
             return;
         }
         task.run();
@@ -240,17 +283,18 @@ public final class PluginServices {
     }
 
     public static int sendRequest(int account, TLObject request, PyObject callback) {
+        final String owner = callback != null ? callbackOwner() : null;
         final RequestDelegate delegate = (response, error) -> {
             if (callback == null) {
                 return;
             }
-            runWhenUnfrozen(() -> {
+            runWhenUnfrozen(() -> callMarked(owner, () -> {
                 try {
                     callback.call(response, error);
                 } catch (Throwable t) {
                     FileLog.e("plugin request callback failed", t);
                 }
-            });
+            }));
         };
         return ConnectionsManager.getInstance(account).sendRequest(request, delegate);
     }
@@ -259,13 +303,14 @@ public final class PluginServices {
         if (callback == null) {
             return;
         }
-        final Runnable runnable = () -> runWhenUnfrozen(() -> {
+        final String owner = callbackOwner();
+        final Runnable runnable = () -> runWhenUnfrozen(() -> callMarked(owner, () -> {
             try {
                 callback.call();
             } catch (Throwable t) {
                 FileLog.e("plugin ui callback failed", t);
             }
-        });
+        }));
         final Message message = Message.obtain(UI_HANDLER, runnable);
         message.setAsynchronous(true);
         UI_HANDLER.sendMessageDelayed(message, Math.max(0L, delay));

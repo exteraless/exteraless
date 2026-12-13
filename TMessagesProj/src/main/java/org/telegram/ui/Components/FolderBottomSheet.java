@@ -616,13 +616,21 @@ public class FolderBottomSheet extends BottomSheetWithRecyclerListView {
 
     @Override
     public void dismiss() {
+        if (isDismissed()) {
+            return;
+        }
         super.dismiss();
+        if (!isDismissed()) {
+            return;
+        }
         if (reqId >= 0) {
             getBaseFragment().getConnectionsManager().cancelRequest(reqId, true);
+            reqId = -1;
         }
         if (onDone != null) {
-            onDone.run(success);
+            Utilities.Callback<Boolean> done = onDone;
             onDone = null;
+            done.run(success);
         }
     }
 

@@ -2,16 +2,26 @@ package app.exteraless.pillstack;
 
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCell;
@@ -19,7 +29,8 @@ import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.LocationActivity;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RecyclerListView;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -36,8 +47,12 @@ import tw.nekomimi.nekogram.ui.cells.HeaderCell;
  */
 public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
 
+    private static final int TYPE_PILL = 100;
+
     private final ArrayList<Integer> activePills = new ArrayList<>();
     private final ArrayList<Integer> hiddenPills = new ArrayList<>();
+
+    private ItemTouchHelper itemTouchHelper;
 
     private int infiniteScrollingRow;
     private int scrollingDividerRow;
@@ -101,8 +116,12 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
         hiddenPills.clear();
         hiddenPills.addAll(PillStackConfig.getHiddenPills());
 
-        infiniteScrollingRow = addRow("infiniteScrolling");
-        scrollingDividerRow = addRow();
+        if (activePills.size() > 1) {
+            infiniteScrollingRow = addRow("infiniteScrolling");
+            scrollingDividerRow = addRow();
+        } else {
+            infiniteScrollingRow = scrollingDividerRow = -1;
+        }
 
         activeHeaderRow = addRow("activePills");
         if (activePills.isEmpty()) {
@@ -144,7 +163,8 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
     @Override
     public View createView(Context context) {
         View view = super.createView(context);
-        new ItemTouchHelper(new ReorderCallback()).attachToRecyclerView(listView);
+        itemTouchHelper = new ItemTouchHelper(new ReorderCallback());
+        itemTouchHelper.attachToRecyclerView(listView);
         return view;
     }
 
@@ -160,7 +180,7 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == infiniteScrollingRow) {
+        if (infiniteScrollingRow != -1 && position == infiniteScrollingRow) {
             boolean value = PillStackConfig.infiniteScrolling.toggleConfigBool();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(value);
@@ -168,7 +188,7 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
             return;
         }
         if (weatherRow != -1 && position == weatherRow) {
-            presentFragment(new app.exteraless.pillstack.pills.weather.WeatherSettingsActivity());
+            presentFragment(new app.exteraless.pillstack.pills.weather.WeatherSettingsActivity(true));
             return;
         }
         if (addRateRow != -1 && position == addRateRow) {
@@ -186,10 +206,7 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
             return;
         }
         if (position == resetRow) {
-            PillStackConfig.resetLayout();
-            updateRowsAndNotify();
-            PillStackEvents.notifyLayoutChanged();
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.done, getString(R.string.PillStackResetDone)).show();
+            showResetConfirmDialog();
             return;
         }
         if (activeStartRow != -1 && position >= activeStartRow && position < activeEndRow) {
@@ -217,13 +234,21 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
         } else if (hiddenStartRow != -1 && position >= hiddenStartRow && position < hiddenEndRow) {
             id = hiddenPills.get(position - hiddenStartRow);
         }
-        if (id == -1 || !RateInstances.isRateInstance(id) || getParentActivity() == null) {
+        if (id == -1 || !RateInstances.isRateInstance(id)) {
             return false;
         }
-        final int pillId = id;
-        new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+        showRemoveRateDialog(id);
+        return true;
+    }
+
+    private void showRemoveRateDialog(int pillId) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(context, resourcesProvider)
                 .setTitle(getString(R.string.PillStackRemoveRate))
-                .setPositiveButton(getString(R.string.Delete), (dialog, which) -> {
+                .setPositiveButton(getString(R.string.Delete), (d, which) -> {
                     RateInstances.remove(pillId);
                     activePills.remove(Integer.valueOf(pillId));
                     hiddenPills.remove(Integer.valueOf(pillId));
@@ -232,8 +257,35 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
                     PillStackEvents.notifyLayoutChanged();
                 })
                 .setNegativeButton(getString(R.string.Cancel), null)
-                .show();
-        return true;
+                .create();
+        showDialog(dialog);
+        View button = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (button instanceof TextView) {
+            ((TextView) button).setTextColor(getThemedColor(Theme.key_text_RedBold));
+        }
+    }
+
+    private void showResetConfirmDialog() {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(context, resourcesProvider)
+                .setTitle(getString(R.string.PillStackReset))
+                .setMessage(getString(R.string.PillStackResetConfirm))
+                .setPositiveButton(getString(R.string.Reset), (d, which) -> {
+                    PillStackConfig.resetLayout();
+                    updateRowsAndNotify();
+                    PillStackEvents.notifyLayoutChanged();
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done, getString(R.string.PillStackResetDone)).show();
+                })
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .create();
+        showDialog(dialog);
+        View button = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (button instanceof TextView) {
+            ((TextView) button).setTextColor(getThemedColor(Theme.key_text_RedBold));
+        }
     }
 
     private void updateRowsAndNotify() {
@@ -241,21 +293,6 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
         if (listAdapter != null) {
             listAdapter.notifyDataSetChanged();
         }
-    }
-
-    private void openLocationPicker() {
-        LocationActivity fragment = new LocationActivity(LocationActivity.LOCATION_TYPE_SEND);
-        fragment.setDelegate((location, live, notify, scheduleDate, payStars) -> {
-            if (location != null && location.geo != null) {
-                String address = location instanceof TLRPC.TL_messageMediaVenue
-                        ? ((TLRPC.TL_messageMediaVenue) location).address
-                        : null;
-                PillStackConfig.setCustomWeatherLocation(location.geo.lat, location.geo._long, address);
-                PillStackEvents.notifySettingsChanged(PillType.WEATHER.id);
-                AndroidUtilities.runOnUIThread(this::updateRowsAndNotify);
-            }
-        });
-        presentFragment(fragment);
     }
 
     private String getWeatherLocationValue() {
@@ -282,13 +319,13 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
 
         @Override
         public boolean isLongPressDragEnabled() {
-            return true;
+            return false;
         }
 
         @Override
         public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
             int position = viewHolder.getAdapterPosition();
-            if (activeStartRow == -1 || position < activeStartRow || position >= activeEndRow) {
+            if (activeStartRow == -1 || activePills.size() <= 1 || position < activeStartRow || position >= activeEndRow) {
                 return makeMovementFlags(0, 0);
             }
             return makeMovementFlags(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
@@ -315,6 +352,9 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
             super.clearView(recyclerView, viewHolder);
             viewHolder.itemView.setPressed(false);
             saveLayout();
+            if (listAdapter != null && activeStartRow != -1 && !activePills.isEmpty()) {
+                listAdapter.notifyItemRangeChanged(activeStartRow, activePills.size());
+            }
         }
 
         @Override
@@ -327,6 +367,103 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
         }
     }
 
+    @SuppressLint("ViewConstructor")
+    private class PillRowCell extends FrameLayout {
+
+        private final TextCell textCell;
+        private final ImageView deleteButton;
+        private final ImageView dragHandle;
+        private boolean needDivider;
+        private RecyclerView.ViewHolder boundHolder;
+
+        PillRowCell(Context context) {
+            super(context);
+            setWillNotDraw(false);
+            boolean rtl = LocaleController.isRTL;
+            int iconColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider);
+            PorterDuffColorFilter filter = new PorterDuffColorFilter(iconColor, PorterDuff.Mode.MULTIPLY);
+
+            textCell = new TextCell(context, resourcesProvider);
+            textCell.setFocusable(false);
+            addView(textCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            deleteButton = new ImageView(context);
+            deleteButton.setScaleType(ImageView.ScaleType.CENTER);
+            deleteButton.setImageResource(R.drawable.msg_delete);
+            deleteButton.setColorFilter(filter);
+            deleteButton.setBackground(Theme.createSelectorDrawable(
+                    Theme.getColor(Theme.key_listSelector, resourcesProvider), 1));
+            deleteButton.setContentDescription(getString(R.string.Delete));
+            addView(deleteButton, LayoutHelper.createFrame(40, 40,
+                    Gravity.CENTER_VERTICAL | (rtl ? Gravity.LEFT : Gravity.RIGHT), 8, 0, 8, 0));
+
+            dragHandle = new ImageView(context);
+            dragHandle.setScaleType(ImageView.ScaleType.CENTER);
+            dragHandle.setImageResource(R.drawable.list_reorder);
+            dragHandle.setColorFilter(filter);
+            dragHandle.setOnTouchListener((v, event) -> {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                        && itemTouchHelper != null && boundHolder != null) {
+                    itemTouchHelper.startDrag(boundHolder);
+                    return true;
+                }
+                return false;
+            });
+            addView(dragHandle, LayoutHelper.createFrame(40, 40,
+                    Gravity.CENTER_VERTICAL | (rtl ? Gravity.LEFT : Gravity.RIGHT), 8, 0, 8, 0));
+        }
+
+        void bind(PillRegistry.PillInfo info, int pillId, boolean canReorder, boolean canDelete,
+                  boolean divider, RecyclerView.ViewHolder holder) {
+            boundHolder = holder;
+            needDivider = divider;
+
+            boolean rtl = LocaleController.isRTL;
+            int trailingDp = (canReorder && canDelete) ? 96 : (canReorder || canDelete) ? 52 : 0;
+            FrameLayout.LayoutParams textLp = (FrameLayout.LayoutParams) textCell.getLayoutParams();
+            int leftMargin = rtl ? AndroidUtilities.dp(trailingDp) : 0;
+            int rightMargin = rtl ? 0 : AndroidUtilities.dp(trailingDp);
+            if (textLp.leftMargin != leftMargin || textLp.rightMargin != rightMargin) {
+                textLp.leftMargin = leftMargin;
+                textLp.rightMargin = rightMargin;
+                textCell.setLayoutParams(textLp);
+            }
+
+            textCell.reset();
+            textCell.setTextAndValueAndColorfulIcon(info.name.toString(), "", false,
+                    info.iconRes, info.iconColorTop, info.iconColorBottom, false);
+            textCell.setImageLeft(21);
+            textCell.setOffsetFromImage(65);
+
+            dragHandle.setVisibility(canReorder ? VISIBLE : GONE);
+            deleteButton.setVisibility(canDelete ? VISIBLE : GONE);
+            if (canDelete) {
+                FrameLayout.LayoutParams delLp = (FrameLayout.LayoutParams) deleteButton.getLayoutParams();
+                int margin = AndroidUtilities.dp(canReorder ? 52 : 8);
+                int delLeft = rtl ? margin : 0;
+                int delRight = rtl ? 0 : margin;
+                if (delLp.leftMargin != delLeft || delLp.rightMargin != delRight) {
+                    delLp.leftMargin = delLeft;
+                    delLp.rightMargin = delRight;
+                    deleteButton.setLayoutParams(delLp);
+                }
+                deleteButton.setOnClickListener(v -> showRemoveRateDialog(pillId));
+            } else {
+                deleteButton.setOnClickListener(null);
+            }
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(@NonNull Canvas canvas) {
+            if (needDivider) {
+                canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(65), getMeasuredHeight() - 1,
+                        getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(65) : 0),
+                        getMeasuredHeight() - 1, Theme.dividerPaint);
+            }
+        }
+    }
+
     private class ListAdapter extends BaseListAdapter {
 
         public ListAdapter(Context context) {
@@ -334,8 +471,26 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
         }
 
         @Override
+        protected boolean isSectionContent(int viewType) {
+            return viewType == TYPE_PILL || super.isSectionContent(viewType);
+        }
+
+        @NonNull
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            if (viewType == TYPE_PILL) {
+                PillRowCell cell = new PillRowCell(mContext);
+                cell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                cell.setLayoutParams(new RecyclerView.LayoutParams(
+                        RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
+                return new RecyclerListView.Holder(cell);
+            }
+            return super.onCreateViewHolder(parent, viewType);
+        }
+
+        @Override
         public int getItemViewType(int position) {
-            if (position == infiniteScrollingRow) {
+            if (infiniteScrollingRow != -1 && position == infiniteScrollingRow) {
                 return TYPE_CHECK;
             }
             if (position == activeHeaderRow || position == hiddenHeaderRow) {
@@ -344,12 +499,20 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
             if (position == hiddenInfoRow) {
                 return TYPE_INFO_PRIVACY;
             }
-            if (position == scrollingDividerRow || position == activeDividerRow
-                    || position == weatherDividerRow || position == resetDividerRow) {
+            if ((scrollingDividerRow != -1 && position == scrollingDividerRow)
+                    || position == activeDividerRow
+                    || (weatherDividerRow != -1 && position == weatherDividerRow)
+                    || position == resetDividerRow) {
                 return TYPE_SHADOW;
             }
-            if (position == activeEmptyRow || position == hiddenEmptyRow || position == resetRow) {
+            if ((activeEmptyRow != -1 && position == activeEmptyRow)
+                    || (hiddenEmptyRow != -1 && position == hiddenEmptyRow)
+                    || position == resetRow) {
                 return TYPE_SETTINGS;
+            }
+            if ((activeStartRow != -1 && position >= activeStartRow && position < activeEndRow)
+                    || (hiddenStartRow != -1 && position >= hiddenStartRow && position < hiddenEndRow)) {
+                return TYPE_PILL;
             }
             return TYPE_TEXT;
         }
@@ -357,8 +520,12 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            if (position == activeEmptyRow || position == hiddenEmptyRow) {
+            if ((activeEmptyRow != -1 && position == activeEmptyRow)
+                    || (hiddenEmptyRow != -1 && position == hiddenEmptyRow)) {
                 return false;
+            }
+            if (holder.getItemViewType() == TYPE_PILL) {
+                return true;
             }
             return super.isEnabled(holder);
         }
@@ -368,7 +535,7 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
             switch (holder.getItemViewType()) {
                 case TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
-                    if (position == infiniteScrollingRow) {
+                    if (infiniteScrollingRow != -1 && position == infiniteScrollingRow) {
                         cell.setTextAndCheck(getString(R.string.PillStackInfiniteScrolling),
                                 PillStackConfig.infiniteScrolling.Bool(), false);
                     }
@@ -390,12 +557,35 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_SETTINGS: {
                     TextSettingsCell cell = (TextSettingsCell) holder.itemView;
-                    if (position == activeEmptyRow || position == hiddenEmptyRow) {
+                    if (activeEmptyRow != -1 && position == activeEmptyRow) {
                         cell.setText(getString(R.string.PillStackListEmpty), false);
+                        cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+                    } else if (hiddenEmptyRow != -1 && position == hiddenEmptyRow) {
+                        cell.setText(getString(R.string.PillStackListEmpty), addRateRow != -1);
                         cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
                     } else if (position == resetRow) {
                         cell.setText(getString(R.string.PillStackReset), false);
                         cell.setTextColor(Theme.getColor(Theme.key_text_RedRegular, resourcesProvider));
+                    }
+                    break;
+                }
+                case TYPE_PILL: {
+                    PillRowCell cell = (PillRowCell) holder.itemView;
+                    int id = -1;
+                    boolean divider = false;
+                    boolean active = false;
+                    if (activeStartRow != -1 && position >= activeStartRow && position < activeEndRow) {
+                        id = activePills.get(position - activeStartRow);
+                        divider = position != activeEndRow - 1;
+                        active = true;
+                    } else if (hiddenStartRow != -1 && position >= hiddenStartRow && position < hiddenEndRow) {
+                        id = hiddenPills.get(position - hiddenStartRow);
+                        divider = position != hiddenEndRow - 1 || addRateRow != -1;
+                    }
+                    PillRegistry.PillInfo info = id == -1 ? null : PillRegistry.getPillInfo(id);
+                    if (info != null) {
+                        cell.bind(info, id, active && activePills.size() > 1,
+                                RateInstances.isRateInstance(id), divider, holder);
                     }
                     break;
                 }
@@ -412,23 +602,6 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
                         cell.reset();
                         cell.setTextAndValueAndIcon(getString(R.string.PillStackAddRate), null, R.drawable.msg_add, false);
                         cell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueText);
-                        break;
-                    }
-                    int id = -1;
-                    boolean divider = false;
-                    if (activeStartRow != -1 && position >= activeStartRow && position < activeEndRow) {
-                        id = activePills.get(position - activeStartRow);
-                        divider = position != activeEndRow - 1;
-                    } else if (hiddenStartRow != -1 && position >= hiddenStartRow && position < hiddenEndRow) {
-                        id = hiddenPills.get(position - hiddenStartRow);
-                        divider = position != hiddenEndRow - 1;
-                    }
-                    PillRegistry.PillInfo info = id == -1 ? null : PillRegistry.getPillInfo(id);
-                    if (info != null) {
-                        cell.setTextAndValueAndColorfulIcon(info.name.toString(), "", false,
-                                info.iconRes, info.iconColorTop, info.iconColorBottom, divider);
-                        cell.setImageLeft(21);
-                        cell.setOffsetFromImage(65);
                     }
                     break;
                 }

@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="OpenExteraInfo">打造专属于你的客户端</string>
-    <string name="OpenExteraChats">聊天</string>
+    <string name="OpenExteraChats">聊天与媒体</string>
     <string name="AddCommaAfterMention">提及后添加逗号</string>
     <string name="OpenExteraCategories">分类</string>
     <string name="OpenExteraGeneral">通用</string>
     <string name="OpenExteraAppearance">外观</string>
-    <string name="OpenExteraOther">其他</string>
+    <string name="OpenExteraPrivacy">隐私与 AyuMoments</string>
+    <string name="OpenExteraAiAndTranslate">AI 与翻译</string>
+    <string name="OpenExteraOther">数据与诊断</string>
     <string name="OpenExteraLinks">链接</string>
     <string name="OpenExteraSource">源代码</string>
     <string name="QrTitleLink">链接</string>
@@ -40,6 +42,12 @@
     <string name="OEProfilerStop">停止分析器并分享报告</string>
     <string name="OEProfilerStarted">分析器正在运行。照常使用应用，然后在这里停止。</string>
     <string name="OEProfilerShareLast">分享上一次分析报告</string>
+    <string name="OEEnergyProfilerStart">启动耗电分析器</string>
+    <string name="OEEnergyProfilerStop">停止耗电分析器并分享报告</string>
+    <string name="OEEnergyProfilerStarted">耗电分析器正在运行，后台运行和重启后也会继续记录。请照常使用手机几个小时，然后在这里停止。</string>
+    <string name="OEEnergyProfilerShareCurrent">分享当前耗电报告</string>
+    <string name="OEEnergyProfilerShareLast">分享上一次耗电报告</string>
+    <string name="OEPluginToggleLogShare">分享插件开关日志</string>
     <string name="OEProfileIdDate">注册与加入日期</string>
     <string name="OEProfileAccountCreated">**%1$s** 加入 Telegram 的时间 %2$s</string>
     <string name="OEProfileJoinedChat">你于 %2$s 加入 **%1$s**</string>
@@ -48,4 +56,5 @@
     <string name="OEProfileJoinDateUnknown">无法获取加入日期</string>
     <string name="AppIconsSelect">选择</string>
     <string name="AppIconsKeep">就用这个</string>
+    <string name="EditAndForward">编辑并转发</string>
 </resources>

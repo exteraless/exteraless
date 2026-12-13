@@ -18,10 +18,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
+import app.exteraless.settings.OpenExteraAiHubActivity;
 import app.exteraless.settings.OpenExteraAppNavigationActivity;
 import app.exteraless.settings.OpenExteraAppearanceActivity;
+import app.exteraless.settings.OpenExteraAyuMomentsActivity;
 import app.exteraless.settings.OpenExteraChatsActivity;
+import app.exteraless.settings.OpenExteraCloudActivity;
 import app.exteraless.settings.OpenExteraGeneralActivity;
+import app.exteraless.settings.OpenExteraGlyphActivity;
 import app.exteraless.settings.OpenExteraOtherActivity;
 import app.exteraless.settings.OpenExteraSettingsActivity;
 
@@ -156,6 +160,10 @@ public class SettingsRegistry {
         icons.put(OpenExteraChatsActivity.class, R.drawable.msg_discussion);
         icons.put(OpenExteraOtherActivity.class, R.drawable.msg_fave);
         icons.put(OpenExteraAppNavigationActivity.class, R.drawable.msg_list);
+        icons.put(OpenExteraAyuMomentsActivity.class, R.drawable.ayu_ghost);
+        icons.put(OpenExteraAiHubActivity.class, R.drawable.ai_chat);
+        icons.put(OpenExteraCloudActivity.class, R.drawable.cloud_sync);
+        icons.put(OpenExteraGlyphActivity.class, R.drawable.deproko_baseline_lamp_filled_24);
         return icons;
     }
 

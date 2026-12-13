@@ -665,12 +665,17 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
         ensureBitmaps();
         collectingCornerVertices = drawBackground && drawingMode == RecyclerListView.SectionsDrawingMode.DRAW_VERTICES;
         if (collectingCornerVertices) beginCornerVertices();
-        if (parent.isAnimating()) {
-            drawAnimatedCorners(canvas);
-        } else {
-            drawStableCorners(canvas);
+        final boolean ownsDrawPositions = parent.beginDrawPositions();
+        try {
+            if (parent.isAnimating()) {
+                drawAnimatedCorners(canvas);
+            } else {
+                drawStableCorners(canvas);
+            }
+            drawForcedSectionsCorners(canvas);
+        } finally {
+            parent.endDrawPositions(ownsDrawPositions);
         }
-        drawForcedSectionsCorners(canvas);
         if (collectingCornerVertices) {
             collectingCornerVertices = false;
             flushCornerVertices(canvas);
@@ -731,8 +736,8 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
         if (parent.forcedSections != null) {
             for (int i = 0; i < parent.forcedSections.size(); i++) {
                 final long section = parent.forcedSections.get(i);
-                final View first = parent.findViewByPosition(AndroidUtilities.unpackA(section));
-                final View last = parent.findViewByPosition(AndroidUtilities.unpackB(section));
+                final View first = parent.findDrawnViewByPosition(AndroidUtilities.unpackA(section));
+                final View last = parent.findDrawnViewByPosition(AndroidUtilities.unpackB(section));
                 if (first != null && !RecyclerListView.hasSectionContentAboveTop(first)) drawTopCorners(canvas, first.getX(), first.getX() + first.getWidth(), RecyclerListView.top(first), 1.0f);
                 if (last != null) drawBottomCorners(canvas, last.getX(), last.getX() + last.getWidth(), RecyclerListView.bottom(last), 1.0f);
             }
@@ -757,7 +762,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
     private boolean isSectionPosition(int position) {
         final RecyclerView.Adapter adapter = parent.getAdapter();
         if (position < 0 || adapter == null || position >= adapter.getItemCount()) return false;
-        final View child = parent.findViewByPosition(position);
+        final View child = parent.findDrawnViewByPosition(position);
         if (child != null) return isSectionItem(child) && !parent.isInsideForcedSection(position);
         return isViewTypeSection.run(adapter.getItemViewType(position)) && !parent.isInsideForcedSection(position);
     }

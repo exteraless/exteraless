@@ -1378,31 +1378,34 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
             ClipData clipData = clipboard.getPrimaryClip();
             if (clipData != null && clipData.getItemCount() == 1 && clipData.getDescription().hasMimeType("text/html")) {
                 try {
-                    String html = clipData.getItemAt(0).getHtmlText();
-                    SpannableStringBuilder pasted = new SpannableStringBuilder(CopyUtilities.fromHTML(html));
-                    Emoji.replaceEmoji(pasted, getPaint().getFontMetricsInt(), false, null);
-                    app.exteraless.links.LinkCleaner.cleanSpannedUrls(pasted);
-                    AnimatedEmojiSpan[] spans = pasted.getSpans(0, pasted.length(), AnimatedEmojiSpan.class);
-                    if (spans != null) {
-                        for (int k = 0; k < spans.length; ++k) {
-                            spans[k].applyFontMetrics(getPaint().getFontMetricsInt(), AnimatedEmojiDrawable.getCacheTypeForEnterView());
+                    String html = normalizePasteHtml(clipData.getItemAt(0).getHtmlText());
+                    CharSequence parsedHtml = CopyUtilities.fromHTML(html);
+                    if (parsedHtml != null) {
+                        SpannableStringBuilder pasted = new SpannableStringBuilder(parsedHtml);
+                        Emoji.replaceEmoji(pasted, getPaint().getFontMetricsInt(), false, null);
+                        app.exteraless.links.LinkCleaner.cleanSpannedUrls(pasted);
+                        AnimatedEmojiSpan[] spans = pasted.getSpans(0, pasted.length(), AnimatedEmojiSpan.class);
+                        if (spans != null) {
+                            for (int k = 0; k < spans.length; ++k) {
+                                spans[k].applyFontMetrics(getPaint().getFontMetricsInt(), AnimatedEmojiDrawable.getCacheTypeForEnterView());
+                            }
                         }
-                    }
-                    int start = Math.max(0, getSelectionStart());
-                    int end = Math.min(getText().length(), getSelectionEnd());
-                    QuoteSpan.QuoteStyleSpan[] quotesInSelection = getText().getSpans(start, end, QuoteSpan.QuoteStyleSpan.class);
-                    if (quotesInSelection != null && quotesInSelection.length > 0) {
-                        QuoteSpan.QuoteStyleSpan[] quotesToDelete = pasted.getSpans(0, pasted.length(), QuoteSpan.QuoteStyleSpan.class);
-                        for (int i = 0; i < quotesToDelete.length; ++i) {
-                            pasted.removeSpan(quotesToDelete[i]);
-                            pasted.removeSpan(quotesToDelete[i].span);
+                        int start = Math.max(0, getSelectionStart());
+                        int end = Math.min(getText().length(), getSelectionEnd());
+                        QuoteSpan.QuoteStyleSpan[] quotesInSelection = getText().getSpans(start, end, QuoteSpan.QuoteStyleSpan.class);
+                        if (quotesInSelection != null && quotesInSelection.length > 0) {
+                            QuoteSpan.QuoteStyleSpan[] quotesToDelete = pasted.getSpans(0, pasted.length(), QuoteSpan.QuoteStyleSpan.class);
+                            for (int i = 0; i < quotesToDelete.length; ++i) {
+                                pasted.removeSpan(quotesToDelete[i]);
+                                pasted.removeSpan(quotesToDelete[i].span);
+                            }
+                        } else {
+                            QuoteSpan.normalizeQuotes(pasted);
                         }
-                    } else {
-                        QuoteSpan.normalizeQuotes(pasted);
+                        setText(getText().replace(start, end, pasted));
+                        setSelection(start + pasted.length(), start + pasted.length());
+                        return true;
                     }
-                    setText(getText().replace(start, end, pasted));
-                    setSelection(start + pasted.length(), start + pasted.length());
-                    return true;
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
@@ -1446,5 +1449,176 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
     @Override
     public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo outAttrs) {
         return app.exteraless.links.LinkCleaner.wrapInputConnection(super.onCreateInputConnection(outAttrs));
+    }
+
+    private static String normalizePasteHtml(String html) {
+        if (html == null || html.isEmpty()) {
+            return html;
+        }
+        StringBuilder out = new StringBuilder(html.length() + 16);
+        int len = html.length();
+        int i = 0;
+        int preDepth = 0;
+        int codeToPreDepth = 0;
+        boolean pendingParagraphBreak = false;
+        boolean hasContent = false;
+        while (i < len) {
+            char c = html.charAt(i);
+            if (c != '<') {
+                if (pendingParagraphBreak) {
+                    if (!Character.isWhitespace(c)) {
+                        out.append("<br>");
+                        pendingParagraphBreak = false;
+                        hasContent = true;
+                    } else {
+                        i++;
+                        continue;
+                    }
+                }
+                out.append(c);
+                hasContent = true;
+                i++;
+                continue;
+            }
+            int gt = -1;
+            char quote = 0;
+            for (int j = i + 1; j < len; j++) {
+                char cj = html.charAt(j);
+                if (quote != 0) {
+                    if (cj == quote) {
+                        quote = 0;
+                    }
+                } else if (cj == '"' || cj == '\'') {
+                    quote = cj;
+                } else if (cj == '>') {
+                    gt = j;
+                    break;
+                }
+            }
+            if (gt < 0) {
+                if (pendingParagraphBreak) {
+                    out.append("<br>");
+                    pendingParagraphBreak = false;
+                }
+                out.append(html, i, len);
+                break;
+            }
+            String rawTag = html.substring(i, gt + 1);
+            int p = i + 1;
+            while (p < gt && Character.isWhitespace(html.charAt(p))) {
+                p++;
+            }
+            boolean closing = p < gt && html.charAt(p) == '/';
+            if (closing) {
+                p++;
+                while (p < gt && Character.isWhitespace(html.charAt(p))) {
+                    p++;
+                }
+            }
+            int nameStart = p;
+            while (p < gt && !Character.isWhitespace(html.charAt(p)) && html.charAt(p) != '/') {
+                p++;
+            }
+            String tag = html.substring(nameStart, p).toLowerCase(Locale.US);
+            String attrs = html.substring(p, gt);
+            if ("p".equals(tag) && preDepth == 0) {
+                if (closing) {
+                    if (hasContent) {
+                        pendingParagraphBreak = true;
+                    }
+                } else {
+                    if (pendingParagraphBreak || hasContent) {
+                        out.append("<br>");
+                        pendingParagraphBreak = false;
+                    }
+                }
+            } else if ("code".equals(tag)) {
+                if (closing) {
+                    if (preDepth == 0 && codeToPreDepth > 0) {
+                        codeToPreDepth--;
+                        out.append("</pre>");
+                    }
+                } else {
+                    if (pendingParagraphBreak) {
+                        out.append("<br>");
+                        pendingParagraphBreak = false;
+                    }
+                    if (preDepth == 0) {
+                        codeToPreDepth++;
+                        out.append("<pre>");
+                        hasContent = true;
+                    }
+                }
+            } else if ("pre".equals(tag)) {
+                if (closing) {
+                    if (preDepth > 0) {
+                        preDepth--;
+                    }
+                    out.append(rawTag);
+                } else {
+                    if (pendingParagraphBreak) {
+                        out.append("<br>");
+                        pendingParagraphBreak = false;
+                    }
+                    preDepth++;
+                    out.append(rawTag);
+                    hasContent = true;
+                }
+            } else if (("blockquote".equals(tag) || "details".equals(tag)) && !closing) {
+                if (pendingParagraphBreak) {
+                    out.append("<br>");
+                    pendingParagraphBreak = false;
+                }
+                if ("blockquote".equals(tag)) {
+                    String lowerAttrs = attrs.toLowerCase(Locale.US);
+                    if (!lowerAttrs.contains("data-collapsed") && hasHtmlAttr(lowerAttrs, "collapsed")) {
+                        out.append("<blockquote data-collapsed=\"1\">");
+                    } else {
+                        out.append(rawTag);
+                    }
+                } else {
+                    out.append(rawTag);
+                }
+                hasContent = false;
+            } else if (("blockquote".equals(tag) || "details".equals(tag)) && closing) {
+                out.append(rawTag);
+                hasContent = true;
+            } else {
+                if (pendingParagraphBreak) {
+                    if (!closing && !"br".equals(tag)) {
+                        out.append("<br>");
+                        pendingParagraphBreak = false;
+                    } else if ("br".equals(tag)) {
+                        pendingParagraphBreak = false;
+                    }
+                }
+                out.append(rawTag);
+                if (!closing) {
+                    hasContent = true;
+                }
+            }
+            i = gt + 1;
+        }
+        return out.toString();
+    }
+
+    private static boolean hasHtmlAttr(String lowerAttrs, String attrName) {
+        int len = lowerAttrs.length();
+        int nameLen = attrName.length();
+        int from = 0;
+        while (from <= len - nameLen) {
+            int idx = lowerAttrs.indexOf(attrName, from);
+            if (idx < 0) {
+                return false;
+            }
+            boolean startOk = idx == 0 || Character.isWhitespace(lowerAttrs.charAt(idx - 1));
+            int end = idx + nameLen;
+            boolean endOk = end == len || Character.isWhitespace(lowerAttrs.charAt(end)) || lowerAttrs.charAt(end) == '=' || lowerAttrs.charAt(end) == '/';
+            if (startOk && endOk) {
+                return true;
+            }
+            from = idx + 1;
+        }
+        return false;
     }
 }

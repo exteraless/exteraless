@@ -1001,6 +1001,16 @@ public class FeedChatIntegration {
             settleAtNewestScheduled = false;
         }
         cancelPendingReactionsRefresh();
+        pruneReactionsLastCheckTimes();
+    }
+
+    private void pruneReactionsLastCheckTimes() {
+        long now = System.currentTimeMillis();
+        for (int i = reactionsLastCheckTimes.size() - 1; i >= 0; i--) {
+            if (now - reactionsLastCheckTimes.valueAt(i) > REACTIONS_RECHECK_INTERVAL) {
+                reactionsLastCheckTimes.removeAt(i);
+            }
+        }
     }
 
     /**

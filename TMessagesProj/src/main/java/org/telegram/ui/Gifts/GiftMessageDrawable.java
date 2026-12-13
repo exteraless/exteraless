@@ -63,6 +63,8 @@ public class GiftMessageDrawable extends Drawable {
     private float textDrawX;
     private float textDrawY;
     private AnimatedEmojiSpan.EmojiGroupedSpans emojiGroupedSpans;
+    private Layout emojiLayout;
+    private boolean emojiDetached;
     private View parentView;
 
     private int lastMeasuredWidth;
@@ -119,12 +121,27 @@ public class GiftMessageDrawable extends Drawable {
 
     public void attach() {
         avatarReceiver.onAttachedToWindow();
+        emojiDetached = false;
+        emojiLayout = null;
+        updateEmojis();
     }
 
     public void detach() {
         avatarReceiver.onDetachedFromWindow();
         AnimatedEmojiSpan.release(null, emojiGroupedSpans);
         emojiGroupedSpans = null;
+        emojiLayout = null;
+        emojiDetached = true;
+    }
+
+    private void updateEmojis() {
+        if (emojiDetached || emojiLayout == textLayout || textLayout == null || parentView == null || !(message instanceof android.text.Spanned)) {
+            return;
+        }
+        emojiLayout = textLayout;
+        emojiGroupedSpans = AnimatedEmojiSpan.update(
+                AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, parentView, false,
+                emojiGroupedSpans, textLayout);
     }
 
     private int getTextLeftPadding() {
@@ -250,10 +267,8 @@ public class GiftMessageDrawable extends Drawable {
             canvas.translate(bounds.left + textDrawX, bounds.top + textDrawY);
             textLayout.draw(canvas);
 
-            if (parentView != null && message instanceof android.text.Spanned) {
-                emojiGroupedSpans = AnimatedEmojiSpan.update(
-                        AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, parentView, false,
-                        emojiGroupedSpans, textLayout);
+            updateEmojis();
+            if (emojiGroupedSpans != null && parentView != null && message instanceof android.text.Spanned) {
                 AnimatedEmojiSpan.drawAnimatedEmojis(canvas, textLayout,
                         emojiGroupedSpans, 0, null, 0, 0, 0, 1f, null);
             }

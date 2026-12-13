@@ -22,6 +22,7 @@ Field rules of the .elyx metadata block:
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import zipfile
@@ -57,14 +58,40 @@ def _normalize_keys(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 def _exec_python_mapping(name: str, source: str) -> Dict[str, Any]:
     """Execute a .py metadata/locale file and collect simple public values."""
-    namespace: Dict[str, Any] = {"__name__": "__elyx_data__", "__file__": name}
     try:
-        exec(compile(source, name, "exec"), namespace)
-    except Exception as e:
-        raise MetainfoError(f"cannot execute Python file {name}: {type(e).__name__}: {e}")
+        tree = ast.parse(source, filename=name, mode="exec")
+    except (SyntaxError, ValueError) as e:
+        raise MetainfoError(f"cannot parse Python file {name}: {type(e).__name__}: {e}")
+    values: Dict[str, Any] = {}
+
+    def resolve(node: ast.AST) -> Any:
+        if isinstance(node, ast.Name):
+            if node.id in values:
+                return values[node.id]
+            raise ValueError(node.id)
+        return ast.literal_eval(node)
+
+    def bind(target: ast.AST, node: ast.AST) -> None:
+        if isinstance(target, ast.Name):
+            try:
+                values[target.id] = resolve(node)
+            except Exception:
+                values.pop(target.id, None)
+            return
+        if isinstance(target, (ast.Tuple, ast.List)) and isinstance(node, (ast.Tuple, ast.List)) \
+                and len(target.elts) == len(node.elts):
+            for sub_target, sub_node in zip(target.elts, node.elts):
+                bind(sub_target, sub_node)
+
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign):
+            for target in stmt.targets:
+                bind(target, stmt.value)
+        elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+            bind(stmt.target, stmt.value)
     collected: Dict[str, Any] = {}
-    for key, value in namespace.items():
-        if key.startswith("_") or callable(value):
+    for key, value in values.items():
+        if key.startswith("_"):
             continue
         if isinstance(value, (str, int, float, bool, list, tuple, dict)) or value is None:
             collected[key] = value

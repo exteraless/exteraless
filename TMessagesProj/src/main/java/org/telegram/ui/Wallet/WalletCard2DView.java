@@ -35,6 +35,8 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
     private static final float MAX_LIGHT_TILT = 0.82f;
     private static final float MAX_CARD_ROTATION_DEGREES = 15f;
     private static final float ROTATION_SMOOTHING = 1.0f;
+    private static final float ROTATION_EPSILON = 0.05f;
+    private static final int REST_FRAMES = 30;
     private static final float GYROSCOPE_SENSITIVITY = -0.75f;
     private static final float GYRO_HORIZONTAL_TILT_MULTIPLIER = 1.5f;
     private static final float DRAG_X_SENSITIVITY = 0.03f;
@@ -101,6 +103,8 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
     private float currentRotationY;
     private float renderedX = Float.NaN, renderedY = Float.NaN;
     private int renderedWidth, renderedHeight;
+    private boolean transformPaused;
+    private int restFrames;
 
     private final Runnable transformUpdater = new Runnable() {
         @Override
@@ -121,13 +125,26 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
             appliedSensorRotationY += (
                     sensorRotationY - appliedSensorRotationY
             ) * ROTATION_SMOOTHING;
-            applyRotation(
+            boolean rendered = applyRotation(
                     appliedSensorRotationX * gyroscopeTiltScale + dragRotationX + additionalTilt,
                     appliedSensorRotationY * gyroscopeTiltScale + dragRotationY
             );
+            if (rendered || activeDragPointer != MotionEvent.INVALID_POINTER_ID || dragReleaseAnimator != null) {
+                restFrames = 0;
+            } else if (++restFrames >= REST_FRAMES) {
+                transformPaused = true;
+                return;
+            }
             postOnAnimation(this);
         }
     };
+
+    private void wakeTransform() {
+        if (!transformPaused || !trackingMotion) return;
+        transformPaused = false;
+        restFrames = 0;
+        postOnAnimation(transformUpdater);
+    }
 
     public WalletCard2DView(Context context) {
         this(context, org.telegram.messenger.R.drawable.wallet_card_qr);
@@ -368,6 +385,8 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
         if (trackingMotion == active) return;
         trackingMotion = active;
         removeCallbacks(transformUpdater);
+        transformPaused = false;
+        restFrames = 0;
         if (active) {
             // Keep the established neutral pose across focus/visibility changes,
             // but never integrate raw gyro samples across the paused interval.
@@ -407,6 +426,18 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
                         * MAX_CARD_ROTATION_DEGREES,
                 event.timestamp
         );
+        if (transformPaused) {
+            float x = tiltBaseline.getRotationX();
+            float y = clamp(
+                    tiltBaseline.getRotationY() * GYRO_HORIZONTAL_TILT_MULTIPLIER,
+                    -MAX_CARD_ROTATION_DEGREES,
+                    MAX_CARD_ROTATION_DEGREES
+            );
+            if (Math.abs((x - appliedSensorRotationX) * gyroscopeTiltScale) > ROTATION_EPSILON
+                    || Math.abs((y - appliedSensorRotationY) * gyroscopeTiltScale) > ROTATION_EPSILON) {
+                wakeTransform();
+            }
+        }
     }
 
     @Override
@@ -416,6 +447,7 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (externallyControlled) return false;
+        wakeTransform();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 cancelDragRelease();
@@ -517,7 +549,7 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
         applyRotation(currentRotationX, currentRotationY);
     }
 
-    void applyRotation(float rotationX, float rotationY) {
+    boolean applyRotation(float rotationX, float rotationY) {
         currentRotationX = rotationX;
         currentRotationY = rotationY;
         rotationX += stickerKickX;
@@ -531,8 +563,9 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
         }
         int width = getWidth();
         int height = getHeight();
-        if (renderedX == rotationX && renderedY == rotationY
-                && renderedWidth == width && renderedHeight == height) return;
+        if (!Float.isNaN(renderedX) && Math.abs(renderedX - rotationX) < ROTATION_EPSILON
+                && Math.abs(renderedY - rotationY) < ROTATION_EPSILON
+                && renderedWidth == width && renderedHeight == height) return false;
         renderedX = rotationX; renderedY = rotationY;
         renderedWidth = width; renderedHeight = height;
         if (width > 0 && height > 0) {
@@ -550,6 +583,7 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
         if (material != null) material.setRotation(rotationX, rotationY);
         gradientSurface.setTilt(rotationX, rotationY);
         cardSurface.setTilt(rotationX, rotationY);
+        return true;
     }
 
     private void animateBackFromDrag() {
@@ -563,6 +597,7 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
             float progress = (float) animation.getAnimatedValue();
             dragRotationX = fromX * (1.0f - progress);
             dragRotationY = fromY * (1.0f - progress);
+            wakeTransform();
         });
         dragReleaseAnimator.addListener(new AnimatorListenerAdapter() {
             @Override

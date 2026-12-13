@@ -320,6 +320,7 @@ import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.utils.glass.source.GlassSource;
+import org.telegram.utils.settings.SharedSettings;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.spoilers.SpoilersTextView;
@@ -968,10 +969,20 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private PhotoProgressView[] photoProgressViews = new PhotoProgressView[3];
     private RadialProgressView miniProgressView;
     private ImageView paintItem;
+    private ImageView roundVideoItem;
     private ImageView cropItem;
     private ImageView mirrorItem;
     private ImageView rotateItem;
     private ImageView tuneItem;
+    private boolean sendAsRoundVideo;
+    private float roundVideoMaskAlpha;
+    private Path roundVideoMaskPath;
+    private Paint roundVideoMaskPaint;
+    private Paint roundVideoStrokePaint;
+    private String roundPaintSrcPath;
+    private String roundPaintDstPath;
+    private float roundPaintPw;
+    private float roundPaintPh;
     private MuteDrawable muteDrawable;
     private ImageView muteButton;
     private LivePhotoButton livePhotoButton;
@@ -2288,6 +2299,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 public int getCaptionsViewIndex() {
                     // under the player's controls and all that is over them (the seek preview, the media's caption)
                     return videoPlayerControlFrameLayout != null ? containerView.indexOfChild(videoPlayerControlFrameLayout) : -1;
+                }
+
+                @Override
+                public boolean isVideoPlaying() {
+                    return videoPlayer != null && videoPlayer.isPlaying();
                 }
 
                 @Override
@@ -4564,9 +4580,18 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                             }
                         }
                     }
-                    if (added == 0 && (loadIndex != 0 || mergeDialogId == 0)) {
-                        totalImagesCount = imagesArr.size();
-                        totalImagesCountMerge = 0;
+                    if (added == 0) {
+                        if (loadIndex == 0 && mergeDialogId != 0) {
+                            endReached[0] = true;
+                        } else {
+                            totalImagesCount = imagesArr.size();
+                            totalImagesCountMerge = 0;
+                            needSearchImageInArr = false;
+                            imagesArrTemp.clear();
+                            imagesByIdsTemp[0].clear();
+                            imagesByIdsTemp[1].clear();
+                            return;
+                        }
                     }
 
                     if (foundIndex != -1) {
@@ -4606,6 +4631,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         if (!endReached[loadIndex]) {
                             loadingMoreImages = true;
                             MediaDataController.getInstance(currentAccount).loadMedia(loadIndex == 0 ? currentDialogId : mergeDialogId, 40, loadFromMaxId, 0, sharedMediaType, topicId, 1, classGuid, 0, currentFilterTag, null);
+                        } else {
+                            needSearchImageInArr = false;
+                            imagesArrTemp.clear();
+                            imagesByIdsTemp[0].clear();
+                            imagesByIdsTemp[1].clear();
                         }
                     }
                 } else {
@@ -4934,6 +4964,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (parentActivity == activity || activity == null) {
             updateColors();
             return;
+        }
+        if (playerCaptions != null) {
+            playerCaptions.destroy();
+            playerCaptions = null;
         }
         inBubbleMode = activity instanceof BubbleActivity;
         parentActivity = activity;
@@ -8030,6 +8064,26 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         pickerView.addView(itemsLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 3, 63, 0));
 
+        roundVideoItem = new ImageView(parentActivity);
+        roundVideoItem.setScaleType(ImageView.ScaleType.CENTER);
+        roundVideoItem.setImageResource(R.drawable.media_round_video);
+        roundVideoItem.setBackground(Theme.createInsetRoundRectDrawable(0x10FFFFFF, dp(22), dp(4), dp(6)));
+        roundVideoItem.setVisibility(View.GONE);
+        itemsLayout.addView(roundVideoItem, LayoutHelper.createLinear(48, 48));
+        roundVideoItem.setOnClickListener(v -> {
+            cancelStickerClippingMode();
+            if (isCaptionOpen() || !isCurrentVideo || !videoConvertSupported) {
+                return;
+            }
+            sendAsRoundVideo = !sendAsRoundVideo;
+            if (sendAsRoundVideo && qualityChooseView != null && qualityChooseView.getTag() != null) {
+                showQualityView(false);
+            }
+            updateRoundVideoUi(true);
+            syncCurrentEntryRoundVideo();
+        });
+        roundVideoItem.setContentDescription(getString(R.string.AccDescrRoundVideo));
+
         cropItem = new ImageView(parentActivity);
         cropItem.setScaleType(ImageView.ScaleType.CENTER);
         cropItem.setImageResource(R.drawable.media_crop);
@@ -8642,7 +8696,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
             if (sendPhotoType != SELECT_TYPE_AVATAR && parentChatActivity != null && parentChatActivity.getCurrentChat() != null && sendPhotoType != SELECT_TYPE_STICKER) {
                 boolean isVideo = (isCurrentVideo || videoEditedInfo != null);
-                if (isVideo && !ChatObject.canSendVideo(parentChatActivity.getCurrentChat())) {
+                if (videoEditedInfo != null && videoEditedInfo.roundVideo && !ChatObject.canSendRoundVideo(parentChatActivity.getCurrentChat())) {
+                    BulletinFactory.of(containerView, resourcesProvider).createErrorBulletin(getString(R.string.GlobalAttachRoundRestricted)).show();
+                    return;
+                }
+                if (isVideo && (videoEditedInfo == null || !videoEditedInfo.roundVideo) && !ChatObject.canSendVideo(parentChatActivity.getCurrentChat())) {
                     BulletinFactory.of(containerView, resourcesProvider).createErrorBulletin(getString(R.string.GlobalAttachVideoRestricted)).show();
                     return;
                 }
@@ -10438,6 +10496,51 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             videoEditedInfo.mediaEntities = editState.mediaEntities != null && !editState.mediaEntities.isEmpty() ? editState.mediaEntities : null;
         }
 
+        if (sendAsRoundVideo) {
+            int targetSize = getRoundVideoTargetSize();
+            MediaController.CropState roundCrop = buildRoundCropState(editState.cropState, originalWidth, originalHeight, rotationValue, targetSize);
+            videoEditedInfo.roundVideo = true;
+            videoEditedInfo.rotationValue = (rotationValue + roundCrop.transformRotation) % 360;
+            int rotOrigW = (videoEditedInfo.rotationValue == 90 || videoEditedInfo.rotationValue == 270) ? originalHeight : originalWidth;
+            int rotOrigH = (videoEditedInfo.rotationValue == 90 || videoEditedInfo.rotationValue == 270) ? originalWidth : originalHeight;
+            float croppedSide = Math.max(1.0f, Math.min(rotOrigW * roundCrop.cropPw, rotOrigH * roundCrop.cropPh));
+            float scaleToTarget = targetSize / croppedSide;
+            videoEditedInfo.resultWidth = Math.max(16, Math.round(originalWidth * scaleToTarget / 2.0f) * 2);
+            videoEditedInfo.resultHeight = Math.max(16, Math.round(originalHeight * scaleToTarget / 2.0f) * 2);
+            videoEditedInfo.cropState = roundCrop;
+            videoEditedInfo.bitrate = muteVideo ? -1 : getRoundVideoTargetBitrate(targetSize);
+            videoEditedInfo.originalBitrate = originalBitrate;
+            videoEditedInfo.muted = muteVideo;
+            long startUs = videoEditedInfo.startTime > 0 ? videoEditedInfo.startTime : 0;
+            long endUs = videoEditedInfo.endTime > 0 ? videoEditedInfo.endTime : videoEditedInfo.originalDuration;
+            if (endUs - startUs > 60_000_000L) {
+                videoEditedInfo.endTime = startUs + 60_000_000L;
+                videoEditedInfo.estimatedDuration = 60_000L;
+            }
+            float extraPw = editState.cropState != null && editState.cropState.cropPw > 0 ? roundCrop.cropPw / editState.cropState.cropPw : roundCrop.cropPw;
+            float extraPh = editState.cropState != null && editState.cropState.cropPh > 0 ? roundCrop.cropPh / editState.cropState.cropPh : roundCrop.cropPh;
+            if (Math.abs(extraPw - 1.0f) > 0.001f || Math.abs(extraPh - 1.0f) > 0.001f) {
+                if (videoEditedInfo.paintPath != null) {
+                    videoEditedInfo.paintPath = cropPaintForRoundVideo(videoEditedInfo.paintPath, extraPw, extraPh);
+                }
+                if (videoEditedInfo.mediaEntities != null && !videoEditedInfo.mediaEntities.isEmpty()) {
+                    ArrayList<VideoEditedInfo.MediaEntity> adjustedEntities = new ArrayList<>(videoEditedInfo.mediaEntities.size());
+                    for (int a = 0, N = videoEditedInfo.mediaEntities.size(); a < N; a++) {
+                        VideoEditedInfo.MediaEntity entity = videoEditedInfo.mediaEntities.get(a).copy();
+                        float cx = (entity.x + entity.width / 2.0f - 0.5f) / extraPw + 0.5f;
+                        float cy = (entity.y + entity.height / 2.0f - 0.5f) / extraPh + 0.5f;
+                        entity.width /= extraPw;
+                        entity.height /= extraPh;
+                        entity.x = cx - entity.width / 2.0f;
+                        entity.y = cy - entity.height / 2.0f;
+                        adjustedEntities.add(entity);
+                    }
+                    videoEditedInfo.mediaEntities = adjustedEntities;
+                }
+            }
+            return videoEditedInfo;
+        }
+
         if (sendPhotoType != SELECT_TYPE_AVATAR && !muteVideo && (compressItem.getTag() == null || (videoEditedInfo.resultWidth == originalWidth && videoEditedInfo.resultHeight == originalHeight))) {
             videoEditedInfo.resultWidth = originalWidth;
             videoEditedInfo.resultHeight = originalHeight;
@@ -10673,6 +10776,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY);
         if (paintItem != null && paintItem.getColorFilter() != null) {
             paintItem.setColorFilter(filter);
+        }
+        if (roundVideoItem != null && roundVideoItem.getColorFilter() != null) {
+            roundVideoItem.setColorFilter(filter);
         }
         if (cropItem != null && cropItem.getColorFilter() != null) {
             cropItem.setColorFilter(filter);
@@ -13128,7 +13234,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         arrayList.add(ObjectAnimator.ofFloat(livePhotoButton, View.ALPHA, 1));
                     }
                     if (editCoverButton.getTag() != null) {
-                        editCoverButton.setVisibility(sendPhotoTypeIsGif ? View.GONE : View.VISIBLE);
+                        editCoverButton.setVisibility(sendPhotoTypeIsGif || sendAsRoundVideo ? View.GONE : View.VISIBLE);
                         arrayList.add(ObjectAnimator.ofFloat(editCoverButton, View.ALPHA, 1));
                     }
                     if (navigationBar != null) {
@@ -13257,7 +13363,19 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
                     final Bitmap bitmap = centerImage.getBitmap();
                     if (bitmap != null || isCurrentVideo) {
-                        photoCropView.setBitmap(bitmap, centerImage.getOrientation(), sendPhotoType != SELECT_TYPE_AVATAR, false, paintingOverlay, cropTransform, isCurrentVideo ? (VideoEditTextureView) videoTextureView : null, editState.cropState);
+                        boolean cropFreeform = sendPhotoType != SELECT_TYPE_AVATAR && !sendAsRoundVideo;
+                        MediaController.CropState cropRestoreState = editState.cropState;
+                        if (sendAsRoundVideo && cropRestoreState != null && cropRestoreState.freeform) {
+                            cropRestoreState = buildRoundCropState(cropRestoreState, originalWidth, originalHeight, rotationValue, getRoundVideoTargetSize());
+                        } else if (cropFreeform && cropRestoreState != null && !cropRestoreState.freeform) {
+                            cropRestoreState = copyCropState(cropRestoreState);
+                            cropRestoreState.freeform = true;
+                            cropRestoreState.lockedAspectRatio = 0f;
+                        }
+                        photoCropView.setBitmap(bitmap, centerImage.getOrientation(), cropFreeform, false, paintingOverlay, cropTransform, isCurrentVideo ? (VideoEditTextureView) videoTextureView : null, cropRestoreState);
+                        if (sendAsRoundVideo) {
+                            photoCropView.wheelView.setVisibility(View.VISIBLE);
+                        }
                         photoCropView.onDisappear();
                         int bitmapWidth = centerImage.getBitmapWidth();
                         int bitmapHeight = centerImage.getBitmapHeight();
@@ -13277,7 +13395,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         float newScaleY = (float) getContainerViewHeight(1) / (float) bitmapHeight;
                         float scale = Math.min(scaleX, scaleY);
                         float newScale = Math.min(newScaleX, newScaleY);
-                        if (sendPhotoType == SELECT_TYPE_AVATAR) {
+                        if (sendPhotoType == SELECT_TYPE_AVATAR || sendAsRoundVideo) {
                             float minSide = Math.min(getContainerViewWidth(1), getContainerViewHeight(1));
                             newScaleX = minSide / (float) bitmapWidth;
                             newScaleY = minSide / (float) bitmapHeight;
@@ -14979,6 +15097,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         paintItem.setVisibility(View.GONE);
         paintItem.setTag(null);
+        roundVideoItem.setVisibility(View.GONE);
+        roundVideoItem.setTag(null);
+        roundVideoItem.setColorFilter(null);
+        sendAsRoundVideo = false;
+        roundVideoMaskAlpha = 0f;
         cropItem.setVisibility(View.GONE);
         tuneItem.setVisibility(View.GONE);
         tuneItem.setTag(null);
@@ -15692,7 +15815,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         }
                     }
 
-                    if (startOffset > 0 && switchingToIndex < 5 && !imagesArr.isEmpty()) {
+                    if (startOffset > 0 && !loadingMoreImages && switchingToIndex < 5 && !imagesArr.isEmpty()) {
                         int loadFromMinId = imagesArr.get(0).getId();
                         int loadIndex = 0;
                         if (!placeProvider.loadMore()) {
@@ -15956,6 +16079,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         isCurrentVideo = true;
                     }
                     boolean isMuted = false;
+                    boolean isRound = false;
                     float start = 0.0f;
                     float end = 1.0f;
                     int compressQuality = -1;
@@ -15966,6 +16090,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         MediaController.PhotoEntry photoEntry = ((MediaController.PhotoEntry) object);
                         if (photoEntry.editedInfo != null) {
                             isMuted = photoEntry.editedInfo.muted;
+                            isRound = photoEntry.editedInfo.roundVideo;
                             start = photoEntry.editedInfo.start;
                             end = photoEntry.editedInfo.end;
                             compressQuality = photoEntry.editedInfo.compressQuality;
@@ -15975,10 +16100,15 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         coverPhotoObject = photoEntry.coverPhotoParentObject;
                     }
                     if (sendPhotoType != SELECT_TYPE_NO_SELECT) {
+                        boolean allowRound = canSendAsRoundVideo(isVideo, isLivePhoto, compressQuality);
+                        sendAsRoundVideo = isRound && allowRound;
                         processOpenVideo(currentPathObject, livePhotoVideoOffset, isMuted, start, end, compressQuality, livePhotoTimestampUs);
                         if (isDocumentsPicker || compressQuality == -2) {
                             showVideoTimeline(false, animated);
                             videoAvatarTooltip.setVisibility(View.GONE);
+                            roundVideoItem.setVisibility(View.GONE);
+                            roundVideoItem.setTag(null);
+                            roundVideoItem.setColorFilter(null);
                             cropItem.setVisibility(View.GONE);
                             cropItem.setTag(null);
                             tuneItem.setVisibility(View.GONE);
@@ -16008,6 +16138,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                             showVideoTimeline(!isLivePhoto, animated);
                             if (sendPhotoType != SELECT_TYPE_AVATAR && sendPhotoType != SELECT_TYPE_STICKER) {
                                 videoAvatarTooltip.setVisibility(View.GONE);
+                                roundVideoItem.setVisibility(allowRound ? View.VISIBLE : View.GONE);
+                                roundVideoItem.setTag(allowRound ? 1 : null);
                                 cropItem.setVisibility(View.VISIBLE);
                                 cropItem.setTag(1);
                                 rotateItem.setVisibility(View.GONE);
@@ -16019,15 +16151,17 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                                 if (isLivePhoto) {
                                     livePhotoButton.setValue(!isUnalivePhoto(), true);
                                 }
-                                AndroidUtilities.updateViewVisibilityAnimated(editCoverButton, !sendPhotoTypeIsGif/* && !isLivePhoto && parentChatActivity != null && (UserObject.isUserSelf(parentChatActivity.getCurrentUser()) || ChatObject.isChannelAndNotMegaGroup(parentChatActivity.getCurrentChat()) && (duration >= 20 || coverPhoto != null || coverPath != null))*/, 1f, animated);
+                                AndroidUtilities.updateViewVisibilityAnimated(editCoverButton, !sendPhotoTypeIsGif && !sendAsRoundVideo, 1f, animated);
                                 if (coverPhoto != null) {
                                     editCoverButton.setImage(coverPhoto, coverPhotoObject);
                                 } else {
                                     editCoverButton.setImage(coverPath);
                                 }
-                                compressItem.setVisibility(sendPhotoTypeIsGif || sendPhotoTypeIsPollMedia ? View.GONE : View.VISIBLE);
+                                compressItem.setVisibility(sendPhotoTypeIsGif || sendPhotoTypeIsPollMedia || sendAsRoundVideo ? View.GONE : View.VISIBLE);
                             } else {
                                 videoAvatarTooltip.setVisibility(View.VISIBLE);
+                                roundVideoItem.setVisibility(View.GONE);
+                                roundVideoItem.setTag(null);
                                 cropItem.setVisibility(View.GONE);
                                 cropItem.setTag(null);
                                 rotateItem.setVisibility(View.VISIBLE);
@@ -16051,6 +16185,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         compressItem.setPhotoState(highQuality);
                     }
                 } else {
+                    sendAsRoundVideo = false;
+                    roundVideoItem.setVisibility(View.GONE);
+                    roundVideoItem.setTag(null);
+                    roundVideoItem.setColorFilter(null);
+                    roundVideoItem.setEnabled(true);
+                    roundVideoItem.setAlpha(1f);
                     showVideoTimeline(false, animated);
                     videoAvatarTooltip.setVisibility(View.GONE);
                     AndroidUtilities.updateViewVisibilityAnimated(muteButton, false, 1f, animated);
@@ -16178,6 +16318,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             topCaptionEdit.setIsVideo(isVideo);
             topCaptionEdit.setTimer(ttl);
             paintItem.setColorFilter(isPainted ? filter : null);
+            roundVideoItem.setColorFilter(sendAsRoundVideo ? filter : null);
             cropItem.setColorFilter(isCropped ? filter : null);
             tuneItem.setColorFilter(isFiltered ? filter : null);
             if (fromCamera) {
@@ -16547,6 +16688,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void showEditCaption(boolean show, boolean animated) {
+        if (sendAsRoundVideo && isCurrentVideo) {
+            show = false;
+        }
         final boolean top = placeProvider != null && placeProvider.isCaptionAbove();
         showEditCaption(captionEdit, show && !top, animated, captionEditAlpha);
         showEditCaption(topCaptionEdit, show && top, animated, topCaptionEditAlpha);
@@ -19748,6 +19892,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
         removeObservers();
         releasePlayer(false);
+        if (playerCaptions != null) {
+            playerCaptions.destroy();
+            playerCaptions = null;
+        }
         try {
             if (windowView.getParent() != null) {
                 WindowManager wm = (WindowManager) parentActivity.getSystemService(Context.WINDOW_SERVICE);
@@ -19814,6 +19962,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         sendPhotoTypeIsPollMedia = false;
         sendPhotoTypeIsPollMediaEdit = false;
         isDocumentsPicker = false;
+        sendAsRoundVideo = false;
+        roundVideoMaskAlpha = 0f;
+        roundPaintSrcPath = null;
+        roundPaintDstPath = null;
         if (currentThumb != null) {
             currentThumb.release();
             currentThumb = null;
@@ -21351,6 +21503,42 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 drawCenterImageInternal(canvas, currentMirror, Math.max(1f - videoCrossfadeAlpha, 1.0f - livePhotoVideoAlpha) * alpha);
             }
             canvas.restore();
+
+            boolean showRoundMask = isCurrentVideo && sendAsRoundVideo && currentEditMode == EDIT_MODE_NONE && switchingToMode == -1 && animationInProgress == 0;
+            if (showRoundMask && roundVideoMaskAlpha < 1.0f) {
+                roundVideoMaskAlpha = Math.min(1.0f, roundVideoMaskAlpha + dt / 180.0f);
+                containerView.invalidate();
+            } else if (!showRoundMask && roundVideoMaskAlpha > 0.0f) {
+                roundVideoMaskAlpha = Math.max(0.0f, roundVideoMaskAlpha - dt / 180.0f);
+                containerView.invalidate();
+            }
+            if (roundVideoMaskAlpha > 0.0f) {
+                if (roundVideoMaskPath == null) {
+                    roundVideoMaskPath = new Path();
+                    roundVideoMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    roundVideoMaskPaint.setColor(0xff000000);
+                    roundVideoStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    roundVideoStrokePaint.setStyle(Paint.Style.STROKE);
+                    roundVideoStrokePaint.setStrokeWidth(dpf2(1.5f));
+                    roundVideoStrokePaint.setColor(0xffffffff);
+                }
+                float cx = containerWidth / 2f + getAdditionX(currentEditMode) + translateX;
+                float cy = containerHeight / 2f + getAdditionY(currentEditMode) + currentTranslationY + (currentEditMode != EDIT_MODE_PAINT ? currentPanTranslationY : 0);
+                float frameW = (editState.cropState != null ? bitmapWidth * scaleToFitX : width) * (currentScale - scaleDiff);
+                float frameH = (editState.cropState != null ? bitmapHeight * scaleToFitX : height) * (currentScale - scaleDiff);
+                float radius = Math.min(frameW, frameH) / 2f;
+                if (radius > 0f) {
+                    float insetPad = padImageForHorizontalInsets ? Math.abs(getLeftInset() / 2f - getRightInset() / 2f) : 0f;
+                    roundVideoMaskPath.rewind();
+                    roundVideoMaskPath.setFillType(Path.FillType.EVEN_ODD);
+                    roundVideoMaskPath.addRect(-insetPad, 0, containerView.getWidth() + insetPad, containerView.getHeight(), Path.Direction.CW);
+                    roundVideoMaskPath.addCircle(cx, cy, radius, Path.Direction.CW);
+                    roundVideoMaskPaint.setAlpha((int) (0x99 * roundVideoMaskAlpha * alpha));
+                    canvas.drawPath(roundVideoMaskPath, roundVideoMaskPaint);
+                    roundVideoStrokePaint.setAlpha((int) (0x66 * roundVideoMaskAlpha * alpha));
+                    canvas.drawCircle(cx, cy, radius, roundVideoStrokePaint);
+                }
+            }
             for (int a = 0; a < pressedDrawable.length; a++) {
                 if (drawPressedDrawable[a] || pressedDrawableAlpha[a] != 0) {
                     pressedDrawable[a].setAlpha((int) (pressedDrawableAlpha[a] * 255));
@@ -22437,19 +22625,17 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     videoTimelineView.setMode(VideoTimelinePlayView.MODE_AVATAR);
                     updateVideoInfo();
                 } else {
-                    videoTimelineView.setMaxProgressDiff(1.0f);
+                    applyRoundVideoTimelineLimit();
                     videoTimelineView.setMode(VideoTimelinePlayView.MODE_VIDEO);
                 }
-//                muteItem.setContentDescription(getString("NoSound", R.string.NoSound));
             } else {
                 actionBarContainer.setSubtitle(currentSubtitle);
                 muteDrawable.setMuted(false, true);
-//                muteItem.setContentDescription(getString("Sound", R.string.Sound));
                 if (compressItem.getTag() != null) {
                     compressItem.setAlpha(1.0f);
                     compressItem.setEnabled(true);
                 }
-                videoTimelineView.setMaxProgressDiff(1.0f);
+                applyRoundVideoTimelineLimit();
                 videoTimelineView.setMode(VideoTimelinePlayView.MODE_VIDEO);
             }
         }
@@ -22479,6 +22665,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private boolean needEncoding() {
+        if (sendAsRoundVideo) return true;
         if (bitrate == -2) return false;
         Object mediaEntities = editState.croppedPaintPath != null
                 ? (editState.croppedMediaEntities != null && !editState.croppedMediaEntities.isEmpty() ? editState.croppedMediaEntities : null)
@@ -22492,6 +22679,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (hide) {
             showVideoTimeline(false, true);
             videoAvatarTooltip.setVisibility(View.GONE);
+            roundVideoItem.setVisibility(View.GONE);
+            roundVideoItem.setTag(null);
+            roundVideoItem.setColorFilter(null);
+            sendAsRoundVideo = false;
             cropItem.setVisibility(View.GONE);
             cropItem.setTag(null);
             cropItem.setColorFilter(null);
@@ -22505,6 +22696,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         } else {
             showVideoTimeline(true, true);
             videoAvatarTooltip.setVisibility(View.GONE);
+            boolean allowRound = canSendAsRoundVideo(isCurrentVideo, centerImageIsLivePhoto, selectedCompression);
+            roundVideoItem.setVisibility(allowRound ? View.VISIBLE : View.GONE);
+            roundVideoItem.setTag(allowRound ? 1 : null);
             cropItem.setVisibility(View.VISIBLE);
             cropItem.setTag(1);
             tuneItem.setVisibility(View.VISIBLE);
@@ -22541,7 +22735,16 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         int height = rotationValue == 90 || rotationValue == 270 ? resultWidth : resultHeight;
 
         boolean needEncoding = needEncoding();
-        if (muteVideo) {
+        if (sendAsRoundVideo) {
+            int targetSide = getRoundVideoTargetSize();
+            width = targetSide;
+            height = targetSide;
+            long roundBitrate = muteVideo ? 921600 : getRoundVideoTargetBitrate(targetSide);
+            long roundVideoBytes = (long) (roundBitrate / 8 * (estimatedDuration / 1000.0f));
+            long roundAudioBytes = muteVideo || videoDuration <= 0 ? 0 : (long) (audioFramesSize * ((float) estimatedDuration / videoDuration));
+            estimatedSize = roundVideoBytes + roundAudioBytes;
+            estimatedSize += estimatedSize / (32 * 1024) * 16;
+        } else if (muteVideo) {
             int bitrate;
             if (sendPhotoType == SELECT_TYPE_AVATAR) {
                 if (estimatedDuration <= 2000) {
@@ -22951,13 +23154,226 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         compressionsCount = 0;
                     }
 
+                    if (!videoConvertSupported && sendAsRoundVideo) {
+                        sendAsRoundVideo = false;
+                        updateRoundVideoUi(false);
+                    } else if (sendAsRoundVideo) {
+                        applyRoundVideoTimelineLimit();
+                    }
                     updateVideoInfo();
+                    roundVideoItem.setEnabled(videoConvertSupported);
+                    roundVideoItem.setAlpha(videoConvertSupported ? 1f : 0.5f);
                     cropItem.setEnabled(videoConvertSupported);
                     cropItem.setAlpha(videoConvertSupported ? 1f : 0.5f);
                     updateMuteButton();
                 });
             }
         });
+    }
+
+    private boolean canSendAsRoundVideo(boolean isVideo, boolean isLivePhoto, int compressQuality) {
+        if (!isVideo || isLivePhoto || isDocumentsPicker || compressQuality == -2) {
+            return false;
+        }
+        if (sendPhotoTypeIsGif || sendPhotoTypeIsPollMedia || sendPhotoTypeIsPollMediaEdit) {
+            return false;
+        }
+        if (sendPhotoType != 0 && sendPhotoType != 2) {
+            return false;
+        }
+        if (placeProvider != null && placeProvider.getEditingMessageObject() != null) {
+            return false;
+        }
+        if (parentChatActivity != null) {
+            if (parentChatActivity.isEditingMessageMedia()) {
+                return false;
+            }
+            TLRPC.Chat chat = parentChatActivity.getCurrentChat();
+            if (chat != null && !ChatObject.canSendRoundVideo(chat)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private int getRoundVideoTargetSize() {
+        int configured = SharedSettings.roundVideoOutputResolution.get().getSize();
+        int maxSide = Math.min(640, Math.max(240, configured));
+        int srcMinSide = Math.min(originalWidth, originalHeight);
+        int target = srcMinSide > 0 ? Math.min(maxSide, srcMinSide) : maxSide;
+        target = Math.max(240, Math.min(640, target));
+        return Math.max(240, Math.round(target / 16.0f) * 16);
+    }
+
+    private int getRoundVideoTargetBitrate(int targetSize) {
+        int configured = SharedSettings.roundVideoVideoBitrate.get();
+        int target = configured > 0 ? configured : 1_200_000;
+        if (targetSize < 480) {
+            target = Math.max(480_000, Math.round(target * ((targetSize * (float) targetSize) / (480.0f * 480.0f))));
+        }
+        if (originalBitrate > 0) {
+            target = Math.min(target, originalBitrate);
+        }
+        return Math.max(256_000, target);
+    }
+
+    private MediaController.CropState copyCropState(MediaController.CropState source) {
+        MediaController.CropState copy = new MediaController.CropState();
+        copy.cropPx = source.cropPx;
+        copy.cropPy = source.cropPy;
+        copy.cropPw = source.cropPw;
+        copy.cropPh = source.cropPh;
+        copy.cropScale = source.cropScale;
+        copy.cropRotate = source.cropRotate;
+        copy.transformWidth = source.transformWidth;
+        copy.transformHeight = source.transformHeight;
+        copy.transformRotation = source.transformRotation;
+        copy.mirrored = source.mirrored;
+        copy.stateScale = source.stateScale;
+        copy.scale = source.scale;
+        copy.matrix = source.matrix;
+        copy.width = source.width;
+        copy.height = source.height;
+        copy.freeform = source.freeform;
+        copy.lockedAspectRatio = source.lockedAspectRatio;
+        copy.initied = source.initied;
+        return copy;
+    }
+
+    private MediaController.CropState buildRoundCropState(MediaController.CropState baseState, int srcW, int srcH, int baseRotation, int targetSize) {
+        MediaController.CropState crop;
+        if (baseState != null) {
+            crop = copyCropState(baseState);
+            if (srcW > 0 && srcH > 0) {
+                int totalRot = (baseRotation + crop.transformRotation) % 360;
+                int rotW = (totalRot == 90 || totalRot == 270) ? srcH : srcW;
+                int rotH = (totalRot == 90 || totalRot == 270) ? srcW : srcH;
+                float actualW = rotW * crop.cropPw;
+                float actualH = rotH * crop.cropPh;
+                if (actualW > 0 && actualH > 0 && Math.abs(actualW - actualH) > 1.0f) {
+                    float side = Math.min(actualW, actualH);
+                    crop.cropPw = side / rotW;
+                    crop.cropPh = side / rotH;
+                }
+            }
+        } else {
+            crop = new MediaController.CropState();
+            if (srcW > 0 && srcH > 0) {
+                int rotW = (baseRotation == 90 || baseRotation == 270) ? srcH : srcW;
+                int rotH = (baseRotation == 90 || baseRotation == 270) ? srcW : srcH;
+                float side = Math.min(rotW, rotH);
+                crop.cropPw = side / rotW;
+                crop.cropPh = side / rotH;
+            } else {
+                crop.cropPw = 1.0f;
+                crop.cropPh = 1.0f;
+            }
+            crop.cropPx = 0.0f;
+            crop.cropPy = 0.0f;
+            crop.cropScale = 1.0f;
+            crop.cropRotate = 0.0f;
+            crop.transformRotation = 0;
+        }
+        crop.freeform = false;
+        crop.lockedAspectRatio = 1.0f;
+        crop.transformWidth = targetSize;
+        crop.transformHeight = targetSize;
+        return crop;
+    }
+
+    private String cropPaintForRoundVideo(String sourcePath, float extraPw, float extraPh) {
+        if (TextUtils.equals(sourcePath, roundPaintSrcPath) && roundPaintDstPath != null && Math.abs(roundPaintPw - extraPw) < 0.001f && Math.abs(roundPaintPh - extraPh) < 0.001f && new File(roundPaintDstPath).exists()) {
+            return roundPaintDstPath;
+        }
+        Bitmap source = null;
+        Bitmap cropped = null;
+        try {
+            source = BitmapFactory.decodeFile(sourcePath);
+            if (source == null) {
+                return sourcePath;
+            }
+            int w = source.getWidth();
+            int h = source.getHeight();
+            int cw = Math.max(1, Math.min(w, Math.round(w * extraPw)));
+            int ch = Math.max(1, Math.min(h, Math.round(h * extraPh)));
+            int x = Math.max(0, (w - cw) / 2);
+            int y = Math.max(0, (h - ch) / 2);
+            cropped = Bitmap.createBitmap(source, x, y, cw, ch);
+            String outPath = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), SharedConfig.getLastLocalId() + "_round_paint.png").getAbsolutePath();
+            SharedConfig.saveConfig();
+            try (FileOutputStream fos = new FileOutputStream(outPath)) {
+                cropped.compress(Bitmap.CompressFormat.PNG, 100, fos);
+            }
+            roundPaintSrcPath = sourcePath;
+            roundPaintDstPath = outPath;
+            roundPaintPw = extraPw;
+            roundPaintPh = extraPh;
+            return outPath;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return sourcePath;
+        } finally {
+            if (cropped != null && cropped != source) {
+                cropped.recycle();
+            }
+            if (source != null) {
+                source.recycle();
+            }
+        }
+    }
+
+    private void applyRoundVideoTimelineLimit() {
+        if (videoTimelineView == null || sendPhotoType == SELECT_TYPE_AVATAR) {
+            return;
+        }
+        if (sendAsRoundVideo && videoDuration > 60000.0f) {
+            videoTimelineView.setMaxProgressDiff(60000.0f / videoDuration);
+            if (videoTimelineView.getProgress() > videoTimelineView.getRightProgress()) {
+                videoTimelineView.setProgress(videoTimelineView.getLeftProgress());
+                if (videoPlayer != null) {
+                    videoPlayer.seekTo((long) (videoTimelineView.getLeftProgress() * videoDuration));
+                }
+            }
+        } else {
+            videoTimelineView.setMaxProgressDiff(1.0f);
+        }
+    }
+
+    private void updateRoundVideoUi(boolean animated) {
+        if (roundVideoItem != null) {
+            if (sendAsRoundVideo) {
+                ThemeBind.colorFilter(roundVideoItem, Theme.key_chat_editMediaButton, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+            } else {
+                roundVideoItem.setColorFilter(null);
+            }
+        }
+        if (compressItem != null && isCurrentVideo && !centerImageIsLivePhoto && !isDocumentsPicker && selectedCompression != -2 && sendPhotoType != SELECT_TYPE_AVATAR && sendPhotoType != SELECT_TYPE_STICKER) {
+            compressItem.setVisibility(sendPhotoTypeIsGif || sendPhotoTypeIsPollMedia || sendAsRoundVideo ? View.GONE : View.VISIBLE);
+        }
+        if (editCoverButton != null && isCurrentVideo && !isDocumentsPicker && sendPhotoType != SELECT_TYPE_AVATAR && sendPhotoType != SELECT_TYPE_STICKER) {
+            AndroidUtilities.updateViewVisibilityAnimated(editCoverButton, !sendPhotoTypeIsGif && !sendAsRoundVideo, 1f, animated);
+        }
+        showEditCaption(editing && currentEditMode == EDIT_MODE_NONE, false);
+        applyRoundVideoTimelineLimit();
+        updateVideoInfo();
+        if (itemsLayout != null) {
+            itemsLayout.requestLayout();
+        }
+        if (containerView != null) {
+            containerView.invalidate();
+        }
+    }
+
+    private void syncCurrentEntryRoundVideo() {
+        if (!imagesArrLocals.isEmpty() && currentIndex >= 0 && currentIndex < imagesArrLocals.size()) {
+            Object object = imagesArrLocals.get(currentIndex);
+            if (object instanceof MediaController.MediaEditState) {
+                VideoEditedInfo info = getCurrentVideoEditedInfo();
+                if (info != null) {
+                    ((MediaController.MediaEditState) object).editedInfo = info;
+                }
+            }
+        }
     }
 
     private int selectCompression() {

@@ -3772,7 +3772,37 @@ public class AndroidUtilities {
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
 
             if (str instanceof Spanned) {
-                android.content.ClipData clip = android.content.ClipData.newHtmlText("label", str, CustomHtml.toHtml((Spanned) str));
+                Spanned spanned = (Spanned) str;
+                org.telegram.ui.Components.URLSpanMono[] monoSpans = spanned.getSpans(0, spanned.length(), org.telegram.ui.Components.URLSpanMono.class);
+                if (monoSpans != null && monoSpans.length > 0) {
+                    SpannableStringBuilder copy = new SpannableStringBuilder(spanned);
+                    for (int i = 0; i < monoSpans.length; i++) {
+                        int s = copy.getSpanStart(monoSpans[i]);
+                        int e = copy.getSpanEnd(monoSpans[i]);
+                        int f = copy.getSpanFlags(monoSpans[i]);
+                        copy.removeSpan(monoSpans[i]);
+                        if (s >= 0 && e > s) {
+                            boolean hasMonoStyle = false;
+                            org.telegram.ui.Components.TextStyleSpan[] styleSpans = copy.getSpans(s, e, org.telegram.ui.Components.TextStyleSpan.class);
+                            if (styleSpans != null) {
+                                for (int j = 0; j < styleSpans.length; j++) {
+                                    if ((styleSpans[j].getStyleFlags() & org.telegram.ui.Components.TextStyleSpan.FLAG_STYLE_MONO) != 0
+                                            && copy.getSpanStart(styleSpans[j]) <= s && copy.getSpanEnd(styleSpans[j]) >= e) {
+                                        hasMonoStyle = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!hasMonoStyle) {
+                                org.telegram.ui.Components.TextStyleSpan.TextStyleRun run = new org.telegram.ui.Components.TextStyleSpan.TextStyleRun();
+                                run.flags = org.telegram.ui.Components.TextStyleSpan.FLAG_STYLE_MONO;
+                                copy.setSpan(new org.telegram.ui.Components.TextStyleSpan(run), s, e, f);
+                            }
+                        }
+                    }
+                    spanned = copy;
+                }
+                android.content.ClipData clip = android.content.ClipData.newHtmlText("label", str, CustomHtml.toHtml(spanned));
                 clipboard.setPrimaryClip(clip);
                 return true;
             } else {
@@ -5411,7 +5441,13 @@ public class AndroidUtilities {
         return new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "sharing/");
     }
 
+    private static volatile String cachedCertificateSHA256Fingerprint;
+
     public static String getCertificateSHA256Fingerprint() {
+        String cached = cachedCertificateSHA256Fingerprint;
+        if (cached != null) {
+            return cached;
+        }
         PackageManager pm = ApplicationLoader.applicationContext.getPackageManager();
         String packageName = ApplicationLoader.applicationContext.getPackageName();
         try {
@@ -5421,7 +5457,9 @@ public class AndroidUtilities {
             InputStream input = new ByteArrayInputStream(cert);
             CertificateFactory cf = CertificateFactory.getInstance("X509");
             X509Certificate c = (X509Certificate) cf.generateCertificate(input);
-            return Utilities.bytesToHex(Utilities.computeSHA256(c.getEncoded()));
+            cached = Utilities.bytesToHex(Utilities.computeSHA256(c.getEncoded()));
+            cachedCertificateSHA256Fingerprint = cached;
+            return cached;
         } catch (Throwable ignore) {
 
         }

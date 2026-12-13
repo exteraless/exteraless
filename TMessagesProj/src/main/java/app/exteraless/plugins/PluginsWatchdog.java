@@ -166,6 +166,7 @@ public class PluginsWatchdog {
     private volatile String persistedMarker;
     private volatile ScheduledFuture<?> pendingMarkerClear;
     private volatile boolean dying;
+    private volatile boolean stopped;
 
     PluginsWatchdog(SharedPreferences preferences) {
         this.preferences = preferences;
@@ -174,7 +175,8 @@ public class PluginsWatchdog {
     // ---------- жизненный цикл ----------
 
     /** Поднять планировщик. Зовётся при старте движка. */
-    public void start() {
+    public synchronized void start() {
+        stopped = false;
         ScheduledExecutorService existing = scheduler;
         if (existing == null || existing.isShutdown()) {
             ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, r -> {
@@ -192,6 +194,9 @@ public class PluginsWatchdog {
     }
 
     private synchronized void ensureSweeping() {
+        if (stopped) {
+            return;
+        }
         ScheduledExecutorService active = scheduler;
         if (active != null && budgetSweep == null) {
             try {
@@ -221,7 +226,13 @@ public class PluginsWatchdog {
     }
 
     /** Остановить планировщик и снять все пометки «не отвечает». */
-    public void stop() {
+    public synchronized void stop() {
+        stopped = true;
+        ScheduledFuture<?> pending = pendingMarkerClear;
+        if (pending != null) {
+            pending.cancel(false);
+        }
+        pendingMarkerClear = null;
         ScheduledFuture<?> sweep = budgetSweep;
         if (sweep != null) {
             sweep.cancel(false);
@@ -518,7 +529,7 @@ public class PluginsWatchdog {
             return;
         }
         ScheduledExecutorService executor = scheduler;
-        if (executor == null) {
+        if (executor == null || stopped) {
             clearMarkerNow();
             return;
         }
@@ -714,10 +725,14 @@ public class PluginsWatchdog {
         final String displayName = displayNameOf(pluginId);
         AndroidUtilities.runOnUIThread(() -> {
             try {
+                String message = LocaleController.formatString(
+                        R.string.PluginSlowingDownMessage, displayName);
+                if (PluginsController.getInstance().isDeveloperMode()) {
+                    message += "\n\n" + millisPerSecond + " ms/s";
+                }
                 new AlertDialog.Builder(activity)
                         .setTitle(LocaleController.getString(R.string.PluginSlowingDownTitle))
-                        .setMessage(LocaleController.formatString(
-                                R.string.PluginSlowingDownMessage, displayName, millisPerSecond))
+                        .setMessage(message)
                         .setPositiveButton(LocaleController.getString(R.string.PluginDisable),
                                 (dialog, which) -> PluginsController.getInstance().setPluginEnabled(pluginId, false, null))
                         .setNeutralButton(LocaleController.getString(R.string.PluginWatchdogMute),

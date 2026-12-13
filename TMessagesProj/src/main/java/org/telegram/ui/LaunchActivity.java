@@ -750,7 +750,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         // ApplicationLoader.startAppCenter(this);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            FingerprintController.checkKeyReady();
+            Utilities.globalQueue.postRunnable(() -> FingerprintController.checkKeyReady());
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -2176,7 +2176,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     return false;
                                 case "http":
                                 case "https": {
-                                    String host = data.getHost().toLowerCase();
+                                    String host = data.getHost() == null ? "" : data.getHost().toLowerCase();
                                     Matcher prefixMatcher = PREFIX_T_ME_PATTERN.matcher(host);
                                     boolean isPrefix = prefixMatcher.find();
                                     if (host.equals("telegram.me") || host.equals("t.me") || host.equals("telegram.dog") || isPrefix) {
@@ -3171,7 +3171,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     int widgetId = intent.getIntExtra("appWidgetId", 0);
                     long topicId = intent.getLongExtra("topicId", 0);
                     final String oauth_url = intent.getStringExtra("oauth_url");
-                    if (oauth_url != null) {
+                    final String oauth_token = intent.getStringExtra(NotificationsController.EXTRA_OAUTH_TOKEN);
+                    if (oauth_url != null && NotificationsController.isValidInternalOauthToken(oauth_token)) {
                         final TLRPC.TL_messages_requestUrlAuth req = new TLRPC.TL_messages_requestUrlAuth();
                         req.url = oauth_url;
                         req.flags |= 4;

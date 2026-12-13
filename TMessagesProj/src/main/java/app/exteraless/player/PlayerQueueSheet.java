@@ -258,6 +258,16 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
     @Override
     public void dismiss() {
         super.dismiss();
+        removeObservers();
+    }
+
+    @Override
+    public void dismissInternal() {
+        removeObservers();
+        super.dismissInternal();
+    }
+
+    private void removeObservers() {
         NotificationCenter nc = NotificationCenter.getInstance(account);
         nc.removeObserver(this, NotificationCenter.messagePlayingDidStart);
         nc.removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);

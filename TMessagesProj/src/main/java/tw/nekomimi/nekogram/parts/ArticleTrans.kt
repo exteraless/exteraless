@@ -48,6 +48,7 @@ fun ArticleViewer.doTransLATE() {
 
     val adapter = pages[0].adapter
     val translatedTextCache = adapter.translatedTextCache
+    val cachedKeys = HashSet(translatedTextCache.keys)
     val job: Job = AppScope.io.launch {
         val dispatcher = Dispatchers.IO.limitedParallelism(5)
         val textsToTranslate = HashSet<String>()
@@ -80,7 +81,7 @@ fun ArticleViewer.doTransLATE() {
                 launch(dispatcher) {
                     if (!isActive) return@launch
 
-                    if (translatedTextCache.containsKey(str)) {
+                    if (cachedKeys.contains(str)) {
                         taskCount.decrementAndGet()
                         status.uUpdate("${all - taskCount.get()} / $all")
                         return@launch
@@ -88,7 +89,7 @@ fun ArticleViewer.doTransLATE() {
 
                     runCatching {
                         val translatedResult = Translator.translateArticle(str)
-                        translatedTextCache[str] = translatedResult
+                        AndroidUtilities.runOnUIThread { translatedTextCache[str] = translatedResult }
 
                         status.uUpdate("${all - taskCount.get()} / $all")
 

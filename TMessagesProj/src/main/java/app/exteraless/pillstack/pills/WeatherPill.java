@@ -86,7 +86,8 @@ public class WeatherPill extends BasePill implements PillStackEvents.Listener {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (PillStackEvents.checkAndClearPendingUpdate(getPillId()) || Weather.getCached() == null || isRefreshDue()) {
+        if (getVisibility() == VISIBLE
+                && (PillStackEvents.checkAndClearPendingUpdate(getPillId()) || Weather.getCached() == null || isRefreshDue())) {
             onUpdateData(false);
         }
         PillStackEvents.addListener(this);

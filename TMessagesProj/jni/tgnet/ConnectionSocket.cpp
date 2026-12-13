@@ -1170,8 +1170,10 @@ void ConnectionSocket::onHostNameResolved(std::string host, std::string ip, bool
             if (LOGS_ENABLED) DEBUG_D("connection(%p) resolved host %s address %s via delegate ipv6:%d", this, host.c_str(), ip.c_str(), ipv6);
             // NekoX: ipv6 Proxy with domain resolved, fix socket
             // Since default socket type is IPv4 (isProxyIPv6 == false)
-            if (!ConnectionsManager::getInstance(instanceNum).proxyAddress.empty() && ipv6) {
-                if (LOGS_ENABLED) DEBUG_D("connection(%p) recreate proxy socket when use resolved ipv6 address, host:%s, ip:%s, port:%d isIPv6: %d", this, host.c_str(), ip.c_str(), ConnectionsManager::getInstance(instanceNum).proxyPort, ipv6);
+            const bool useOverrideProxy = !overrideProxyAddress.empty();
+            const uint16_t resolvedProxyPort = useOverrideProxy ? overrideProxyPort : ConnectionsManager::getInstance(instanceNum).proxyPort;
+            if ((useOverrideProxy || !ConnectionsManager::getInstance(instanceNum).proxyAddress.empty()) && ipv6) {
+                if (LOGS_ENABLED) DEBUG_D("connection(%p) recreate proxy socket when use resolved ipv6 address, host:%s, ip:%s, port:%d isIPv6: %d", this, host.c_str(), ip.c_str(), resolvedProxyPort, ipv6);
                 // recreate socket
                 close(socketFd);
                 if ((socketFd = socket(AF_INET6 , SOCK_STREAM, 0)) < 0) {
@@ -1179,7 +1181,7 @@ void ConnectionSocket::onHostNameResolved(std::string host, std::string ip, bool
                     closeSocket(1, -1);
                     return;
                 }
-                socketAddress6.sin6_port = htons(ConnectionsManager::getInstance(instanceNum).proxyPort);
+                socketAddress6.sin6_port = htons(resolvedProxyPort);
                 socketAddress6.sin6_family = AF_INET6;
             }
             openConnectionInternal(ipv6);

@@ -14,10 +14,10 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
-import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import xyz.nextalone.nagram.NaConfig;
@@ -50,7 +50,7 @@ public final class AyuDeletedDialogs {
         final TLRPC.Dialog dialog = MessagesController.getInstance(account).dialogs_dict.get(dialogId);
         final int folderId = dialog != null ? dialog.folder_id : 0;
         final long userId = UserConfig.getInstance(account).getClientUserId();
-        Utilities.globalQueue.postRunnable(() -> {
+        AyuMessagesController.getIoQueue().postRunnable(() -> {
             final TLRPC.Message message = loadLastMessage(account, userId, dialogId);
             final DeletedDialogDao dao = AyuData.getDeletedDialogDao();
             if (message == null || dao == null) {
@@ -83,7 +83,7 @@ public final class AyuDeletedDialogs {
             return;
         }
         final long userId = UserConfig.getInstance(account).getClientUserId();
-        Utilities.globalQueue.postRunnable(() -> {
+        AyuMessagesController.getIoQueue().postRunnable(() -> {
             final DeletedDialogDao dao = AyuData.getDeletedDialogDao();
             if (dao == null) {
                 return;
@@ -96,11 +96,16 @@ public final class AyuDeletedDialogs {
         });
     }
 
+    public static void resetRestored() {
+        synchronized (restored) {
+            Arrays.fill(restored, false);
+        }
+    }
+
     public static void restore(int account) {
-        if (account < 0 || account >= restored.length || restored[account]) {
+        if (account < 0 || account >= restored.length) {
             return;
         }
-        restored[account] = true;
         if (!NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || !NaConfig.INSTANCE.getSaveDeletedInPrivateChats().Bool()) {
             return;
         }
@@ -108,7 +113,13 @@ public final class AyuDeletedDialogs {
         if (userId == 0) {
             return;
         }
-        Utilities.globalQueue.postRunnable(() -> {
+        synchronized (restored) {
+            if (restored[account]) {
+                return;
+            }
+            restored[account] = true;
+        }
+        AyuMessagesController.getIoQueue().postRunnable(() -> {
             final DeletedDialogDao dao = AyuData.getDeletedDialogDao();
             if (dao == null) {
                 return;

@@ -35,6 +35,8 @@ public class LastSeenPill extends BasePill {
     private final ImageView iconView;
     private final AnimatedTextView textView;
     private int requestGeneration;
+    private int requestToken;
+    private int requestAccount = -1;
     private boolean online;
 
     public LastSeenPill(Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -95,10 +97,13 @@ public class LastSeenPill extends BasePill {
         }
         final TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
         req.id.add(inputUser);
-        ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+        cancelRequest();
+        requestAccount = account;
+        requestToken = ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
             if (generation != requestGeneration) {
                 return;
             }
+            requestToken = 0;
             stopLoading();
             TLRPC.User user = null;
             if (res instanceof Vector) {
@@ -127,6 +132,23 @@ public class LastSeenPill extends BasePill {
             setStatus(status, isOnline);
             markDataUpdated();
         }));
+    }
+
+    private void cancelRequest() {
+        if (requestToken != 0 && requestAccount >= 0) {
+            ConnectionsManager.getInstance(requestAccount).cancelRequest(requestToken, false);
+        }
+        requestToken = 0;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        requestGeneration++;
+        cancelRequest();
+        if (loading) {
+            stopLoading();
+        }
+        super.onDetachedFromWindow();
     }
 
     private void setStatus(String text, boolean isOnline) {

@@ -177,8 +177,10 @@ public class GramWalletStreaming {
                 @Override
                 public void onTextMessage(WebSocket ws, String text) {
                     // Capture the complete payload before parsing, stale-event checks or address filtering.
-                    FileLog.d("[gram-wallet-streaming] account=" + currentAccount
-                        + " generation=" + attempt + " receive <- " + text);
+                    if (org.telegram.messenger.BuildVars.LOGS_ENABLED) {
+                        FileLog.d("[gram-wallet-streaming] account=" + currentAccount
+                            + " generation=" + attempt + " receive <- " + (text == null ? 0 : text.length()) + " chars");
+                    }
                     final JSONObject event;
                     try {
                         event = new JSONObject(text);

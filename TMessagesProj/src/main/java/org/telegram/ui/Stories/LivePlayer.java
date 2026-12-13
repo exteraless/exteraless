@@ -145,7 +145,7 @@ public abstract class LivePlayer implements NotificationCenter.NotificationCente
 
     protected TLRPC.GroupCall call;
 
-    public boolean destroyed = false;
+    public volatile boolean destroyed = false;
     private boolean joined;
 
     protected TLRPC.GroupCallParticipant participant;

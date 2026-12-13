@@ -186,7 +186,6 @@
 }
 -keepclassmembernames,allowshrinking class tw.nekomimi.nekogram.ui.cells.AccountCell { <fields>; }
 -keepclassmembernames,allowshrinking class tw.nekomimi.nekogram.ui.cells.EmojiSetCell { <fields>; }
--keepclassmembernames,allowshrinking class tw.nekomimi.nekogram.settings.NekoChatSettingsActivity$StickerSizeCell { <fields>; }
 
 # --- Keep Gson-reflected model fields used by Regex Filters import/export ---
 # Preserve fields annotated with @Expose so Gson can access them in release builds

@@ -94,6 +94,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
 
     public static long startTime;
 
+    public static volatile boolean themeClassLoaded;
     public static volatile boolean isScreenOn = false;
     public static volatile boolean mainInterfacePaused = true;
     public static volatile boolean mainInterfaceStopped = true;
@@ -338,7 +339,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         app.exteraless.utils.UtilsConfig.init();
         app.exteraless.glyph.GlyphConfig.init();
         app.exteraless.glyph.GlyphController.getInstance().init();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && themeClassLoaded) {
             // Суффикс набора Monet запекается в ThemeInfo.assetName при первой загрузке
             // класса Theme. Если она случилась до загрузки конфигов (процесс поднялся
             // ради ресивера/провайдера), палитра молча откатывалась бы на набор по
@@ -388,7 +389,6 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
         // frame does not wait for it.
         AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
-            org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
             org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
         }), 3000);
     }
@@ -594,9 +594,19 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         try {
             if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
                 org.telegram.ui.QrShare.QrGlass.clearCache();
+                ImageLoader img = ImageLoader.peekInstance();
+                if (img != null) {
+                    img.trimMemory(level);
+                }
             }
             if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
                 app.exteraless.speech.VoskTranscriber.releaseModel();
+                org.telegram.utils.file.pkpass.PkPassLoader.clearMemory();
+                org.telegram.utils.code.highlight.CodeHighlighting.clearMemory();
+                org.telegram.ui.Dictation.DictationAsr.releaseLoaded();
+                org.telegram.ui.Dictation.DictationLid.release();
+                org.telegram.ui.Wallet.WalletCard2DMaterial.clearCaches();
+                app.exteraless.player.AudioFileCover.clearCache();
             }
         } catch (Throwable e) {
             FileLog.e(e);

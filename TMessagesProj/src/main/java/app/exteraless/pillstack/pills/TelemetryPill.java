@@ -91,6 +91,12 @@ public abstract class TelemetryPill extends BasePill {
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        measureGeneration++;
+        super.onDetachedFromWindow();
+    }
+
+    @Override
     public void onPillClicked() {
         onUpdateData(true);
     }

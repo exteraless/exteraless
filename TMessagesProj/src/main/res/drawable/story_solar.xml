@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solar Icon Set (Bold/Essentional, UI/Add Circle.svg), 480 Design, CC BY 4.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -8,5 +7,19 @@
     <path
         android:fillColor="#FFFFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM12.75 9C12.75 8.58579 12.4142 8.25 12 8.25C11.5858 8.25 11.25 8.58579 11.25 9L11.25 11.25H9C8.58579 11.25 8.25 11.5858 8.25 12C8.25 12.4142 8.58579 12.75 9 12.75H11.25V15C11.25 15.4142 11.5858 15.75 12 15.75C12.4142 15.75 12.75 15.4142 12.75 15L12.75 12.75H15C15.4142 12.75 15.75 12.4142 15.75 12C15.75 11.5858 15.4142 11.25 15 11.25H12.75V9Z" />
+        android:pathData="M4.6,12 A7.4,7.4 0 1,0 19.4,12 A7.4,7.4 0 1,0 4.6,12 Z M11.15,8.55 C11.15,8.08 11.53,7.7 12,7.7 C12.47,7.7 12.85,8.08 12.85,8.55 L12.85,11.15 L15.45,11.15 C15.92,11.15 16.3,11.53 16.3,12 C16.3,12.47 15.92,12.85 15.45,12.85 L12.85,12.85 L12.85,15.45 C12.85,15.92 12.47,16.3 12,16.3 C11.53,16.3 11.15,15.92 11.15,15.45 L11.15,12.85 L8.55,12.85 C8.08,12.85 7.7,12.47 7.7,12 C7.7,11.53 8.08,11.15 8.55,11.15 L11.15,11.15 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M11.128,21.962 A10,10 0 0,1 11.128,2.038"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M15.42,2.603 A10,10 0 0,1 18.593,4.482 M20.767,7.19 A10,10 0 0,1 21.914,10.695 M21.763,14.164 A10,10 0 0,1 20.315,17.556 M17.913,20.064 A10,10 0 0,1 14.588,21.659"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
 </vector>

@@ -22,6 +22,8 @@ final class FeedUnreadTracker {
     private static final long FLUSH_DELAY_MS = 1000L;
     private static final int ARCHIVE_FOLDER_ID = 1;
     private static final int NO_READ_ID = 0;
+    private static final int MARK_READ_BATCH = 20;
+    private static final long MARK_READ_DELAY_MS = 350L;
 
     private final int currentAccount;
     private final ArrayList<MessageObject> timeline;
@@ -30,8 +32,11 @@ final class FeedUnreadTracker {
     private final LongSparseArray<Integer> pendingMaxReadId = new LongSparseArray<>();
 
     private final Runnable flushRunnable = this::flush;
+    private final Runnable markReadRunnable = this::drainMarkReadQueue;
+    private final LongSparseArray<int[]> markReadQueue = new LongSparseArray<>();
 
     private boolean flushScheduled;
+    private boolean markReadScheduled;
 
     public FeedUnreadTracker(int currentAccount, ArrayList<MessageObject> timeline) {
         this.currentAccount = currentAccount;
@@ -51,11 +56,24 @@ final class FeedUnreadTracker {
      * Досылает накопленное и сбрасывает состояние — вызывается при перезагрузке ленты.
      */
     public void clear() {
+        clear(true);
+    }
+
+    public void clear(boolean flushPending) {
         if (flushScheduled) {
             AndroidUtilities.cancelRunOnUIThread(flushRunnable);
             flushScheduled = false;
         }
-        flush();
+        if (flushPending) {
+            flush();
+        } else {
+            pendingMaxReadId.clear();
+            markReadQueue.clear();
+            if (markReadScheduled) {
+                AndroidUtilities.cancelRunOnUIThread(markReadRunnable);
+                markReadScheduled = false;
+            }
+        }
         readInboxMaxByDialog.clear();
     }
 
@@ -119,11 +137,12 @@ final class FeedUnreadTracker {
         ArrayList<TLRPC.Dialog> unreadDialogs = collectUnreadFeedDialogs();
         for (int i = 0; i < unreadDialogs.size(); i++) {
             TLRPC.Dialog dialog = unreadDialogs.get(i);
-            messagesController.markMentionsAsRead(dialog.id, 0L);
-            messagesController.markDialogAsRead(dialog.id, dialog.top_message, dialog.top_message,
-                    dialog.last_message_date, false, 0L, 0, true, 0);
+            markReadQueue.put(dialog.id, new int[]{dialog.top_message, dialog.last_message_date});
             readInboxMaxByDialog.put(dialog.id, dialog.top_message);
             touchedDialogs.add(dialog.id);
+        }
+        if (!markReadScheduled) {
+            drainMarkReadQueue();
         }
 
         FeedConfig feedConfig = FeedConfig.getInstance(currentAccount);
@@ -203,19 +222,27 @@ final class FeedUnreadTracker {
         return result;
     }
 
-    private int countTimelineRows(long dialogId, int fromIdExclusive, int toIdInclusive) {
-        int count = 0;
-        for (int i = 0; i < timeline.size(); i++) {
-            MessageObject message = timeline.get(i);
-            if (message == null || message.getDialogId() != dialogId) {
-                continue;
-            }
-            int realId = message.getRealId();
-            if (realId > fromIdExclusive && realId <= toIdInclusive) {
-                count++;
-            }
+    private void drainMarkReadQueue() {
+        markReadScheduled = false;
+        if (markReadQueue.isEmpty()) {
+            return;
         }
-        return count;
+        MessagesController messagesController = MessagesController.getInstance(currentAccount);
+        int count = Math.min(MARK_READ_BATCH, markReadQueue.size());
+        for (int i = 0; i < count; i++) {
+            long dialogId = markReadQueue.keyAt(i);
+            int[] state = markReadQueue.valueAt(i);
+            messagesController.markMentionsAsRead(dialogId, 0L);
+            messagesController.markDialogAsRead(dialogId, state[0], state[0],
+                    state[1], false, 0L, 0, true, 0);
+        }
+        for (int i = count - 1; i >= 0; i--) {
+            markReadQueue.removeAt(i);
+        }
+        if (!markReadQueue.isEmpty()) {
+            markReadScheduled = true;
+            AndroidUtilities.runOnUIThread(markReadRunnable, MARK_READ_DELAY_MS);
+        }
     }
 
     private void flush() {
@@ -223,8 +250,7 @@ final class FeedUnreadTracker {
         if (pendingMaxReadId.isEmpty()) {
             return;
         }
-        MessagesController messagesController = MessagesController.getInstance(currentAccount);
-        int currentTime = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+        LongSparseArray<int[]> ranges = new LongSparseArray<>(pendingMaxReadId.size());
         for (int i = 0; i < pendingMaxReadId.size(); i++) {
             long dialogId = pendingMaxReadId.keyAt(i);
             int maxReadId = pendingMaxReadId.valueAt(i);
@@ -232,11 +258,34 @@ final class FeedUnreadTracker {
             if (maxReadId <= knownMaxReadId) {
                 continue;
             }
-            readInboxMaxByDialog.put(dialogId, maxReadId);
-            int countDiff = Math.max(countTimelineRows(dialogId, knownMaxReadId, maxReadId), 1);
-            messagesController.markDialogAsRead(dialogId, maxReadId, 0, currentTime, false, 0L, countDiff, true, 0);
+            ranges.put(dialogId, new int[]{knownMaxReadId, maxReadId, 0});
         }
         pendingMaxReadId.clear();
+        if (ranges.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < timeline.size(); i++) {
+            MessageObject message = timeline.get(i);
+            if (message == null) {
+                continue;
+            }
+            int[] range = ranges.get(message.getDialogId());
+            if (range == null) {
+                continue;
+            }
+            int realId = message.getRealId();
+            if (realId > range[0] && realId <= range[1]) {
+                range[2]++;
+            }
+        }
+        MessagesController messagesController = MessagesController.getInstance(currentAccount);
+        int currentTime = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+        for (int i = 0; i < ranges.size(); i++) {
+            long dialogId = ranges.keyAt(i);
+            int[] range = ranges.valueAt(i);
+            readInboxMaxByDialog.put(dialogId, range[1]);
+            messagesController.markDialogAsRead(dialogId, range[1], 0, currentTime, false, 0L, Math.max(range[2], 1), true, 0);
+        }
     }
 
     private int getEffectiveReadInboxMax(long dialogId) {

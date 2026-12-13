@@ -820,9 +820,17 @@ public class SharedConfig {
         }
     }
 
+    private static volatile int cachedBuildVersion;
+
     public static int buildVersion() {
+        int cached = cachedBuildVersion;
+        if (cached != 0) {
+            return cached;
+        }
         try {
-            return ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0).versionCode;
+            cached = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0).versionCode;
+            cachedBuildVersion = cached;
+            return cached;
         } catch (Exception e) {
             FileLog.e(e);
             return 0;
@@ -1841,10 +1849,37 @@ public class SharedConfig {
                     devicePerformanceClass = PERFORMANCE_CLASS_LOW;
                     break;
                 default:
-                    devicePerformanceClass = measureDevicePerformanceClass();
+                    devicePerformanceClass = getMeasuredDevicePerformanceClass();
             }
         }
         return devicePerformanceClass;
+    }
+
+    private static volatile int measuredDevicePerformanceClass = -1;
+
+    public static int getMeasuredDevicePerformanceClass() {
+        int measured = measuredDevicePerformanceClass;
+        if (measured != -1) {
+            return measured;
+        }
+        final String stamp = Build.VERSION.SDK_INT + ":" + BuildVars.BUILD_VERSION_STRING;
+        SharedPreferences preferences = null;
+        try {
+            preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
+            int stored = preferences.getInt("measuredPerformanceClass", -1);
+            if (stored >= PERFORMANCE_CLASS_LOW && stored <= PERFORMANCE_CLASS_HIGH && stamp.equals(preferences.getString("measuredPerformanceClassStamp", null))) {
+                measuredDevicePerformanceClass = stored;
+                return stored;
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        measured = measureDevicePerformanceClass();
+        measuredDevicePerformanceClass = measured;
+        if (preferences != null) {
+            preferences.edit().putInt("measuredPerformanceClass", measured).putString("measuredPerformanceClassStamp", stamp).apply();
+        }
+        return measured;
     }
 
     public static int measureDevicePerformanceClass() {

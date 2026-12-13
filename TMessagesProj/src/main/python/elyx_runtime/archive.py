@@ -195,9 +195,44 @@ def _check_member_safety(name: str) -> None:
         raise ElyxArchiveError(f"path traversal in archive member: {name!r}")
 
 
+_EXTRACT_CHUNK = 64 * 1024
+
+
 def _safe_extract(zf: zipfile.ZipFile, dest: str) -> None:
     _validate_archive(zf)
-    zf.extractall(dest)
+    root = os.path.realpath(dest)
+    total = 0
+    for info in zf.infolist():
+        parts = [part for part in info.filename.replace("\\", "/").split("/")
+                 if part and part != "."]
+        if not parts:
+            continue
+        target = os.path.realpath(os.path.join(root, *parts))
+        if target != root and not target.startswith(root + os.sep):
+            raise ElyxArchiveError(f"path traversal in archive member: {info.filename!r}")
+        if info.is_dir():
+            os.makedirs(target, exist_ok=True)
+            continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        written = 0
+        with zf.open(info) as source, open(target, "wb") as sink:
+            while True:
+                chunk = source.read(_EXTRACT_CHUNK)
+                if not chunk:
+                    break
+                written += len(chunk)
+                total += len(chunk)
+                if written > MAX_ARCHIVE_MEMBER_BYTES:
+                    raise ElyxArchiveError(
+                        f"archive member {info.filename!r} expands past the "
+                        f"{MAX_ARCHIVE_MEMBER_BYTES} byte per-file limit"
+                    )
+                if total > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
+                    raise ElyxArchiveError(
+                        f"archive expands to more than "
+                        f"{MAX_ARCHIVE_UNCOMPRESSED_BYTES} bytes"
+                    )
+                sink.write(chunk)
 
 
 def extract_archive(path: str, plugins_dir: str, plugin_id: str) -> Tuple[str, str]:

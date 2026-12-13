@@ -10,7 +10,6 @@
     <string name="OEChatsStickerShape">贴纸形状</string>
     <string name="OEChatsStickerShapeRounded">圆角</string>
     <string name="OEChatsStickerShapeMessage">消息气泡</string>
-    <string name="OEChatsDoubleTapInfo">部分操作需要该对话或频道的管理员权限。</string>
     <string name="OEChatsBottomButton">底部按钮</string>
     <string name="OEChatsBottomButtonDiscuss">讨论</string>
     <string name="OEChatsGlassMessageMenuInfo">分组会把主要操作移到消息菜单底部。</string>
@@ -23,7 +22,6 @@
     <string name="OEChatsStartWithWideAngle">默认使用广角</string>
     <string name="OEChatsExtendedFps">扩展帧率范围</string>
     <string name="OEChatsZoomSlider">变焦滑块</string>
-    <string name="OEChatsZoomSliderInfo">在视频消息相机下方显示变焦控件。</string>
     <string name="OEChatsStaticZoom">固定变焦</string>
     <string name="OEChatsStaticZoomInfo">录制视频消息时，松开手指也不会重置变焦倍数。</string>
     <string name="OEChatsPhoto">照片</string>
@@ -34,7 +32,6 @@
     <string name="OEChatsPauseOnMinimizeInfo">设备锁屏或应用退至后台时暂停媒体播放。</string>
     <string name="OEChatsSwipeToPip">滑动进入画中画</string>
     <string name="OEChatsUnmuteWithVolumeButtons">用音量键取消视频静音</string>
-    <string name="OEChatsUnmuteWithVolumeButtonsInfo">音量键将取消已静音视频的静音，而不是调节音量。</string>
     <string name="OEChatsStickersAndEmoji">贴纸与表情</string>
     <string name="OEChatsDoubleTap">双击</string>
     <string name="OEChatsMessages">消息</string>
@@ -42,7 +39,6 @@
     <string name="OEChatsUnlimited">无限制</string>
     <string name="OEChatsUnlimitedStickers">贴纸</string>
     <string name="OEChatsUnlimitedGifs">GIF</string>
-    <string name="OEChatsAdminShortcuts">管理员快捷操作</string>
     <string name="OEChatsDisableGreetingSticker">关闭问候贴纸</string>
     <string name="OEChatsHideSendAsPeer">隐藏「以…身份发送」按钮</string>
     <string name="OEChatsHideSendAsPeerInfo">长按表情/贴纸/GIF 按钮，仍可打开「以…身份发送」菜单。</string>
@@ -55,6 +51,9 @@
     <string name="OEChatsShowOnlineStatus">显示在线标识</string>
     <string name="OEChatsHideShareButton">隐藏侧边「%1$s」按钮</string>
     <string name="OEChatsHideMoneyButton">在附件菜单中隐藏「%1$s」</string>
+    <string name="OEChatsHideGiftButton">隐藏频道中的礼物按钮</string>
+    <string name="OEChatsHideSearchButton">隐藏频道中的搜索按钮</string>
+    <string name="OEChatsHideCallButton">隐藏通话按钮</string>
     <string name="OEChatsShowResultsBeforeVoting">投票前查看结果</string>
     <string name="OEChatsShowResultsBeforeVotingInfo">无需投票即可查看公开投票的结果。</string>
     <string name="OEChatsHideReactions">隐藏回应</string>
@@ -74,15 +73,12 @@
     <string name="OEChatsSeamlessSwitching">无缝切换</string>
     <string name="OEChatsExtendedSettings">扩展设置</string>
     <string name="OEChatsRememberLastUsedCamera">记住上次使用的摄像头</string>
-    <string name="OEChatsRememberLastUsedCameraInfo">下一条视频消息会使用你上次用过的摄像头。</string>
     <string name="OEChatsPreferOriginalQuality">优先使用原画质</string>
     <string name="OEChatsPauseVideo">视频</string>
     <string name="OEChatsPauseVoice">语音</string>
     <string name="OEChatsPauseRound">视频消息</string>
     <string name="OEChatsAiChat">AI 对话</string>
     <string name="OEChatsAiChatInfo">配置服务、角色和历史记录</string>
-    <string name="OEChatsChatSettings">对话设置</string>
-    <string name="OEChatsChatSettingsInfo">媒体设置、应用图标等</string>
     <string name="OEStickerSizeSmall">小</string>
     <string name="OEStickerSizeLarge">大</string>
     <string name="OEChatsChannelPosts">频道帖子</string>
@@ -90,7 +86,6 @@
     <string name="OEChatsWideFeedPosts">信息流中的宽帖子</string>
     <string name="OEChatsWideChannelPostsPreviewText">新闻、照片和视频</string>
     <string name="OEChatsWideChannelPostsPreviewReply">转发的频道帖子</string>
-    <string name="OEChatsWideChannelPostsFooter">频道帖子和转发内容将使用可用宽度。</string>
     <string name="OEDetailsDate">日期</string>
     <string name="OEDetailsForwardedDate">转发日期</string>
     <string name="OEDetailsEditedDate">编辑日期</string>
@@ -111,7 +106,6 @@
     <string name="SaveDeletedInChannels">保存频道中的已删除消息</string>
     <string name="ForwardProtectedAsCopy">从受保护的聊天转发</string>
     <string name="ForwardProtectedAsCopyInfo">以副本形式发送而非转发。媒体需已下载，副本不含原作者信息。</string>
-    <string name="OEChatsLeftButtonActionHint">也可以在聊天中长按该按钮来更改。</string>
     <string name="OEChatsLinksAndConfirmations">链接与确认</string>
     <string name="OEChatsOpenLinkConfirmation">链接确认</string>
     <string name="OEChatsOpenLinkConfirmationHidden">隐藏链接</string>
@@ -140,15 +134,34 @@
     <string name="OEChatsInlineMath">输入框内计算</string>
     <string name="OEChatsInlineMathInfo">输入算式和“=”即可看到结果，按空格插入。</string>
     <string name="OEChatsInlineMathCurrency">通过 @calcmulabot 换算货币</string>
-    <string name="OEChatsInlineMathCurrencyInfo">含货币的算式（如“10 usd to rub =”）会发送给 @calcmulabot 获取汇率。</string>
+    <string name="OEChatsInlineMathCurrencyInfo">常见货币可在本地离线换算；小众货币会通过 @calcmulabot 换算。</string>
     <string name="OEChatsInlineMathAnnouncement">结果：%1$s</string>
+    <string name="SendLockedCustomEmojiAsSticker">以贴纸发送高级表情</string>
+    <string name="SendLockedCustomEmojiAsStickerInfo">无 Premium 时仅支持 WebP 和 WebM。</string>
+    <string name="OEInlineTitle">输入框内计算</string>
+    <string name="OEInlineShow">显示结果</string>
+    <string name="OEInlineFeatures">功能</string>
+    <string name="OEInlineCalculator">计算器</string>
+    <string name="OEInlineCurrencies">货币</string>
+    <string name="OEInlineUnits">单位换算</string>
+    <string name="OEInlineTimeZones">时区</string>
+    <string name="OEInlineGrouping">数字千位分隔</string>
+    <string name="OEInlineAngle">sin、cos、tan 的角度单位</string>
+    <string name="OEInlineAngleDegrees">角度</string>
+    <string name="OEInlineAngleRadians">弧度</string>
+    <string name="OEInlineMeasure">计量单位制</string>
+    <string name="OEInlineMeasureMetric">公制</string>
+    <string name="OEInlineMeasureImperial">英制</string>
+    <string name="OEInlineTargetCurrency">默认货币</string>
+    <string name="OEInlineAuto">自动</string>
+    <string name="OEInlineDocArithmetic">算术与函数</string>
+    <string name="OEInlineDocPercent">百分比与简写</string>
+    <string name="OEInlineTapToCopy">点按示例即可复制。</string>
     <string name="OELocalPremiumInfo">高级表情会以链接形式发送，exteraless 及其他支持此功能的客户端会将其显示为真正的表情。其他 Premium 功能仅在此设备上生效。</string>
     <string name="OELocalPremiumEmojiHint">你没有 **Telegram Premium**，因此此表情会以链接形式发送：只有 **exteraless** 及支持此功能的客户端用户能看到它。</string>
     <string name="OEChatsSections">分区</string>
     <string name="OEChatsMenus">菜单和按钮</string>
-    <string name="OEChatsMenusInfo">对话、消息和媒体查看器菜单</string>
     <string name="OEChatsMedia">媒体和相机</string>
-    <string name="OEChatsMediaInfo">相机、照片、视频和语音消息</string>
     <string name="OEChatsInputHeader">输入框</string>
     <string name="OEChatsButtonsHeader">按钮</string>
     <string name="OEChatsMenusHeader">菜单</string>
@@ -157,9 +170,12 @@
     <string name="OEDoubleTapSaveToDevice">保存到设备</string>
     <string name="OESendAfterSlowMode">慢速模式结束后发送</string>
     <string name="OEChatsDontAutoplayWidgets">不自动运行小组件</string>
-    <string name="OEChatsDontAutoplayWidgetsInfo">消息中的交互式小组件仅在点按后启动</string>
     <string name="OEChatsWidgetPlaceholderTitle">交互式小组件</string>
     <string name="OEChatsWidgetPlaceholderTap">点按加载</string>
     <string name="OEChatsWidgetPlaceholderLoading">正在加载…</string>
     <string name="OEChatsWidgetPlaceholderPreview">预览已关闭</string>
+    <string name="EnableMarkdown">启用 Markdown</string>
+    <string name="OECrossAccountForwardDone">已通过 %1$s 转发</string>
+    <string name="OECrossAccountForwardFailed">无法通过 %1$s 转发：%2$s</string>
+    <string name="OECrossAccountForwardNotDelivered">消息未送达另一个账号</string>
 </resources>

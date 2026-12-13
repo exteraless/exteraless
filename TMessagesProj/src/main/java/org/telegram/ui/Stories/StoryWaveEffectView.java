@@ -25,6 +25,7 @@ import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DispatchQueue;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
@@ -271,7 +272,12 @@ public class StoryWaveEffectView extends TextureView implements TextureView.Surf
         @Override
         public void run() {
             running = true;
-            eglSetup(surfaceTexture);
+            try {
+                eglSetup(surfaceTexture);
+            } catch (Exception e) {
+                FileLog.e(e);
+                running = false;
+            }
             final long maxdt = (long) (1000L / Math.max(30, AndroidUtilities.screenRefreshRate));
             start = System.currentTimeMillis();
             while (running) {
@@ -337,6 +343,7 @@ public class StoryWaveEffectView extends TextureView implements TextureView.Surf
             if (compiled[0] == 0) {
                 final String log = GLES20.glGetProgramInfoLog(program);
                 GLES20.glDeleteProgram(program);
+                program = 0;
                 throw new RuntimeException("Program Link Error: " + log);
             }
 
@@ -446,16 +453,55 @@ public class StoryWaveEffectView extends TextureView implements TextureView.Surf
         private void cleanup() {
             running = false;
 
-            egl.eglMakeCurrent(eglDisplay, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT);
-            egl.eglDestroySurface(eglDisplay, eglSurface);
-            egl.eglDestroyContext(eglDisplay, eglContext);
-            egl.eglTerminate(eglDisplay);
-
-            GLES20.glDeleteProgram(program);
+            try {
+                if (egl != null && eglDisplay != null && eglDisplay != EGL10.EGL_NO_DISPLAY) {
+                    boolean isCurrent = eglContext != null && eglContext != EGL10.EGL_NO_CONTEXT && eglContext.equals(egl.eglGetCurrentContext());
+                    if (isCurrent) {
+                        if (program != 0) {
+                            GLES20.glDeleteProgram(program);
+                            program = 0;
+                        }
+                        if (textureId[0] != 0) {
+                            GLES20.glDeleteTextures(1, textureId, 0);
+                            textureId[0] = 0;
+                        }
+                    }
+                    egl.eglMakeCurrent(eglDisplay, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT);
+                    if (eglSurface != null && eglSurface != EGL10.EGL_NO_SURFACE) {
+                        egl.eglDestroySurface(eglDisplay, eglSurface);
+                    }
+                    if (eglContext != null && eglContext != EGL10.EGL_NO_CONTEXT) {
+                        egl.eglDestroyContext(eglDisplay, eglContext);
+                    }
+                    egl.eglTerminate(eglDisplay);
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            if (bitmap != null) {
+                if (!bitmap.isRecycled()) {
+                    bitmap.recycle();
+                }
+                bitmap = null;
+            }
+            final SurfaceTexture st = surfaceTexture;
+            surfaceTexture = null;
 
             AndroidUtilities.runOnUIThread(() -> {
-                WindowManager windowManager = (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
-                windowManager.removeView(StoryWaveEffectView.this);
+                try {
+                    WindowManager windowManager = (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
+                    windowManager.removeView(StoryWaveEffectView.this);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                } finally {
+                    if (st != null) {
+                        try {
+                            st.release();
+                        } catch (Exception e) {
+                            FileLog.e(e);
+                        }
+                    }
+                }
             });
         }
     }

@@ -214,6 +214,8 @@ def mvel_execute(script: str, data, to_type=None, java_instance=None):
         from java import jclass
     except Exception:
         raise RuntimeError("mvel_execute requires the Android/Chaquopy runtime")
+    from extera_utils import plugin_loader as _plugin_loader
+    _plugin_loader.require_permission(_plugin_loader.PERM_HOOKS, "run MVEL expressions")
     mvel = jclass("org.mvel2.MVEL")
     compiled = _mvel_cache.get(script)
     if compiled is None:

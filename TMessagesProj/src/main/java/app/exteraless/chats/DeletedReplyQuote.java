@@ -9,12 +9,15 @@ import com.radolyn.ayugram.database.entities.DeletedMessageFull;
 import com.radolyn.ayugram.messages.AyuMessagesController;
 import com.radolyn.ayugram.proprietary.AyuHistoryHook;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -195,6 +198,27 @@ public final class DeletedReplyQuote {
             return 0;
         }
         return quote.length;
+    }
+
+    public static boolean hasQuote(MessageObject messageObject) {
+        return quoteLength(messageObject) > 0;
+    }
+
+    public static void findOriginalAsync(int currentAccount, MessageObject messageObject, Utilities.Callback<Integer> callback) {
+        if (callback == null) {
+            return;
+        }
+        AyuMessagesController.getIoQueue().postRunnable(() -> {
+            int id;
+            try {
+                id = findOriginal(currentAccount, messageObject);
+            } catch (Exception e) {
+                FileLog.e(e);
+                id = 0;
+            }
+            final int result = id;
+            AndroidUtilities.runOnUIThread(() -> callback.run(result));
+        });
     }
 
     public static int findOriginal(int currentAccount, MessageObject messageObject) {

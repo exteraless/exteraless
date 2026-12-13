@@ -147,15 +147,21 @@ final class WidgetEngineBackend {
     float[] loadImage(int id, byte[] encodedUrl) throws Exception {
         Bitmap image = WidgetSandboxBackend.decodeImage(WidgetSandboxBackend.text(encodedUrl), imageBytes);
         if (image == null) return null;
-        imageBytes += image.getAllocationByteCount();
-        // The client draws these pixels, it never decodes the widget's bytes; they go as bytes, in parts when large.
-        Bitmap pixels = image.getConfig() == Bitmap.Config.ARGB_8888 ? image : image.copy(Bitmap.Config.ARGB_8888, false);
-        if (pixels == null) return null;
-        java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(pixels.getWidth() * pixels.getHeight() * 4);
-        pixels.copyPixelsToBuffer(buffer);
-        int width = pixels.getWidth(), height = pixels.getHeight();
-        send(buffer.array(), value -> client.defineImage(id, width, height, value));
-        return new float[] {width, height};
+        Bitmap pixels = null;
+        try {
+            imageBytes += image.getAllocationByteCount();
+            // The client draws these pixels, it never decodes the widget's bytes; they go as bytes, in parts when large.
+            pixels = image.getConfig() == Bitmap.Config.ARGB_8888 ? image : image.copy(Bitmap.Config.ARGB_8888, false);
+            if (pixels == null) return null;
+            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(pixels.getWidth() * pixels.getHeight() * 4);
+            pixels.copyPixelsToBuffer(buffer);
+            int width = pixels.getWidth(), height = pixels.getHeight();
+            send(buffer.array(), value -> client.defineImage(id, width, height, value));
+            return new float[] {width, height};
+        } finally {
+            if (pixels != null && pixels != image) pixels.recycle();
+            image.recycle();
+        }
     }
 
     byte[] formatIntl(byte[] request) {

@@ -24,7 +24,13 @@ final class FeedMessageIdentityMap {
     private final HashMap<MessageCompositeID, MessageObject> messagesByRealId = new HashMap<>();
     private final HashMap<GroupKey, MessageObject> primaryByGroup = new HashMap<>();
 
+    private static volatile int minIssuedGeneratedId = FIRST_GENERATED_ID + 1;
+
     private int lastGeneratedId = FIRST_GENERATED_ID;
+
+    static boolean isPossiblyGenerated(int id) {
+        return id >= minIssuedGeneratedId && id <= FIRST_GENERATED_ID;
+    }
 
     public static final class GroupKey {
         final long dialog_id;
@@ -159,6 +165,9 @@ final class FeedMessageIdentityMap {
         Integer generatedId = generatedIds.get(compositeId);
         if (generatedId == null) {
             generatedId = lastGeneratedId--;
+            if (generatedId < minIssuedGeneratedId) {
+                minIssuedGeneratedId = generatedId;
+            }
             generatedIds.put(compositeId, generatedId);
         }
         realIdsByGeneratedId.put(generatedId, compositeId);
@@ -220,13 +229,17 @@ final class FeedMessageIdentityMap {
         realIdsByGeneratedId.entrySet().removeIf(entry -> !generatedIds.containsKey(entry.getValue()));
     }
 
+    public MessageCompositeID resolveReal(int generatedId) {
+        return isPossiblyGenerated(generatedId) ? realIdsByGeneratedId.get(generatedId) : null;
+    }
+
     public long resolveRealDialogId(int generatedId) {
-        MessageCompositeID compositeId = realIdsByGeneratedId.get(generatedId);
+        MessageCompositeID compositeId = resolveReal(generatedId);
         return compositeId != null ? compositeId.dialog_id : 0L;
     }
 
     public int resolveRealMessageId(long dialogId, int generatedId) {
-        MessageCompositeID compositeId = realIdsByGeneratedId.get(generatedId);
+        MessageCompositeID compositeId = resolveReal(generatedId);
         if (compositeId == null || compositeId.dialog_id != dialogId) {
             return generatedId;
         }

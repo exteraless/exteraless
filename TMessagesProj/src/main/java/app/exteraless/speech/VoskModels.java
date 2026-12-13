@@ -1,8 +1,11 @@
 package app.exteraless.speech;
 
+import org.telegram.messenger.LocaleController;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public final class VoskModels {
 
@@ -74,6 +77,9 @@ public final class VoskModels {
         if ("uk".equals(lowerLanguage)) {
             return byCode("ua");
         }
+        if ("kk".equals(lowerLanguage)) {
+            return byCode("kz");
+        }
         if ("zh".equals(lowerLanguage)) {
             return byCode("cn");
         }
@@ -84,5 +90,49 @@ public final class VoskModels {
             return byCode("en-us");
         }
         return byCode(lowerLanguage);
+    }
+
+    public static String displayName(VoskModel model) {
+        if (model == null) {
+            return "";
+        }
+        Locale ui = LocaleController.getInstance().getCurrentLocale();
+        if (ui == null) {
+            ui = Locale.getDefault();
+        }
+        String tag = toLanguageTag(model.code);
+        Locale target = Locale.forLanguageTag(tag);
+        String name = tag.contains("-") ? target.getDisplayName(ui) : target.getDisplayLanguage(ui);
+        if (name == null || name.isEmpty() || name.equalsIgnoreCase(tag) || name.equalsIgnoreCase(model.code)) {
+            return model.language;
+        }
+        int firstLength = Character.charCount(name.codePointAt(0));
+        return name.substring(0, firstLength).toUpperCase(ui) + name.substring(firstLength);
+    }
+
+    private static String toLanguageTag(String code) {
+        if (code == null) {
+            return "";
+        }
+        switch (code) {
+            case "ua":
+                return "uk";
+            case "kz":
+                return "kk";
+            case "cn":
+                return "zh";
+            case "vn":
+                return "vi";
+            case "en-us":
+                return "en-US";
+            case "en-in":
+                return "en-IN";
+            case "en-gb":
+                return "en-GB";
+            case "ar-tn":
+                return "ar-TN";
+            default:
+                return code;
+        }
     }
 }

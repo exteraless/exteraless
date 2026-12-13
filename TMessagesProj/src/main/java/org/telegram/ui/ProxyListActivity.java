@@ -72,6 +72,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SlideChooseView;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Collections;
@@ -824,21 +825,28 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 continue;
             }
             runningProxyChecks++;
-            ConnectionsManager.getInstance(currentAccount).checkProxy(proxyInfo.settings, time -> AndroidUtilities.runOnUIThread(() -> {
-                proxyInfo.availableCheckTime = SystemClock.elapsedRealtime();
-                proxyInfo.checking = false;
-                if (time == -1) {
-                    proxyInfo.available = false;
-                    proxyInfo.ping = 0;
-                } else {
-                    proxyInfo.ping = time;
-                    proxyInfo.available = true;
-                }
-                runningProxyChecks--;
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyCheckDone, proxyInfo);
-                startPendingProxyChecks();
-            }));
+            checkProxy(currentAccount, proxyInfo, new WeakReference<>(this));
         }
+    }
+
+    private static void checkProxy(int account, SharedConfig.ProxyInfo proxyInfo, WeakReference<ProxyListActivity> activityRef) {
+        ConnectionsManager.getInstance(account).checkProxy(proxyInfo.settings, time -> AndroidUtilities.runOnUIThread(() -> {
+            proxyInfo.availableCheckTime = SystemClock.elapsedRealtime();
+            proxyInfo.checking = false;
+            if (time == -1) {
+                proxyInfo.available = false;
+                proxyInfo.ping = 0;
+            } else {
+                proxyInfo.ping = time;
+                proxyInfo.available = true;
+            }
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyCheckDone, proxyInfo);
+            ProxyListActivity activity = activityRef.get();
+            if (activity != null) {
+                activity.runningProxyChecks--;
+                activity.startPendingProxyChecks();
+            }
+        }));
     }
 
     @Override

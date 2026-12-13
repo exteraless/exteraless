@@ -1,5 +1,6 @@
 package tw.nekomimi.nekogram.translate.source
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ThreadContextElement
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -69,6 +70,7 @@ object LLMTranslator : Translator {
     private var currentProvider = -1
     private var cachedKeyString: String? = null
 
+    @Synchronized
     private fun updateApiKeys() {
         val llmProvider = NaConfig.llmProviderPreset.Int()
         val keyConfig = LlmConfig.getApiKeyConfigItem(llmProvider)
@@ -88,6 +90,7 @@ object LLMTranslator : Translator {
         apiKeyIndex.set(0)
     }
 
+    @Synchronized
     private fun getNextApiKey(): String? {
         updateApiKeys()
         if (apiKeys.isEmpty()) {
@@ -154,6 +157,8 @@ object LLMTranslator : Translator {
                 }
                 val waitTimeMillis = backoffDelayMillis(retryCount)
                 delay(waitTimeMillis.milliseconds)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: UnsupportedOperationException) {
                 throw e
             } catch (e: Exception) {

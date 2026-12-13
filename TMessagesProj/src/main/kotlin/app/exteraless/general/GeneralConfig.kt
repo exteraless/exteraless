@@ -51,23 +51,6 @@ object GeneralConfig {
     @JvmStatic
     fun downloadSpeedBoost(): Int = downloadSpeedBoost.Int()
 
-    /**
-     * Показывать ли вход в настройки NagramX («N-Settings») в общем списке настроек.
-     *
-     * По умолчанию выключено: форк ведёт свои экраны, а параллельный набор от
-     * апстрима сбивает — те же настройки лежат в двух местах и расходятся.
-     * Кому нужны редкие вещи, которых у нас нет (переводчик, экспериментальное),
-     * включают строку здесь.
-     */
-    @JvmField
-    val showNagramSettings = addConfig("OEGeneralShowNagramSettings", ConfigItem.configTypeBool, false)
-
-    @JvmStatic
-    fun showNagramSettings(): Boolean {
-        loadConfig(false)
-        return showNagramSettings.Bool()
-    }
-
     @JvmField
     val crashReports = addConfig("OEGeneralCrashReports", ConfigItem.configTypeBool, false)
 
@@ -84,6 +67,17 @@ object GeneralConfig {
     fun crashReports(): Boolean {
         loadConfig(false)
         return crashReports.Bool()
+    }
+
+    @JvmField
+    val noBlurMedia = addConfig("OEGeneralNoBlurMedia", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun noBlurMedia(): Boolean {
+        if (!configLoaded) {
+            loadConfig(false)
+        }
+        return noBlurMedia.Bool()
     }
 
     private fun addConfig(key: String, type: Int, defaultValue: Any?): ConfigItem {
@@ -144,9 +138,6 @@ object GeneralConfig {
         if (NaConfig.disableCrashlyticsCollection.Bool()) {
             crashReports.setConfigBool(false)
             NaConfig.disableCrashlyticsCollection.setConfigBool(false)
-        }
-        if (showNagramSettings.Bool()) {
-            showNagramSettings.setConfigBool(false)
         }
     }
 

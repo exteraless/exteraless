@@ -21,10 +21,17 @@ import org.webrtc.VideoSink;
 public final class PipEglRenderer implements VideoSink {
     private final EglRenderer renderer = new EglRenderer("pip-egl");
     private @Nullable SurfaceTexture surface;
-    private boolean released;
+    private volatile boolean released;
+    private final PipTextureView target;
 
     public PipEglRenderer(@NonNull PipTextureView target) {
-        renderer.init(VideoCapturerDevice.getEglBase().getEglBaseContext(), EglBase.CONFIG_PLAIN, new GlRectDrawer());
+        this.target = target;
+        final EglBase eglBase = VideoCapturerDevice.getEglBase();
+        if (eglBase == null) {
+            released = true;
+            return;
+        }
+        renderer.init(eglBase.getEglBaseContext(), EglBase.CONFIG_PLAIN, new GlRectDrawer());
         target.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
             public void onSurfaceTextureAvailable(@NonNull SurfaceTexture texture, int width, int height) {
@@ -38,7 +45,11 @@ public final class PipEglRenderer implements VideoSink {
 
             @Override
             public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture texture) {
-                return true;
+                if (surface == texture) {
+                    surface = null;
+                }
+                renderer.releaseEglSurface(texture::release);
+                return false;
             }
 
             @Override
@@ -79,6 +90,7 @@ public final class PipEglRenderer implements VideoSink {
             return;
         }
         released = true;
+        target.setSurfaceTextureListener(null);
         renderer.release();
         surface = null;
     }

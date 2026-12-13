@@ -40,7 +40,7 @@
     <string name="Official">Официальная</string>
     <string name="HalloWeen">Хэллоуин</string>
     <string name="ShowOnlineStatus">Показывать онлайн-статус</string>
-    <string name="ShowOnlineStatusNotice">Отображать онлайн-статус других людей рядом с фотографией их профиля в группах.</string>
+    <string name="ShowOnlineStatusNotice">Показывает онлайн-статус рядом с аватарами в группах.</string>
     <string name="DoActionsInCommonGroups">Применить в общих группах</string>
     <string name="ShowFullAbout">Всегда разворачивать описание чатов</string>
     <string name="TypeMessageHintUseGroupName">Название группы как текст подсказки в поле ввода</string>
@@ -72,7 +72,7 @@
     <string name="StickersCopyStickerSet">Копировать набор стикеров</string>
     <string name="DisableChannelMuteButton">Скрыть нижнюю панель в каналах</string>
     <string name="DisablePreviewVideoSoundShortcut">Отключить включение звука видео клавишами громкости</string>
-    <string name="DisablePreviewVideoSoundShortcutNotice">Запретить включение звука предварительного просмотра видео клавишами громкости.</string>
+    <string name="DisablePreviewVideoSoundShortcutNotice">Клавиши громкости не включают звук в превью видео.</string>
     <string name="PreviewSendPhoto">Отправить фото</string>
     <string name="PreviewSendVideo">Отправить видео</string>
     <string name="PreviewSendFile">Отправить файл</string>
@@ -81,25 +81,26 @@
     <string name="RegexFilters">Фильтры сообщений</string>
     <string name="RegexFiltersHeader">Фильтры</string>
     <string name="RegexFiltersSharedHeader">Общие фильтры</string>
-    <string name="RegexFiltersSubMenuDescription">Вы можете исключить общие фильтры для этого чата.</string>
+    <string name="RegexFiltersSubMenuDescription">Исключить общие фильтры для этого чата.</string>
     <string name="RegexFiltersChatHeader">Фильтры чатов</string>
     <string name="RegexFiltersEnableInChats">Включить фильтры в личных чатах</string>
     <string name="RegexFiltersCaseInsensitive">Не учитывать регистр</string>
     <string name="RegexFiltersAdd">Добавить фильтр</string>
     <string name="RegexFiltersEdit">Изменить фильтр</string>
-    <string name="RegexFiltersAddDescription">Вы можете использовать сайт <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> для проверки регулярных выражений. Вы также можете использовать простой текст, но не забывайте экранировать скобки.</string>
+    <string name="RegexFiltersAddDescription">Проверка regex: <![CDATA[<a href="https://regex101.com">regex101.com</a>]]>. Обычный текст тоже подходит (экранируйте скобки).</string>
     <string name="RegexFiltersAddError">Синтаксическая ошибка регулярного выражения</string>
     <string name="ShowTimeHint">Подробности по нажатию на время</string>
-    <string name="SearchHashtagDefaultPageChannel">Страница поиска по хэштегам в каналах по умолчанию</string>
-    <string name="SearchHashtagDefaultPageChat">Страница поиска по хэштегам в чатах по умолчанию</string>
+    <string name="DontScrollOnSend">Не прокручивать вниз при отправке</string>
+    <string name="SearchHashtagDefaultPageChannel">Хэштеги в каналах</string>
+    <string name="SearchHashtagDefaultPageChat">Хэштеги в чатах</string>
     <string name="EnablePanguOnSending">Включить Pangu при отправке</string>
-    <string name="PanguInfo">Автоматическая расстановка пробелов для удобочитаемости: добавление пробелов между символами CJK (китайскими, японскими, корейскими), латинскими буквами, цифрами и специальными знаками.</string>
+    <string name="PanguInfo">Добавляет пробелы между CJK, латиницей, цифрами и символами.</string>
     <string name="SendWithPangu">Отправить с Pangu</string>
     <string name="SendWithoutPangu">Отправить без Pangu</string>
     <string name="DefaultHlsVideoQuality">Качество видео HLS по умолчанию</string>
     <string name="DisableBotOpenButton">Отключить кнопку открытия бота</string>
     <string name="CustomTitleUserName">Имя пользователя в качестве заголовка</string>
-    <string name="EnhancedVideoBitrate">Улучшить общий битрейт видео</string>
+    <string name="EnhancedVideoBitrate">Повышенный битрейт отправки видео</string>
     <string name="ActionBarButtons">Кнопки панели действий</string>
     <string name="VideoPlayerDecoder">Видео декодер</string>
     <string name="VideoPlayerDecoderPreferSW">Предпочтение SW</string>

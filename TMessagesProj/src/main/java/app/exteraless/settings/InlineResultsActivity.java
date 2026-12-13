@@ -4,19 +4,18 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
 import android.view.View;
-import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Cells.TextInfoPrivacyCell;
+import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.UItem;
-import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalRecyclerView;
 
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
@@ -30,21 +29,11 @@ import app.exteraless.math.InlineResults;
 import app.exteraless.math.MathExpression;
 import app.exteraless.pillstack.ExchangeRates;
 import tw.nekomimi.nekogram.config.ConfigItem;
+import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
+import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 
 /** Settings and a live cheat sheet for the results shown after "=" in the message field. */
-public class InlineResultsActivity extends BaseFragment {
-
-    private static final int ID_MASTER = 1;
-    private static final int ID_CALCULATOR = 2;
-    private static final int ID_CURRENCIES = 3;
-    private static final int ID_UNITS = 4;
-    private static final int ID_TIME_ZONES = 5;
-    private static final int ID_GROUPING = 6;
-    private static final int ID_ANGLE = 7;
-    private static final int ID_TARGET_CURRENCY = 8;
-    private static final int ID_MEASURE = 9;
-    private static final int ID_BOT = 10;
-    private static final int ID_EXAMPLE_BASE = 100;
+public class InlineResultsActivity extends BaseNekoSettingsActivity {
 
     private static final String[][] EXAMPLES = {
             {"(120 + 80) / 4 =", "√144 + 2^3 =", "max(12, 40, 7) =", "sin(30) =", "hex(255) =", "dec(ff, 16) =", "0xff + 1 ="},
@@ -68,54 +57,150 @@ public class InlineResultsActivity extends BaseFragment {
             R.string.OEInlineTimeZones,
     };
 
-    private UniversalRecyclerView listView;
+    private boolean buildingSearchRows;
+
+    private int masterRow = -1;
+    private int masterDividerRow = -1;
+
+    private int featuresHeaderRow = -1;
+    private int calculatorRow = -1;
+    private int currenciesRow = -1;
+    private int unitsRow = -1;
+    private int timeZonesRow = -1;
+    private int featuresDividerRow = -1;
+
+    private int settingsHeaderRow = -1;
+    private int groupingRow = -1;
+    private int angleRow = -1;
+    private int measureRow = -1;
+    private int targetCurrencyRow = -1;
+    private int botRow = -1;
+    private int settingsDividerRow = -1;
+
+    private final int[] exampleHeaderRows = new int[GROUP_TITLES.length];
+    private final int[] exampleStartRows = new int[GROUP_TITLES.length];
+    private final int[] exampleEndRows = new int[GROUP_TITLES.length];
+    private final int[] exampleDividerRows = new int[GROUP_TITLES.length];
+    private final ArrayList<String> exampleInputs = new ArrayList<>();
+    private final ArrayList<String> exampleOutputs = new ArrayList<>();
+
+    public InlineResultsActivity() {
+        super();
+        ChatsConfig.ensureLoaded();
+    }
 
     @Override
-    public View createView(Context context) {
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(getString(R.string.OEInlineTitle));
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-            @Override
-            public void onItemClick(int id) {
-                if (id == -1) {
-                    finishFragment();
+    protected String getActionBarTitle() {
+        return getString(R.string.OEInlineTitle);
+    }
+
+    @Override
+    public int getSearchGuid() {
+        return 36000;
+    }
+
+    @Override
+    public int getSearchIcon() {
+        return R.drawable.msg_settings;
+    }
+
+    @Override
+    public String getSearchPrefix() {
+        return "OEChats";
+    }
+
+    @Override
+    protected String getKey() {
+        return "exteraless_inline_results";
+    }
+
+    @Override
+    public void buildRowsForSearch() {
+        buildingSearchRows = true;
+        try {
+            super.buildRowsForSearch();
+        } finally {
+            buildingSearchRows = false;
+            updateRows();
+        }
+    }
+
+    @Override
+    protected BaseListAdapter createAdapter(Context context) {
+        return new ListAdapter(context);
+    }
+
+    @Override
+    protected void updateRows() {
+        super.updateRows();
+        ChatsConfig.ensureLoaded();
+
+        Arrays.fill(exampleHeaderRows, -1);
+        Arrays.fill(exampleStartRows, -1);
+        Arrays.fill(exampleEndRows, -1);
+        Arrays.fill(exampleDividerRows, -1);
+        exampleInputs.clear();
+        exampleOutputs.clear();
+
+        masterRow = addRow("OEInlineTitle", "inlineMathResult", "OEInlineShow");
+        masterDividerRow = addRow();
+
+        if (buildingSearchRows || ChatsConfig.inlineMathResult.Bool()) {
+            featuresHeaderRow = addRow("featuresHeader");
+            calculatorRow = addRow("OEInlineCalculator");
+            currenciesRow = addRow("OEInlineCurrencies");
+            unitsRow = addRow("OEInlineUnits");
+            timeZonesRow = addRow("OEInlineTimeZones");
+            featuresDividerRow = addRow();
+
+            settingsHeaderRow = addRow("settingsHeader");
+            groupingRow = addRow("OEInlineGrouping");
+            angleRow = addRow("OEInlineAngle");
+            measureRow = (buildingSearchRows || ChatsConfig.inlineMathUnits.Bool()) ? addRow("OEInlineMeasure") : -1;
+            if (buildingSearchRows || ChatsConfig.inlineMathCurrency.Bool()) {
+                targetCurrencyRow = addRow("OEInlineTargetCurrency");
+                botRow = addRow("OEChatsInlineMathCurrency");
+            } else {
+                targetCurrencyRow = botRow = -1;
+            }
+            settingsDividerRow = addRow();
+        } else {
+            featuresHeaderRow = calculatorRow = currenciesRow = unitsRow = timeZonesRow = featuresDividerRow = -1;
+            settingsHeaderRow = groupingRow = angleRow = measureRow = targetCurrencyRow = botRow = settingsDividerRow = -1;
+        }
+
+        if (!buildingSearchRows) {
+            String[][] examples = examples();
+            InlineOptions options = InlineResults.options(decimalSeparator(), this::onRatesUpdated, true);
+            for (int group = 0; group < examples.length; group++) {
+                exampleHeaderRows[group] = addRow();
+                exampleStartRows[group] = rowCount;
+                for (int i = 0; i < examples[group].length; i++) {
+                    String example = examples[group][i];
+                    MathExpression.Suggestion result = MathExpression.suggestionAt(example, example.length(), options);
+                    exampleInputs.add(example);
+                    exampleOutputs.add(result == null ? "" : result.value);
+                    addRow();
                 }
+                exampleEndRows[group] = rowCount;
+                exampleDividerRows[group] = addRow();
+            }
+        }
+    }
+
+    private void onRatesUpdated() {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!isFinished) {
+                reloadList();
             }
         });
-
-        FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, (item, view, position, x, y) -> false);
-        listView.setSections();
-        listView.adapter.setApplyBackground(false);
-        listView.setClipToPadding(false);
-        contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        actionBar.setAdaptiveBackground(listView);
-        fragmentView = contentView;
-        return fragmentView;
     }
 
-    @Override
-    public boolean isSupportEdgeToEdge() {
-        return true;
-    }
-
-    @Override
-    public void onInsets(int left, int top, int right, int bottom) {
-        if (listView != null) {
-            listView.setPadding(0, 0, 0, bottom);
+    private void reloadList() {
+        updateRows();
+        if (listAdapter != null) {
+            listAdapter.notifyDataSetChanged();
         }
-    }
-
-    private void update() {
-        if (listView != null) {
-            listView.adapter.update(true);
-        }
-    }
-
-    private static UItem check(int id, int title, ConfigItem item) {
-        return UItem.asCheck(id, getString(title)).setChecked(item.Bool());
     }
 
     private String angleValue() {
@@ -149,105 +234,69 @@ public class InlineResultsActivity extends BaseFragment {
         return DecimalFormatSymbols.getInstance(locale == null ? Locale.US : locale).getDecimalSeparator();
     }
 
-    private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        ChatsConfig.ensureLoaded();
-        items.add(UItem.asRippleCheck(ID_MASTER, getString(R.string.OEInlineShow)).setChecked(ChatsConfig.inlineMathResult.Bool()));
-        items.add(UItem.asShadow(getString(R.string.OEChatsInlineMathInfo)));
-
-        if (ChatsConfig.inlineMathResult.Bool()) {
-            items.add(UItem.asHeader(getString(R.string.OEInlineFeatures)));
-            items.add(check(ID_CALCULATOR, R.string.OEInlineCalculator, ChatsConfig.inlineMathCalculator));
-            items.add(check(ID_CURRENCIES, R.string.OEInlineCurrencies, ChatsConfig.inlineMathCurrency));
-            items.add(check(ID_UNITS, R.string.OEInlineUnits, ChatsConfig.inlineMathUnits));
-            items.add(check(ID_TIME_ZONES, R.string.OEInlineTimeZones, ChatsConfig.inlineMathTimeZones));
-            items.add(UItem.asShadow(null));
-
-            items.add(UItem.asHeader(getString(R.string.Settings)));
-            items.add(check(ID_GROUPING, R.string.OEInlineGrouping, ChatsConfig.inlineMathGrouping));
-            items.add(UItem.asButton(ID_ANGLE, getString(R.string.OEInlineAngle), angleValue()));
-            if (ChatsConfig.inlineMathUnits.Bool()) {
-                items.add(UItem.asButton(ID_MEASURE, getString(R.string.OEInlineMeasure), measureValue()));
+    private int exampleIndexFor(int position) {
+        int offset = 0;
+        for (int group = 0; group < exampleStartRows.length; group++) {
+            int start = exampleStartRows[group];
+            int end = exampleEndRows[group];
+            if (start != -1 && position >= start && position < end) {
+                return offset + (position - start);
             }
-            if (ChatsConfig.inlineMathCurrency.Bool()) {
-                items.add(UItem.asButton(ID_TARGET_CURRENCY, getString(R.string.OEInlineTargetCurrency), currencyValue()));
-                items.add(check(ID_BOT, R.string.OEChatsInlineMathCurrency, ChatsConfig.inlineMathCalcmula));
-                items.add(UItem.asShadow(getString(R.string.OEChatsInlineMathCurrencyInfo)));
-            } else {
-                items.add(UItem.asShadow(null));
+            if (start != -1 && end > start) {
+                offset += end - start;
             }
         }
-
-        String[][] examples = examples();
-        InlineOptions options = InlineResults.options(decimalSeparator(), this::update, true);
-        for (int group = 0; group < examples.length; group++) {
-            items.add(UItem.asHeader(getString(GROUP_TITLES[group])));
-            for (int i = 0; i < examples[group].length; i++) {
-                String example = examples[group][i];
-                MathExpression.Suggestion result = MathExpression.suggestionAt(example, example.length(), options);
-                items.add(UItem.asButton(ID_EXAMPLE_BASE + group * 10 + i, example, result == null ? "" : result.value));
-            }
-            items.add(UItem.asShadow(group == examples.length - 1 ? getString(R.string.OEInlineTapToCopy) : null));
-        }
+        return -1;
     }
 
     private void toggle(ConfigItem item) {
         item.setConfigBool(!item.Bool());
-        update();
+        reloadList();
     }
 
     private void pick(CharSequence title, CharSequence[] options, IntConsumer onPick) {
         if (getParentActivity() == null) {
             return;
         }
-        showDialog(new AlertDialog.Builder(getParentActivity())
+        showDialog(new AlertDialog.Builder(getParentActivity(), resourcesProvider)
                 .setTitle(title)
                 .setItems(options, (dialog, which) -> {
                     onPick.accept(which);
-                    update();
+                    reloadList();
                 })
                 .create());
     }
 
-    private void onClick(UItem item, View view, int position, float x, float y) {
-        switch (item.id) {
-            case ID_MASTER:
-                toggle(ChatsConfig.inlineMathResult);
-                return;
-            case ID_CALCULATOR:
-                toggle(ChatsConfig.inlineMathCalculator);
-                return;
-            case ID_CURRENCIES:
-                toggle(ChatsConfig.inlineMathCurrency);
-                return;
-            case ID_UNITS:
-                toggle(ChatsConfig.inlineMathUnits);
-                return;
-            case ID_TIME_ZONES:
-                toggle(ChatsConfig.inlineMathTimeZones);
-                return;
-            case ID_GROUPING:
-                toggle(ChatsConfig.inlineMathGrouping);
-                return;
-            case ID_BOT:
-                toggle(ChatsConfig.inlineMathCalcmula);
-                return;
-            case ID_ANGLE:
-                pick(getString(R.string.OEInlineAngle), new CharSequence[]{getString(R.string.OEInlineAngleDegrees), getString(R.string.OEInlineAngleRadians)},
-                        which -> ChatsConfig.inlineMathDegrees.setConfigBool(which == 0));
-                return;
-            case ID_MEASURE:
-                pick(getString(R.string.OEInlineMeasure), new CharSequence[]{getString(R.string.OEInlineAuto), getString(R.string.OEInlineMeasureMetric), getString(R.string.OEInlineMeasureImperial)},
-                        which -> ChatsConfig.inlineMathMeasureSystem.setConfigInt(which));
-                return;
-            case ID_TARGET_CURRENCY:
-                pickCurrency();
-                return;
-            default:
-                break;
-        }
-        if (item.id >= ID_EXAMPLE_BASE && item.text != null) {
-            AndroidUtilities.addToClipboard(item.text);
-            BulletinFactory.of(this).createCopyBulletin(getString(R.string.TextCopied)).show();
+    @Override
+    protected void onItemClick(View view, int position, float x, float y) {
+        if (position == masterRow) {
+            toggle(ChatsConfig.inlineMathResult);
+        } else if (position == calculatorRow) {
+            toggle(ChatsConfig.inlineMathCalculator);
+        } else if (position == currenciesRow) {
+            toggle(ChatsConfig.inlineMathCurrency);
+        } else if (position == unitsRow) {
+            toggle(ChatsConfig.inlineMathUnits);
+        } else if (position == timeZonesRow) {
+            toggle(ChatsConfig.inlineMathTimeZones);
+        } else if (position == groupingRow) {
+            toggle(ChatsConfig.inlineMathGrouping);
+        } else if (position == botRow) {
+            toggle(ChatsConfig.inlineMathCalcmula);
+        } else if (position == angleRow) {
+            pick(getString(R.string.OEInlineAngle), new CharSequence[]{getString(R.string.OEInlineAngleDegrees), getString(R.string.OEInlineAngleRadians)},
+                    which -> ChatsConfig.inlineMathDegrees.setConfigBool(which == 0));
+        } else if (position == measureRow) {
+            pick(getString(R.string.OEInlineMeasure), new CharSequence[]{getString(R.string.OEInlineAuto), getString(R.string.OEInlineMeasureMetric), getString(R.string.OEInlineMeasureImperial)},
+                    which -> ChatsConfig.inlineMathMeasureSystem.setConfigInt(which));
+        } else if (position == targetCurrencyRow) {
+            pickCurrency();
+        } else {
+            int exampleIdx = exampleIndexFor(position);
+            if (exampleIdx >= 0 && exampleIdx < exampleInputs.size()) {
+                AndroidUtilities.addToClipboard(exampleInputs.get(exampleIdx));
+                BulletinFactory.of(this).createCopyBulletin(getString(R.string.TextCopied)).show();
+            }
         }
     }
 
@@ -262,5 +311,130 @@ public class InlineResultsActivity extends BaseFragment {
         }
         pick(getString(R.string.OEInlineTargetCurrency), options,
                 which -> ChatsConfig.inlineMathTargetCurrency.setConfigString(which == 0 ? "" : codes.get(which - 1)));
+    }
+
+    private class ListAdapter extends BaseListAdapter {
+
+        public ListAdapter(Context context) {
+            super(context);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean partial) {
+            switch (holder.getItemViewType()) {
+                case TYPE_HEADER: {
+                    HeaderCell cell = (HeaderCell) holder.itemView;
+                    if (position == featuresHeaderRow) {
+                        cell.setText(getString(R.string.OEInlineFeatures));
+                    } else if (position == settingsHeaderRow) {
+                        cell.setText(getString(R.string.Settings));
+                    } else {
+                        for (int group = 0; group < exampleHeaderRows.length; group++) {
+                            if (position == exampleHeaderRows[group]) {
+                                cell.setText(getString(GROUP_TITLES[group]));
+                                break;
+                            }
+                        }
+                    }
+                    break;
+                }
+                case TYPE_CHECK: {
+                    TextCheckCell cell = (TextCheckCell) holder.itemView;
+                    if (position == masterRow) {
+                        cell.setTextAndCheck(getString(R.string.OEInlineShow), ChatsConfig.inlineMathResult.Bool(), false);
+                    } else if (position == calculatorRow) {
+                        cell.setTextAndCheck(getString(R.string.OEInlineCalculator), ChatsConfig.inlineMathCalculator.Bool(), true);
+                    } else if (position == currenciesRow) {
+                        cell.setTextAndCheck(getString(R.string.OEInlineCurrencies), ChatsConfig.inlineMathCurrency.Bool(), true);
+                    } else if (position == unitsRow) {
+                        cell.setTextAndCheck(getString(R.string.OEInlineUnits), ChatsConfig.inlineMathUnits.Bool(), true);
+                    } else if (position == timeZonesRow) {
+                        cell.setTextAndCheck(getString(R.string.OEInlineTimeZones), ChatsConfig.inlineMathTimeZones.Bool(), false);
+                    } else if (position == groupingRow) {
+                        cell.setTextAndCheck(getString(R.string.OEInlineGrouping), ChatsConfig.inlineMathGrouping.Bool(), true);
+                    } else if (position == botRow) {
+                        cell.setTextAndCheck(getString(R.string.OEChatsInlineMathCurrency), ChatsConfig.inlineMathCalcmula.Bool(), false);
+                    }
+                    break;
+                }
+                case TYPE_SETTINGS: {
+                    TextSettingsCell cell = (TextSettingsCell) holder.itemView;
+                    if (position == angleRow) {
+                        cell.setTextAndValue(getString(R.string.OEInlineAngle), angleValue(),
+                                measureRow != -1 || targetCurrencyRow != -1);
+                    } else if (position == measureRow) {
+                        cell.setTextAndValue(getString(R.string.OEInlineMeasure), measureValue(),
+                                targetCurrencyRow != -1);
+                    } else if (position == targetCurrencyRow) {
+                        cell.setTextAndValue(getString(R.string.OEInlineTargetCurrency), currencyValue(), true);
+                    } else {
+                        int exampleIdx = exampleIndexFor(position);
+                        if (exampleIdx >= 0 && exampleIdx < exampleInputs.size()) {
+                            boolean divider = true;
+                            for (int group = 0; group < exampleEndRows.length; group++) {
+                                if (position == exampleEndRows[group] - 1) {
+                                    divider = false;
+                                    break;
+                                }
+                            }
+                            cell.setTextAndValue(exampleInputs.get(exampleIdx), exampleOutputs.get(exampleIdx), divider);
+                        }
+                    }
+                    break;
+                }
+                case TYPE_INFO_PRIVACY: {
+                    TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
+                    boolean bottom = position == rowCount - 1;
+                    if (position == masterDividerRow) {
+                        cell.setText(getString(R.string.OEChatsInlineMathInfo));
+                    } else if (position == settingsDividerRow) {
+                        cell.setText(getString(R.string.OEChatsInlineMathCurrencyInfo));
+                    } else if (position == exampleDividerRows[exampleDividerRows.length - 1]) {
+                        cell.setText(getString(R.string.OEInlineTapToCopy));
+                    }
+                    cell.setBackground(Theme.getThemedDrawable(mContext,
+                            bottom ? R.drawable.greydivider_bottom : R.drawable.greydivider,
+                            Theme.key_windowBackgroundGrayShadow));
+                    break;
+                }
+                case TYPE_SHADOW: {
+                    holder.itemView.setBackground(Theme.getThemedDrawable(mContext,
+                            position == rowCount - 1 ? R.drawable.greydivider_bottom : R.drawable.greydivider,
+                            Theme.key_windowBackgroundGrayShadow));
+                    break;
+                }
+            }
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            if (position == featuresHeaderRow || position == settingsHeaderRow) {
+                return TYPE_HEADER;
+            }
+            for (int headerRow : exampleHeaderRows) {
+                if (position == headerRow) {
+                    return TYPE_HEADER;
+                }
+            }
+            if (position == masterDividerRow
+                    || (position == settingsDividerRow && ChatsConfig.inlineMathCurrency.Bool())
+                    || position == exampleDividerRows[exampleDividerRows.length - 1]) {
+                return TYPE_INFO_PRIVACY;
+            }
+            if (position == featuresDividerRow || position == settingsDividerRow) {
+                return TYPE_SHADOW;
+            }
+            for (int dividerRow : exampleDividerRows) {
+                if (position == dividerRow) {
+                    return TYPE_SHADOW;
+                }
+            }
+            if (position == masterRow || position == calculatorRow || position == currenciesRow
+                    || position == unitsRow || position == timeZonesRow || position == groupingRow
+                    || position == botRow) {
+                return TYPE_CHECK;
+            }
+            return TYPE_SETTINGS;
+        }
     }
 }

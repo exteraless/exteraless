@@ -291,10 +291,11 @@ final class DictationModels {
                 raw.mark(2);
                 final boolean gzipped = raw.read() == 0x1f && raw.read() == 0x8b;
                 raw.reset();
-                final InputStream in = gzipped ? new GZIPInputStream(raw, 1 << 16) : raw;
-                final byte[] buf = new byte[1 << 16];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                try (InputStream in = gzipped ? new GZIPInputStream(raw, 1 << 16) : raw) {
+                    final byte[] buf = new byte[1 << 16];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
             }
             if (!tmp.renameTo(f)) {
                 FileLog.d("Dictation: speech models: couldn't store " + f.getName());
@@ -360,9 +361,11 @@ final class DictationModels {
             }
         } catch (InterruptedException ignore) {
         } finally {
+            final boolean finished = done.getCount() == 0;
             AndroidUtilities.runOnUIThread(() -> {
                 final NotificationCenter nc = NotificationCenter.getInstance(account);
                 for (int e : events) nc.removeObserver(observer, e);
+                if (!finished) loader.cancelLoadFile(doc);
             });
         }
         return result[0] != null && result[0].exists() ? result[0] : null;

@@ -191,6 +191,10 @@ public class ProfileActivity2 extends BaseFragment implements
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
 
+        if (sharedMediaLayout != null) {
+            sharedMediaLayout.onDestroy();
+            sharedMediaLayout = null;
+        }
         if (sharedMediaPreloader != null) {
             sharedMediaPreloader.onDestroy(this);
         }

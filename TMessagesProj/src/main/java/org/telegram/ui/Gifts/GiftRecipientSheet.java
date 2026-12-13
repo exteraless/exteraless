@@ -623,6 +623,12 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
             return (int) Math.ceil(textPaint.measureText(text, start, end)) + dp(8 + 3);
         }
 
+        private static final float[] FADE_POSITIONS = new float[] { .17f, .41f, .59f, .87f };
+        private LinearGradient fadeGradient;
+        private float fadeGradientLeft;
+        private float fadeGradientWidth;
+        private int fadeGradientColor;
+
         @Override
         public void draw(@NonNull Canvas canvas, CharSequence text, int start, int end, float x, int top, int y, int bottom, @NonNull Paint paint) {
             final float textWidth = textPaint.measureText(text, start, end);
@@ -630,9 +636,16 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
             rect.set(x, cy - dp(9.5f), x + textWidth + dp(8), cy + dp(9.5f));
             canvas.drawRoundRect(rect, dp(6), dp(6), backgroundPaint);
             if (fade) {
-                final int color = textPaint.getColor(), clear = Theme.multAlpha(color, 0);
+                final int color = textPaint.getColor();
                 final float l = x + dp(4);
-                textPaint.setShader(new LinearGradient(l, 0, l + textWidth, 0, new int[] { color, clear, clear, color }, new float[] { .17f, .41f, .59f, .87f }, Shader.TileMode.CLAMP));
+                if (fadeGradient == null || fadeGradientLeft != l || fadeGradientWidth != textWidth || fadeGradientColor != color) {
+                    final int clear = Theme.multAlpha(color, 0);
+                    fadeGradient = new LinearGradient(l, 0, l + textWidth, 0, new int[] { color, clear, clear, color }, FADE_POSITIONS, Shader.TileMode.CLAMP);
+                    fadeGradientLeft = l;
+                    fadeGradientWidth = textWidth;
+                    fadeGradientColor = color;
+                }
+                textPaint.setShader(fadeGradient);
             }
             final Paint.FontMetrics fm = textPaint.getFontMetrics();
             canvas.drawText(text, start, end, x + dp(4), cy - (fm.ascent + fm.descent) / 2f, textPaint);

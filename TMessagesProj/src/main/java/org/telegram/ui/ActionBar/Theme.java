@@ -3333,6 +3333,7 @@ public class Theme {
     private static RoundVideoProgressShadow roundPlayDrawable;
 
     static {
+        ApplicationLoader.themeClassLoaded = true;
         defaultColors = ThemeColors.createDefaultColors();
 
         fallbackKeys.put(key_iv_background, key_windowBackgroundWhite);
@@ -5521,14 +5522,16 @@ public class Theme {
             if (info == null) {
                 continue;
             }
-            info.assetName = monetAssetName(pair[1]);
-            if (info == currentTheme) {
+            String oldAsset = info.assetName;
+            String newAsset = monetAssetName(pair[1]);
+            info.assetName = newAsset;
+            if (info == currentTheme && !TextUtils.equals(oldAsset, newAsset)) {
                 current = true;
             }
         }
         if (current) {
             final boolean night = isCurrentThemeNight();
-            applyTheme(currentTheme, true, night);
+            applyTheme(currentTheme, false, night);
             NotificationCenter.getGlobalInstance().postNotificationName(
                     NotificationCenter.needSetDayNightTheme, currentTheme, night, null,
                     DEFALT_THEME_ACCENT_ID);

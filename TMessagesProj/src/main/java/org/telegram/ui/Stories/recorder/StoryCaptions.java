@@ -62,6 +62,10 @@ public class StoryCaptions {
         String key();
         /** Gives {@code extractor} the video; returns what to close when it's done with (or null). */
         java.io.Closeable open(MediaExtractor extractor) throws java.io.IOException;
+
+        default java.io.Closeable open(MediaExtractor extractor, org.telegram.messenger.Utilities.Callback<java.io.Closeable> onCreated) throws java.io.IOException {
+            return open(extractor);
+        }
     }
 
     /** A video that is all on the device. */
@@ -97,7 +101,13 @@ public class StoryCaptions {
 
             @Override
             public java.io.Closeable open(MediaExtractor extractor) throws java.io.IOException {
+                return open(extractor, null);
+            }
+
+            @Override
+            public java.io.Closeable open(MediaExtractor extractor, org.telegram.messenger.Utilities.Callback<java.io.Closeable> onCreated) throws java.io.IOException {
                 final StreamSource source = new StreamSource(uri, size);
+                if (onCreated != null) onCreated.run(source);
                 extractor.setDataSource(source);
                 return source;
             }
@@ -178,7 +188,7 @@ public class StoryCaptions {
     private final Runnable onAvailable;
     private DictationAsr.Route route;
     private int generation;
-    private boolean destroyed;
+    private volatile boolean destroyed;
 
     private final java.util.TreeMap<Integer, Chunk> chunks = new java.util.TreeMap<>();
     private final java.util.HashMap<Integer, Long> cuts = new java.util.HashMap<>(); // where chunk i begins, ms
@@ -808,12 +818,21 @@ public class StoryCaptions {
         final MediaExtractor extractor = new MediaExtractor();
         MediaCodec codec = null;
         java.io.Closeable source = null;
+        final java.io.Closeable[] created = new java.io.Closeable[1];
         try {
-            source = file.open(extractor);
-            if (owner != null && source != null) {
-                owner.activeSources.add(source);
-                if (owner.destroyed) source.close();
-            }
+            if (owner != null && owner.destroyed) return null;
+            source = file.open(extractor, c -> {
+                created[0] = c;
+                if (owner != null) {
+                    owner.activeSources.add(c);
+                    if (owner.destroyed) {
+                        try {
+                            c.close();
+                        } catch (Throwable ignore) {}
+                    }
+                }
+            });
+            if (owner != null && owner.destroyed) return null;
             MediaFormat format = null;
             for (int i = 0; i < extractor.getTrackCount(); i++) {
                 final MediaFormat f = extractor.getTrackFormat(i);
@@ -837,7 +856,9 @@ public class StoryCaptions {
             long firstUs = -1;
             double pos = 0; // in the current buffer's frames
             boolean inputDone = false, outputDone = false;
+            if (rate <= 0) return null;
             while (!outputDone) {
+                if (owner != null && owner.destroyed) return null;
                 if (!inputDone) {
                     final int in = codec.dequeueInputBuffer(5000);
                     if (in >= 0) {
@@ -854,7 +875,7 @@ public class StoryCaptions {
                 final int index = codec.dequeueOutputBuffer(info, 5000);
                 if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     final MediaFormat f = codec.getOutputFormat(); // what is really decoded (HE-AAC doubles the rate)
-                    if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE)) rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+                    if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE) && f.getInteger(MediaFormat.KEY_SAMPLE_RATE) > 0) rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE);
                     if (f.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
                 } else if (index >= 0) {
                     if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true;
@@ -889,13 +910,18 @@ public class StoryCaptions {
             }
             return count == 0 ? null : Arrays.copyOf(out, count);
         } finally {
-            try {
-                if (codec != null) {
+            if (codec != null) {
+                try {
                     codec.stop();
-                    codec.release();
+                } catch (Throwable ignore) {
+                } finally {
+                    try {
+                        codec.release();
+                    } catch (Throwable ignore) {}
                 }
-            } catch (Throwable ignore) {}
+            }
             extractor.release();
+            if (source == null) source = created[0];
             if (source != null) {
                 if (owner != null) owner.activeSources.remove(source);
                 try {

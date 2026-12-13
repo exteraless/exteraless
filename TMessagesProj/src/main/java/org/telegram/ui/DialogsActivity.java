@@ -3162,6 +3162,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (commentView != null) {
             commentView.onDestroy();
         }
+        if (sharedMediaPreloader != null) {
+            sharedMediaPreloader.onDestroy(this);
+            sharedMediaPreloader = null;
+        }
         if (shareTopView != null) {
             shareTopView.stopHintRotation();
         }
@@ -10561,7 +10565,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 pinItem.setVisibility(View.GONE);
                 pin2Item.setVisibility(View.GONE);
             } else {
-                if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
+                if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && !AppearanceConfig.pinInSelectionBar()) {
                     pin2Item.setVisibility(View.VISIBLE);
                     pinItem.setVisibility(View.GONE);
                 } else {
@@ -10593,7 +10597,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
         if (addToFolderItem != null) {
-            if (folderId == 1 || filterTabsView != null && getFilterTabsVisibilityFactor(false) > 0.5f && filterTabsView.currentTabIsDefault() && !FiltersListBottomSheet.getCanAddDialogFilters(this, selectedDialogs).isEmpty()) {
+            if (folderId == 1 || filterTabsView != null && getFilterTabsVisibilityFactor(false) > 0.5f && !FiltersListBottomSheet.getCanAddDialogFilters(this, selectedDialogs).isEmpty()) {
                 addToFolderItem.setVisibility(View.VISIBLE);
             } else {
                 addToFolderItem.setVisibility(View.GONE);
@@ -15070,7 +15074,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     selectedPaint.setStyle(Paint.Style.STROKE);
                     selectedPaint.setStrokeWidth(dp(1.33f));
                     selectedPaint.setColor(getThemedColor(Theme.key_featuredStickers_addButton));
-                    canvas.drawCircle(getWidth() / 2.0f, getHeight() / 2.0f, dp(16), selectedPaint);
+                    final float half = dp(16);
+                    final float r = AppearanceConfig.getAvatarCorners(half * 2f);
+                    AndroidUtilities.rectTmp.set(getWidth() / 2.0f - half, getHeight() / 2.0f - half, getWidth() / 2.0f + half, getHeight() / 2.0f + half);
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, selectedPaint);
                 }
                 super.dispatchDraw(canvas);
             }

@@ -818,11 +818,17 @@ class ChatMessagePoll {
                 cell.pollCheckBox[a].setDrawUnchecked(false);
                 cell.pollCheckBox[a].setCuttingCheck(true);
                 cell.pollCheckBox[a].setBackgroundType(9);
+                if (cell.isCellAttachedToWindow()) {
+                    cell.pollCheckBox[a].onAttachedToWindow();
+                }
             }
         }
 
         if (recentVotersDrawable == null) {
             recentVotersDrawable = new AvatarsListDrawable(cell.currentAccount, cell, dp(16), dp(7f), dpf2(1));
+            if (cell.imageReceiversAttachState) {
+                recentVotersDrawable.attach();
+            }
         }
     }
 

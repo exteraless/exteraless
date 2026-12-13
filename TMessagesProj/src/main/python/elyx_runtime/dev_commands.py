@@ -174,18 +174,16 @@ def _reload_loaded_plugin(plugin_id: str) -> Dict[str, Any]:
         try:
             registry = getattr(plugin_loader, "plugins", {})
             if plugin_id in registry:
-                plugin_loader.unload_plugin(plugin_id)
-                result = plugin_loader.load_plugin(state.archive_path, plugin_id)
-                import json as _json
+                from java import jclass
 
-                try:
-                    payload = _json.loads(result)
-                except Exception:
-                    payload = {}
-                if payload.get("ok"):
+                controller = jclass("app.exteraless.plugins.PluginsController").getInstance()
+                controller.reloadPlugin(plugin_id)
+                plugin = controller.getPlugin(plugin_id)
+                error = plugin.loadError if plugin is not None else "plugin disappeared"
+                if plugin is not None and bool(plugin.loaded) and not error:
                     return {"reloaded": True, "errors": []}
                 return {"reloaded": False,
-                        "errors": [f"reload failed: {payload.get('error', result)!r}"]}
+                        "errors": [f"reload failed: {str(error or 'not loaded')!r}"]}
         except Exception as e:
             return {"reloaded": False, "errors": [f"reload failed: {type(e).__name__}: {e}"]}
 

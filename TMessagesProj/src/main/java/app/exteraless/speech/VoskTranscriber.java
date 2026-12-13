@@ -48,13 +48,62 @@ public final class VoskTranscriber {
         return scheduled;
     }
 
-    public static synchronized void releaseModel() {
-        cancelIdleRelease();
-        if (activeCount > 0) {
-            pendingRelease = true;
+    public static void releaseModel() {
+        final Model old;
+        synchronized (VoskTranscriber.class) {
+            cancelIdleRelease();
+            if (activeCount > 0) {
+                pendingRelease = true;
+                return;
+            }
+            old = detachModel();
+        }
+        closeLater(old);
+    }
+
+    static void afterRelease(Runnable task) {
+        executor.execute(() -> {
+            final Model old;
+            synchronized (VoskTranscriber.class) {
+                cancelIdleRelease();
+                old = activeCount == 0 ? detachModel() : null;
+                if (activeCount > 0) {
+                    pendingRelease = true;
+                }
+            }
+            closeQuietly(old);
+            task.run();
+        });
+    }
+
+    private static Model detachModel() {
+        pendingRelease = false;
+        Model old = cachedModel;
+        cachedModel = null;
+        cachedCode = null;
+        return old;
+    }
+
+    private static void closeLater(Model model) {
+        if (model == null) {
             return;
         }
-        closeModel();
+        try {
+            executor.execute(() -> closeQuietly(model));
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static void closeQuietly(Model model) {
+        if (model == null) {
+            return;
+        }
+        try {
+            model.close();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     private static void cancelIdleRelease() {
@@ -64,77 +113,87 @@ public final class VoskTranscriber {
         }
     }
 
-    private static synchronized void releaseIfIdle() {
-        idleRelease = null;
-        if (activeCount == 0) {
-            closeModel();
+    private static void releaseIfIdle() {
+        final Model old;
+        synchronized (VoskTranscriber.class) {
+            idleRelease = null;
+            if (activeCount != 0) {
+                return;
+            }
+            old = detachModel();
         }
+        closeQuietly(old);
     }
 
-    private static synchronized Model acquireModel(String code) throws IOException {
-        cancelIdleRelease();
-        Model model = obtainModel(code);
-        activeCount++;
-        return model;
+    private static Model acquireModel(String code) throws IOException {
+        final Model old;
+        synchronized (VoskTranscriber.class) {
+            cancelIdleRelease();
+            if (cachedModel != null && code.equals(cachedCode)) {
+                activeCount++;
+                return cachedModel;
+            }
+            if (activeCount > 0) {
+                throw new IOException("model busy");
+            }
+            old = detachModel();
+            activeCount++;
+        }
+        closeQuietly(old);
+        final Model loaded;
+        try {
+            File dir = VoskManager.getModelDir(code);
+            if (dir == null || !dir.exists()) {
+                throw new IOException("model not installed");
+            }
+            if (!logLevelSet) {
+                logLevelSet = true;
+                try {
+                    LibVosk.setLogLevel(LogLevel.WARNINGS);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            }
+            loaded = new Model(dir.getAbsolutePath());
+        } catch (IOException | RuntimeException | Error e) {
+            synchronized (VoskTranscriber.class) {
+                if (activeCount > 0) {
+                    activeCount--;
+                }
+                pendingRelease = false;
+            }
+            throw e;
+        }
+        synchronized (VoskTranscriber.class) {
+            cachedModel = loaded;
+            cachedCode = code;
+        }
+        return loaded;
     }
 
-    private static synchronized void releaseUse() {
-        if (activeCount > 0) {
-            activeCount--;
-        }
-        if (activeCount > 0) {
-            return;
-        }
-        if (pendingRelease) {
-            closeModel();
-            return;
-        }
-        cancelIdleRelease();
-        if (cachedModel != null) {
-            try {
-                idleRelease = executor.schedule(VoskTranscriber::releaseIfIdle, IDLE_RELEASE_MS, TimeUnit.MILLISECONDS);
-            } catch (Exception e) {
-                FileLog.e(e);
+    private static void releaseUse() {
+        Model old = null;
+        synchronized (VoskTranscriber.class) {
+            if (activeCount > 0) {
+                activeCount--;
+            }
+            if (activeCount > 0) {
+                return;
+            }
+            if (pendingRelease) {
+                old = detachModel();
+            } else {
+                cancelIdleRelease();
+                if (cachedModel != null) {
+                    try {
+                        idleRelease = executor.schedule(VoskTranscriber::releaseIfIdle, IDLE_RELEASE_MS, TimeUnit.MILLISECONDS);
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
             }
         }
-    }
-
-    private static void closeModel() {
-        pendingRelease = false;
-        if (cachedModel != null) {
-            try {
-                cachedModel.close();
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-            cachedModel = null;
-            cachedCode = null;
-        }
-    }
-
-    private static synchronized Model obtainModel(String code) throws IOException {
-        if (cachedModel != null && code.equals(cachedCode)) {
-            return cachedModel;
-        }
-        if (activeCount > 0) {
-            throw new IOException("model busy");
-        }
-        closeModel();
-        File dir = VoskManager.getModelDir(code);
-        if (dir == null || !dir.exists()) {
-            throw new IOException("model not installed");
-        }
-        if (!logLevelSet) {
-            logLevelSet = true;
-            try {
-                LibVosk.setLogLevel(LogLevel.WARNINGS);
-            } catch (Throwable e) {
-                FileLog.e(e);
-            }
-        }
-        cachedModel = new Model(dir.getAbsolutePath());
-        cachedCode = code;
-        return cachedModel;
+        closeQuietly(old);
     }
 
     public static void transcribe(String path, BiConsumer<String, Exception> callback) {

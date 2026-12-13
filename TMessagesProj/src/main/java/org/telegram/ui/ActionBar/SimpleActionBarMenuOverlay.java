@@ -55,7 +55,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     private static final float MENU_RADIUS = 22;
 
     private float glassColorsFactor = 1f;
-    private PopupSwipeBackLayout swipeBackListening;
+    private final java.util.Set<PopupSwipeBackLayout> swipeBackListening = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private float cachedAnimatorDurationScale = -1f;
     private final BlurredBackgroundColorProvider glassColors = new BlurredBackgroundColorProvider() {
         @Nullable
         private BlurredBackgroundColorProvider base() {
@@ -341,6 +342,12 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         clearFocus();
         setVisibility(GONE);
         restorePopupLook();
+        cachedAnimatorDurationScale = -1f;
+        if (content != null) {
+            AndroidUtilities.removeFromParent(content);
+            content = null;
+        }
+        glassBar = null;
         final ActionBarMenuItem wasItem = item;
         final MenuOverlayHost wasBar = bar;
         item = null;
@@ -432,9 +439,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (swipeBack != null) {
             swipeBack.closeForeground(false);
             swipeBack.setForegroundOnGlass(true);
-            if (swipeBackListening != swipeBack) {
+            if (swipeBackListening.add(swipeBack)) {
                 // a nested page changes the size of the glass: the page's own redraws do not reach this view's drawing
-                swipeBackListening = swipeBack;
                 swipeBack.addOnSwipeBackProgressListener((layout, toProgress, progress) -> invalidate());
             }
             // the nested pages are popups of their own: their background would be a card inside the glass
@@ -502,11 +508,16 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             return ValueAnimator.getDurationScale();
         }
-        try {
-            return Settings.Global.getFloat(getContext().getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
-        } catch (Exception e) {
-            return 1f;
+        if (cachedAnimatorDurationScale >= 0f) {
+            return cachedAnimatorDurationScale;
         }
+        float scale;
+        try {
+            scale = Settings.Global.getFloat(getContext().getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        } catch (Exception e) {
+            scale = 1f;
+        }
+        return cachedAnimatorDurationScale = scale;
     }
 
     private float animationTime() {

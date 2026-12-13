@@ -29,6 +29,7 @@ public final class AyuForwardLoader implements NotificationCenter.NotificationCe
     private final int total;
     private AlertDialog dialog;
     private boolean finished;
+    private boolean cancelled;
 
     private AyuForwardLoader(BaseFragment fragment, ArrayList<MessageObject> messages, Runnable onReady) {
         this.fragment = fragment;
@@ -80,6 +81,7 @@ public final class AyuForwardLoader implements NotificationCenter.NotificationCe
             dialog.setTitle(LocaleController.getString(R.string.OEAyuForwardLoadingMedia));
             dialog.setMessage(LocaleController.formatString(R.string.OEAyuForwardLoadingCount, 0, total));
             dialog.setNegativeButton(LocaleController.getString(R.string.Cancel), (d, which) -> cancel());
+            dialog.setOnCancelListener(d -> cancel());
             dialog.show();
         }
         for (MessageObject message : new ArrayList<>(pending.values())) {
@@ -116,7 +118,9 @@ public final class AyuForwardLoader implements NotificationCenter.NotificationCe
         }
         if (pending.isEmpty()) {
             finish();
-            onReady.run();
+            if (!cancelled && fragment.getParentActivity() != null) {
+                onReady.run();
+            }
             return;
         }
         final int done = total - pending.size();
@@ -137,6 +141,7 @@ public final class AyuForwardLoader implements NotificationCenter.NotificationCe
         if (finished) {
             return;
         }
+        cancelled = true;
         final FileLoader loader = FileLoader.getInstance(account);
         for (MessageObject message : pending.values()) {
             final TLRPC.Document document = message.getDocument();
@@ -182,7 +187,9 @@ public final class AyuForwardLoader implements NotificationCenter.NotificationCe
             update();
         } else if (id == NotificationCenter.fileLoadFailed) {
             finish();
-            BulletinFactory.of(fragment).createErrorBulletin(LocaleController.getString(R.string.OEAyuForwardLoadFailed)).show();
+            if (!cancelled && fragment.getParentActivity() != null) {
+                BulletinFactory.of(fragment).createErrorBulletin(LocaleController.getString(R.string.OEAyuForwardLoadFailed)).show();
+            }
         } else if (id == NotificationCenter.fileLoadProgressChanged && args.length >= 3 && args[1] instanceof Number && args[2] instanceof Number) {
             final long loaded = ((Number) args[1]).longValue();
             final long totalSize = ((Number) args[2]).longValue();

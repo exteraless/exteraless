@@ -5084,7 +5084,27 @@ public class MediaDataController extends BaseController {
                         getMessagesStorage().getUsersInternal(usersToLoad, res.users);
                     }
                     if (!chatsToLoad.isEmpty()) {
-                        getMessagesStorage().getChatsInternal(TextUtils.join(",", chatsToLoad), res.chats);
+                        final MessagesController messagesController = getMessagesController();
+                        for (int i = chatsToLoad.size() - 1; i >= 0; i--) {
+                            TLRPC.Chat chat = messagesController.getChat(chatsToLoad.get(i));
+                            if (chat != null && !chat.min) {
+                                TLRPC.Chat linkedMono = chat.linked_monoforum_id != 0 ? messagesController.getChat(chat.linked_monoforum_id) : null;
+                                TLRPC.Chat linkedCommunity = chat.linked_community_id != 0 ? messagesController.getChat(chat.linked_community_id) : null;
+                                if ((chat.linked_monoforum_id == 0 || linkedMono != null && !linkedMono.min) && (chat.linked_community_id == 0 || linkedCommunity != null && !linkedCommunity.min)) {
+                                    res.chats.add(chat);
+                                    if (linkedMono != null) {
+                                        res.chats.add(linkedMono);
+                                    }
+                                    if (linkedCommunity != null) {
+                                        res.chats.add(linkedCommunity);
+                                    }
+                                    chatsToLoad.remove(i);
+                                }
+                            }
+                        }
+                        if (!chatsToLoad.isEmpty()) {
+                            getMessagesStorage().getChatsInternal(TextUtils.join(",", chatsToLoad), res.chats);
+                        }
                     }
                     if (res.messages.size() > count && min_id == 0) {
                         res.messages.remove(res.messages.size() - 1);

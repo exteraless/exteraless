@@ -97,9 +97,13 @@ final class LlmTransport {
         try {
             LlmResponse<String> response = request.execute(withOptionalParameters);
             if (!response.isSuccess() && response.httpCode() == 400 && withOptionalParameters) {
-                optionalParametersDisabledModels.add(key);
                 FileLog.d("HTTP 400 with optional parameters, retrying without them for model: " + model);
-                return request.execute(false);
+                LlmResponse<String> retry = request.execute(false);
+                if (retry.isSuccess()) {
+                    optionalParametersDisabledModels.add(key);
+                    return retry;
+                }
+                return response;
             }
             return response;
         } catch (Exception e) {

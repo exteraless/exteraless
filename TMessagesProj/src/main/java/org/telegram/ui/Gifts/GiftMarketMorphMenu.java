@@ -408,11 +408,14 @@ public class GiftMarketMorphMenu extends FrameLayout {
 
     /** The anchor's resting rect. Re-read every frame while closing: the action may have changed the anchor (the sort
      *  pill's label "Date" → "Price" changes its width), and the fold must land on its NEW size, not jump at the end. */
+    private final int[] anchorLocation = new int[2];
+    private final int[] selfLocation = new int[2];
+
     private void computeFrom() {
         // [MENU-ANCHOR-SYNC] a moving anchor (the voice field grew) is re-placed — only while folding back: on open a layout
         // pass mid-spring re-anchored the whole menu to the moved pill (user 11-25: a sharp shift in the last frames)
         if (anchorSync != null && closing) anchorSync.run();
-        final int[] a = new int[2], me = new int[2];
+        final int[] a = anchorLocation, me = selfLocation;
         anchor.getLocationInWindow(a);
         getLocationInWindow(me);
         // the anchor's UNtransformed rect: a pressed anchor is still scaled down (ScaleStateListAnimator) when the menu
@@ -600,9 +603,14 @@ public class GiftMarketMorphMenu extends FrameLayout {
         canvas.clipPath(path);
         // blur + glass tint grow in with the size; the anchor's fill fades out → identical to the anchor at t = 0
         if (pc > 0f) {
-            final int save = canvas.saveLayerAlpha(cur.left, cur.top, cur.right, cur.bottom, (int) (255 * pc));
-            drawBackdrop(canvas, (int) Math.ceil(cur.width()), (int) Math.ceil(cur.height()));
-            canvas.restoreToCount(save);
+            final int layerAlpha = (int) (255 * pc);
+            if (layerAlpha >= 255) {
+                drawBackdrop(canvas, (int) Math.ceil(cur.width()), (int) Math.ceil(cur.height()));
+            } else {
+                final int save = canvas.saveLayerAlpha(cur.left, cur.top, cur.right, cur.bottom, layerAlpha);
+                drawBackdrop(canvas, (int) Math.ceil(cur.width()), (int) Math.ceil(cur.height()));
+                canvas.restoreToCount(save);
+            }
         }
         tint.setAlpha((int) (tintAlpha * pc));
         canvas.drawRect(cur, tint);

@@ -36,26 +36,52 @@ public class BingTranslatorRaw {
     private String token;
     private long tokenTs;
     private long tokenExpiryInterval;
+    private boolean prefsLoaded;
+
+    private static final class Config {
+        final String host;
+        final String ig;
+        final String iid;
+        final String key;
+        final String token;
+
+        Config(String host, String ig, String iid, String key, String token) {
+            this.host = host;
+            this.ig = ig;
+            this.iid = iid;
+            this.key = key;
+            this.token = token;
+        }
+    }
 
     public String translate(String text, String from, String to) throws IOException {
         FileLog.d("Starting translation from " + from + " to " + to + ", text length: " + text.length());
 
-        loadConfigFromPrefs();
+        Config config = obtainConfig();
 
-        if (isTokenExpired()) {
+        FileLog.d("performTranslation parameters - ig: " + config.ig + ", iid: " + config.iid + ", key: " + config.key + ", token: " + config.token);
+
+        return performTranslation(config, from, to, text);
+    }
+
+    private synchronized Config obtainConfig() throws IOException {
+        if (!prefsLoaded) {
+            loadConfigFromPrefs();
+            prefsLoaded = true;
+        }
+
+        if (ig == null || key == null || token == null || isTokenExpired()) {
             FileLog.d("Token expired, fetching new config");
             fetchConfig();
         }
 
-        FileLog.d("performTranslation parameters - ig: " + ig + ", iid: " + iid + ", key: " + key + ", token: " + token);
-
-        return performTranslation(from, to, text);
+        return new Config(host, ig, iid, key, token);
     }
 
     private void fetchConfig() throws IOException {
         FileLog.d("Fetching config from Bing translator");
         Request request = new Request.Builder()
-            .url(getTranslatorUrl())
+            .url(getTranslatorUrl(host))
             .header("User-Agent", USER_AGENT)
             .get()
             .build();
@@ -93,21 +119,21 @@ public class BingTranslatorRaw {
         throw new IllegalArgumentException("Failed to extract Bing config value");
     }
 
-    private String performTranslation(String from, String to, String text) throws IOException {
+    private String performTranslation(Config config, String from, String to, String text) throws IOException {
         HttpUrl url = new HttpUrl.Builder()
             .scheme("https")
-            .host(host)
+            .host(config.host)
             .addPathSegment("ttranslatev3")
             .addQueryParameter("isVertical", "1")
-            .addQueryParameter("IG", ig)
-            .addQueryParameter("IID", iid)
+            .addQueryParameter("IG", config.ig)
+            .addQueryParameter("IID", config.iid)
             .addQueryParameter("SFX", String.valueOf(count.incrementAndGet()))
             .addQueryParameter("ref", "TThis")
             .addQueryParameter("edgepdftranslator", "1")
             .build();
 
-        FormBody.Builder formBody = createFormBody(from, to, text);
-        Request request = createTranslationRequest(url, formBody.build());
+        FormBody.Builder formBody = createFormBody(config, from, to, text);
+        Request request = createTranslationRequest(config, url, formBody.build());
 
         try (Response response = httpClient.newCall(request).execute()) {
             String body = response.body().string();
@@ -121,33 +147,33 @@ public class BingTranslatorRaw {
             }
             if (response.header("isgenderdebiasedtranslation") != null) {
                 formBody.add("isGenderDebiasViewPresent", "true");
-                return performGenderDebiasedTranslation(url, formBody.build());
+                return performGenderDebiasedTranslation(config, url, formBody.build());
             }
             throw new IOException("Unexpected Bing translation response: " + body);
         }
     }
 
-    private FormBody.Builder createFormBody(String from, String to, String text) {
+    private FormBody.Builder createFormBody(Config config, String from, String to, String text) {
         return new FormBody.Builder()
             .add("fromLang", from)
             .add("to", to)
             .add("text", text)
-            .add("token", token)
-            .add("key", key)
+            .add("token", config.token)
+            .add("key", config.key)
             .add("tryFetchingGenderDebiasedTranslations", "true");
     }
 
-    private Request createTranslationRequest(HttpUrl url, FormBody body) {
+    private Request createTranslationRequest(Config config, HttpUrl url, FormBody body) {
         return new Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
-            .header("Referer", getTranslatorUrl())
+            .header("Referer", getTranslatorUrl(config.host))
             .post(body)
             .build();
     }
 
-    private String performGenderDebiasedTranslation(HttpUrl url, FormBody body) throws IOException {
-        try (Response response = httpClient.newCall(createTranslationRequest(url, body)).execute()) {
+    private String performGenderDebiasedTranslation(Config config, HttpUrl url, FormBody body) throws IOException {
+        try (Response response = httpClient.newCall(createTranslationRequest(config, url, body)).execute()) {
             String responseBody = response.body().string();
             if (!response.isSuccessful()) {
                 throw new IOException("Bing gender-debiased translation failed: HTTP " + response.code() + ": " + responseBody);
@@ -177,7 +203,7 @@ public class BingTranslatorRaw {
         return System.currentTimeMillis() - tokenTs > tokenExpiryInterval;
     }
 
-    private String getTranslatorUrl() {
+    private static String getTranslatorUrl(String host) {
         return "https://" + host + "/translator";
     }
 
@@ -190,7 +216,6 @@ public class BingTranslatorRaw {
         token = prefs.getString("token", null);
         tokenTs = prefs.getLong("tokenTs", 0);
         tokenExpiryInterval = prefs.getLong("tokenExpiryInterval", 0);
-        if (ig == null) fetchConfig();
         FileLog.d("loadConfigFromPrefs, ig: " + ig + ", iid: " + iid + ", key: " + key + ", token: " + token + ", tokenTs: " + tokenTs + ", tokenExpiryInterval:" + tokenExpiryInterval);
     }
 

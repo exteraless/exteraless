@@ -10,6 +10,7 @@ receive (builder); the back button listener receives (builder, which) or
 import os
 import sys
 import threading
+import weakref
 
 # Make sibling top-level modules importable regardless of interpreter setup.
 _SRC_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,10 +42,45 @@ def _is_ui_thread() -> bool:
         return False
 
 
+def _wallet_frozen() -> bool:
+    try:
+        return bool(_jclass("org.telegram.ui.Wallet.WalletPluginFreeze").isFrozen())
+    except Exception:
+        return False
+
+
+_proxy_classes = {}
+
+
+def _proxy(interface, method, fn):
+    key = (interface, method)
+    cls = _proxy_classes.get(key)
+    if cls is None:
+        from java import dynamic_proxy
+
+        def forward(self, *args):
+            self._exteraless_fn(*args)
+
+        forward.__name__ = method
+        cls = type("_Alert" + method + "Proxy", (dynamic_proxy(_jclass(interface)),), {method: forward})
+        _proxy_classes[key] = cls
+    proxy = cls()
+    proxy._exteraless_fn = fn
+    return proxy
+
+
+_DISMISS = "android.content.DialogInterface$OnDismissListener"
+_CANCEL = "android.content.DialogInterface$OnCancelListener"
+_CLICK = "android.content.DialogInterface$OnClickListener"
+_BUTTON = "org.telegram.ui.ActionBar.AlertDialog$OnButtonClickListener"
+
+
 def _run_sync(fn):
     """Run fn on the UI thread and wait for its result."""
     if _is_ui_thread():
         return fn()
+    if _wallet_frozen():
+        raise RuntimeError("UI is unavailable while the wallet is open")
     from android_utils import R
 
     done = threading.Event()
@@ -204,15 +240,14 @@ class AlertDialogBuilder:
 
     def _install_pre_dismiss_listener(self):
         try:
-            from java import dynamic_proxy
-            OnDismissListener = _jclass("android.content.DialogInterface$OnDismissListener")
-            builder_self = self
+            owner_ref = weakref.ref(self)
 
-            class _PreDismiss(dynamic_proxy(OnDismissListener)):
-                def onDismiss(self, dialog):
-                    safe_call(builder_self._release_java_objects)
+            def _on_pre_dismiss(dialog):
+                owner = owner_ref()
+                if owner is not None:
+                    safe_call(owner._release_java_objects)
 
-            proxy = _PreDismiss()
+            proxy = _proxy(_DISMISS, "onDismiss", _on_pre_dismiss)
             self._builder.setOnPreDismissListener(proxy)
         except Exception:
             pass
@@ -228,6 +263,7 @@ class AlertDialogBuilder:
                 except Exception:
                     pass
         self._proxies = []
+        self._context = None
 
     # ---- content ----
 
@@ -254,17 +290,10 @@ class AlertDialogBuilder:
         """items: list of strings; listener(builder, which); icons: optional res ids."""
         proxy = None
         if listener is not None:
-            from java import dynamic_proxy
-
             listener = _owned(listener)
-            OnClickListener = _jclass("android.content.DialogInterface$OnClickListener")
             builder_self = self
-
-            class _Listener(dynamic_proxy(OnClickListener)):
-                def onClick(self, dialog, which):
-                    safe_call(listener, builder_self, which)
-
-            proxy = _Listener()
+            proxy = _proxy(_CLICK, "onClick",
+                           lambda dialog, which: safe_call(listener, builder_self, which))
             self._proxies.append(proxy)
         texts = [str(item) for item in items]
 
@@ -280,18 +309,10 @@ class AlertDialogBuilder:
     # ---- buttons ----
 
     def _set_button(self, method_name, text, listener):
-        from java import dynamic_proxy
-
         listener = _owned(listener)
-        OnButtonClickListener = _jclass(
-            "org.telegram.ui.ActionBar.AlertDialog$OnButtonClickListener")
         builder_self = self
-
-        class _Listener(dynamic_proxy(OnButtonClickListener)):
-            def onClick(self, dialog, which):
-                safe_call(listener, builder_self, which)
-
-        proxy = _Listener()
+        proxy = _proxy(_BUTTON, "onClick",
+                       lambda dialog, which: safe_call(listener, builder_self, which))
         self._proxies.append(proxy)
         _post(lambda: getattr(self._builder, method_name)(str(text), proxy))
         return self
@@ -418,33 +439,17 @@ class AlertDialogBuilder:
         return self
 
     def set_on_dismiss_listener(self, listener):
-        from java import dynamic_proxy
-
         listener = _owned(listener)
-        OnDismissListener = _jclass("android.content.DialogInterface$OnDismissListener")
         builder_self = self
-
-        class _Listener(dynamic_proxy(OnDismissListener)):
-            def onDismiss(self, dialog):
-                safe_call(listener, builder_self)
-
-        proxy = _Listener()
+        proxy = _proxy(_DISMISS, "onDismiss", lambda dialog: safe_call(listener, builder_self))
         self._proxies.append(proxy)
         _post(lambda: self._builder.setOnDismissListener(proxy))
         return self
 
     def set_on_cancel_listener(self, listener):
-        from java import dynamic_proxy
-
         listener = _owned(listener)
-        OnCancelListener = _jclass("android.content.DialogInterface$OnCancelListener")
         builder_self = self
-
-        class _Listener(dynamic_proxy(OnCancelListener)):
-            def onCancel(self, dialog):
-                safe_call(listener, builder_self)
-
-        proxy = _Listener()
+        proxy = _proxy(_CANCEL, "onCancel", lambda dialog: safe_call(listener, builder_self))
         self._proxies.append(proxy)
         _post(lambda: self._builder.setOnCancelListener(proxy))
         return self
@@ -454,23 +459,18 @@ class AlertDialogBuilder:
         if listener is None:
             _post(lambda: self._builder.setOnBackButtonListener(None))
             return self
-        from java import dynamic_proxy
-
-        OnButtonClickListener = _jclass(
-            "org.telegram.ui.ActionBar.AlertDialog$OnButtonClickListener")
         builder_self = self
         arity = _positional_arity(listener)
         pass_which = arity is None or arity >= 2
         listener = _owned(listener)
 
-        class _Listener(dynamic_proxy(OnButtonClickListener)):
-            def onClick(self, dialog, which):
-                if pass_which:
-                    safe_call(listener, builder_self, which)
-                else:
-                    safe_call(listener, builder_self)
+        def _on_back(dialog, which):
+            if pass_which:
+                safe_call(listener, builder_self, which)
+            else:
+                safe_call(listener, builder_self)
 
-        proxy = _Listener()
+        proxy = _proxy(_BUTTON, "onClick", _on_back)
         self._proxies.append(proxy)
         _post(lambda: self._builder.setOnBackButtonListener(proxy))
         return self

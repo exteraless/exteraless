@@ -84,6 +84,10 @@ object AppearanceConfig {
     val savedMessagesHeaderButton =
         addConfig("OEAppearanceSavedMessagesHeaderButton", ConfigItem.configTypeBool, false)
 
+    @JvmField
+    val pinInSelectionBar =
+        addConfig("OEAppearancePinInSelectionBar", ConfigItem.configTypeBool, false)
+
     /**
      * Текст заголовка списка чатов: 0 — имя приложения, 1 — username, 2 — имя,
      * 3 — «Чаты». Только UI.
@@ -573,6 +577,12 @@ object AppearanceConfig {
     fun savedMessagesHeaderButton(): Boolean {
         ensureLoaded()
         return savedMessagesHeaderButton.Bool()
+    }
+
+    @JvmStatic
+    fun pinInSelectionBar(): Boolean {
+        ensureLoaded()
+        return pinInSelectionBar.Bool()
     }
 
     /** true, если аватарки должны остаться обычными кругами — быстрый выход из хот-пути. */

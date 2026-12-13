@@ -33,6 +33,7 @@ import org.telegram.tgnet.tl.TL_keyboard;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
+import org.telegram.ui.Components.AnimatedEmojiSpan;
 import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.Text;
@@ -54,8 +55,30 @@ class ChatMessageBotButtons {
 
     private Paint buttonPaint;
 
+    private static final PorterDuffColorFilter WHITE_FILTER = new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+    private final AnimatedEmojiSpan.InvalidateHolder invalidateHolder;
+
     ChatMessageBotButtons(ChatMessageCell cell) {
         this.cell = cell;
+        this.invalidateHolder = cell::invalidateOutbounds;
+    }
+
+    void attachButtons(ArrayList<BotButton> botButtons) {
+        for (int i = 0; i < botButtons.size(); ++i) {
+            final BotButton button = botButtons.get(i);
+            if (button.animatedEmojiDrawable != null) {
+                button.animatedEmojiDrawable.addView(invalidateHolder);
+            }
+        }
+    }
+
+    void detachButtons(ArrayList<BotButton> botButtons) {
+        for (int i = 0; i < botButtons.size(); ++i) {
+            final BotButton button = botButtons.get(i);
+            if (button.animatedEmojiDrawable != null) {
+                button.animatedEmojiDrawable.removeView(invalidateHolder);
+            }
+        }
     }
 
     void layoutButtons(MessageObject messageObject, BotInlineKeyboard.Source inlineButtons, int separatorHeight, boolean drawAvatar) {
@@ -103,6 +126,7 @@ class ChatMessageBotButtons {
             oldByPosition = null;
         }
         buttonsByData.clear();
+        buttonsByPosition.clear();
         if (inlineButtons != null) {
             int separatorsHeight = 0;
             for (int row = 0; row < rows; row++) {
@@ -128,11 +152,13 @@ class ChatMessageBotButtons {
                     final int iconRes = inlineButton.getIconRes();
                     if (emojiId != 0) {
                         botButton.animatedEmojiDrawable = new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, cell.currentAccount, emojiId);
-                        botButton.animatedEmojiDrawable.addView(cell::invalidateOutbounds);
-                        botButton.animatedEmojiDrawable.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+                        botButton.animatedEmojiDrawable.setColorFilter(WHITE_FILTER);
+                        if (cell.isCellAttachedToWindow()) {
+                            botButton.animatedEmojiDrawable.addView(invalidateHolder);
+                        }
                     } else if (iconRes != 0) {
-                        botButton.iconDrawable = cell.getResources().getDrawable(iconRes);
-                        botButton.iconDrawable.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+                        botButton.iconDrawable = cell.getResources().getDrawable(iconRes).mutate();
+                        botButton.iconDrawable.setColorFilter(WHITE_FILTER);
                     }
 
                     String key = botButton.button != null ? Utilities.bytesToHex(botButton.button.getData()) : "";

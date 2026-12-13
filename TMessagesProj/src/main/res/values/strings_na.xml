@@ -42,7 +42,7 @@
     <string name="Nagram" translatable="false">exteraless</string>
     <string name="HalloWeen">HalloWeen</string>
     <string name="ShowOnlineStatus">Show Online Status</string>
-    <string name="ShowOnlineStatusNotice">Show the online status of other people next to their profile photo in groups.</string>
+    <string name="ShowOnlineStatusNotice">Shows online status next to avatars in groups.</string>
     <string name="DoActionsInCommonGroups">Applied in common groups</string>
     <string name="ShowFullAbout">Always Expand Chat Description</string>
     <string name="TypeMessageHintUseGroupName">Use Group Name as Hint Text</string>
@@ -77,7 +77,7 @@
     <string name="StickersCopyStickerSet">Copy Sticker Set</string>
     <string name="DisableChannelMuteButton">Hide Bottom Bar in Channels</string>
     <string name="DisablePreviewVideoSoundShortcut">Disable Unmute Videos with Volume Buttons</string>
-    <string name="DisablePreviewVideoSoundShortcutNotice">Prevent volume key from enabling preview video sound.</string>
+    <string name="DisablePreviewVideoSoundShortcutNotice">Stops volume keys from unmuting preview videos.</string>
     <string name="PreviewSendPhoto">Send Photo</string>
     <string name="PreviewSendVideo">Send Video</string>
     <string name="PreviewSendFile">Send File</string>
@@ -86,26 +86,27 @@
     <string name="RegexFilters">Message Filters</string>
     <string name="RegexFiltersHeader">Filters</string>
     <string name="RegexFiltersSharedHeader">Shared Filters</string>
-    <string name="RegexFiltersSubMenuDescription">You can choose to exclude Shared Filters for this chat.</string>
+    <string name="RegexFiltersSubMenuDescription">Exclude shared filters for this chat.</string>
     <string name="RegexFiltersChatHeader">Chat Filters</string>
     <string name="RegexFiltersEnableInChats">Enable Filters in Private Chats</string>
     <string name="RegexFiltersCaseInsensitive">Case insensitive expressions</string>
     <string name="RegexFiltersAdd">Add filter</string>
     <string name="RegexFiltersEdit">Edit filter</string>
-    <string name="RegexFiltersAddDescription">You can use site <![CDATA[<a href="https://regex101.com">regex101.com</a>]]> to fully test your regular expression. You can also use plain text, but don\'t forget to escape brackets.</string>
+    <string name="RegexFiltersAddDescription">Test regex at <![CDATA[<a href="https://regex101.com">regex101.com</a>]]>. Plain text works too (escape brackets).</string>
     <string name="RegexFiltersAddError">Regex syntax error</string>
     <string name="ShowTimeHint">Tap Time for Details</string>
-    <string name="SearchHashtagDefaultPageChannel">Default Hashtag Search Page in Channels</string>
-    <string name="SearchHashtagDefaultPageChat">Default Hashtag Search Page in Chats</string>
+    <string name="DontScrollOnSend">Don\'t Scroll Down When Sending</string>
+    <string name="SearchHashtagDefaultPageChannel">Hashtags in Channels</string>
+    <string name="SearchHashtagDefaultPageChat">Hashtags in Chats</string>
     <string name="Pangu" translatable="false">Pangu</string>
     <string name="EnablePanguOnSending">Enable Pangu on Sending</string>
-    <string name="PanguInfo">Paranoid text spacing for good readability, to automatically insert whitespace between CJK (Chinese, Japanese, Korean), half-width English, digit and symbol characters.</string>
+    <string name="PanguInfo">Adds spaces between CJK, Latin, digits, and symbols.</string>
     <string name="SendWithPangu">Send with Pangu</string>
     <string name="SendWithoutPangu">Send without Pangu</string>
     <string name="DefaultHlsVideoQuality">Default HLS Video Quality</string>
     <string name="DisableBotOpenButton">Disable Bot Open Button</string>
     <string name="CustomTitleUserName">Use User Nickname as Title</string>
-    <string name="EnhancedVideoBitrate">Enhanced Shared Video Bitrate</string>
+    <string name="EnhancedVideoBitrate">Higher Upload Video Bitrate</string>
     <string name="ActionBarButtons">Action Bar Buttons</string>
     <string name="VideoPlayerDecoder">Video Decoder</string>
     <string name="VideoPlayerDecoderPreferSW">Prefer SW</string>

@@ -22,19 +22,29 @@ public class OpenAttachedMenuBotReceiver extends Activity {
             finish();
             return;
         }
+        Intent intent2 = new Intent(this, LaunchActivity.class);
         try {
             long botId = intent.getLongExtra("botId", 0);
             if (botId == 0) {
+                finish();
                 return;
+            }
+            intent2.setAction(intent.getAction());
+            intent2.putExtra("botId", botId);
+            int account = intent.getIntExtra("currentAccount", -1);
+            if (account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT) {
+                intent2.putExtra("currentAccount", account);
             }
         } catch (Throwable e) {
             FileLog.e(e);
+            finish();
             return;
         }
-        Intent intent2 = new Intent(this, LaunchActivity.class);
-        intent2.setAction(intent.getAction());
-        intent2.putExtras(intent);
-        startActivity(intent2);
+        try {
+            startActivity(intent2);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
         finish();
     }
 }

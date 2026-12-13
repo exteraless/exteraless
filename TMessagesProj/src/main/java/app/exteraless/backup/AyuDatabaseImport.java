@@ -12,6 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 
 import com.radolyn.ayugram.database.AyuData;
 import com.radolyn.ayugram.database.AyuDatabase;
+import com.radolyn.ayugram.messages.AyuMessagesController;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -21,6 +22,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.Components.BulletinFactory;
 
 import java.io.File;
@@ -33,6 +35,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import kotlin.Unit;
+import tw.nekomimi.nekogram.ui.BottomBuilder;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 
 public final class AyuDatabaseImport {
@@ -57,25 +61,60 @@ public final class AyuDatabaseImport {
     }
 
     public static void importFromUri(BaseFragment fragment, Uri uri) {
+        Activity activity = fragment.getParentActivity();
+        if (activity == null || uri == null) {
+            return;
+        }
         File file = new File(AndroidUtilities.getCacheDir(), "ayu-import-" + System.currentTimeMillis() + ".sqlite");
-        try (InputStream input = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
-            if (input == null) {
-                return;
-            }
-            try (OutputStream output = new FileOutputStream(file)) {
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, read);
+        AlertDialog progressDialog = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER, fragment.getResourceProvider());
+        progressDialog.setCanCancel(false);
+        progressDialog.show();
+        Utilities.globalQueue.postRunnable(() -> {
+            int state;
+            try (InputStream input = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
+                if (input == null) {
+                    state = 0;
+                } else {
+                    try (OutputStream output = new FileOutputStream(file)) {
+                        byte[] buffer = new byte[64 * 1024];
+                        int read;
+                        while ((read = input.read(buffer)) != -1) {
+                            output.write(buffer, 0, read);
+                        }
+                    }
+                    state = 1;
                 }
+            } catch (Exception e) {
+                FileLog.e(e);
+                state = -1;
+            }
+            if (state != 1) {
+                file.delete();
+            }
+            final int result = state;
+            AndroidUtilities.runOnUIThread(() -> {
+                dismissSafely(progressDialog);
+                if (result == 1) {
+                    if (fragment.getParentActivity() == null) {
+                        file.delete();
+                        return;
+                    }
+                    confirm(fragment, file, true);
+                } else if (result < 0 && fragment.getParentActivity() != null) {
+                    BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, getString(R.string.OEAyuDatabaseImportFailed)).show();
+                }
+            });
+        });
+    }
+
+    private static void dismissSafely(AlertDialog dialog) {
+        try {
+            if (dialog.isShowing()) {
+                dialog.dismiss();
             }
         } catch (Exception e) {
             FileLog.e(e);
-            file.delete();
-            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, getString(R.string.OEAyuDatabaseImportFailed)).show();
-            return;
         }
-        confirm(fragment, file, true);
     }
 
     public static void confirm(BaseFragment fragment, File file) {
@@ -85,29 +124,60 @@ public final class AyuDatabaseImport {
     private static void confirm(BaseFragment fragment, File file, boolean temporary) {
         Activity activity = fragment.getParentActivity();
         if (activity == null) {
+            if (temporary) {
+                file.delete();
+            }
             return;
         }
-        AlertUtil.showConfirm(activity,
-                getString(R.string.OEAyuDatabaseImport),
-                getString(R.string.OEAyuDatabaseImportInfo),
-                R.drawable.msg_download,
-                getString(R.string.Import),
-                false,
-                () -> run(fragment, file, temporary));
+        if (!temporary) {
+            AlertUtil.showConfirm(activity,
+                    getString(R.string.OEAyuDatabaseImport),
+                    getString(R.string.OEAyuDatabaseImportInfo),
+                    R.drawable.msg_download,
+                    getString(R.string.Import),
+                    false,
+                    () -> run(fragment, file, false));
+            return;
+        }
+        boolean[] started = new boolean[1];
+        BottomBuilder builder = new BottomBuilder(activity);
+        builder.addTitle(getString(R.string.OEAyuDatabaseImport), getString(R.string.OEAyuDatabaseImportInfo));
+        builder.addItem(getString(R.string.Import), R.drawable.msg_download, false, cell -> {
+            started[0] = true;
+            run(fragment, file, true);
+            return Unit.INSTANCE;
+        });
+        builder.addCancelItem();
+        BottomSheet sheet;
+        try {
+            sheet = builder.show();
+        } catch (Exception e) {
+            FileLog.e(e);
+            file.delete();
+            return;
+        }
+        sheet.setOnDismissListener(dialog -> AndroidUtilities.runOnUIThread(() -> {
+            if (!started[0]) {
+                file.delete();
+            }
+        }));
     }
 
     private static void run(BaseFragment fragment, File file, boolean temporary) {
         Activity activity = fragment.getParentActivity();
         if (activity == null) {
+            if (temporary) {
+                file.delete();
+            }
             return;
         }
         AlertDialog progressDialog = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER, fragment.getResourceProvider());
         progressDialog.setCanCancel(false);
         progressDialog.show();
-        Utilities.globalQueue.postRunnable(() -> {
+        AyuMessagesController.getIoQueue().postRunnable(() -> {
             int added;
             try {
-                added = merge(file);
+                added = merge(file, temporary);
             } catch (Exception e) {
                 FileLog.e(e);
                 added = -1;
@@ -117,7 +187,10 @@ public final class AyuDatabaseImport {
             }
             final int result = added;
             AndroidUtilities.runOnUIThread(() -> {
-                progressDialog.dismiss();
+                dismissSafely(progressDialog);
+                if (fragment.getParentActivity() == null) {
+                    return;
+                }
                 if (result < 0) {
                     BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, getString(R.string.OEAyuDatabaseImportFailed)).show();
                 } else {
@@ -127,10 +200,15 @@ public final class AyuDatabaseImport {
         });
     }
 
-    private static int merge(File file) throws IOException {
-        File copy = new File(AndroidUtilities.getCacheDir(), "ayu-merge-" + System.currentTimeMillis() + ".sqlite");
-        if (!AndroidUtilities.copyFile(file, copy)) {
-            throw new IOException("Failed to stage database");
+    private static int merge(File file, boolean staged) throws IOException {
+        File copy;
+        if (staged) {
+            copy = file;
+        } else {
+            copy = new File(AndroidUtilities.getCacheDir(), "ayu-merge-" + System.currentTimeMillis() + ".sqlite");
+            if (!AndroidUtilities.copyFile(file, copy)) {
+                throw new IOException("Failed to stage database");
+            }
         }
         try (SQLiteDatabase source = SQLiteDatabase.openDatabase(copy.getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE)) {
             if (!source.isDatabaseIntegrityOk()) {
@@ -155,6 +233,7 @@ public final class AyuDatabaseImport {
                 copyAll(source, target, CONTENTS_READS, CONTENTS_READS, READ_ALIASES);
                 copyLastSeen(source, target);
                 target.setTransactionSuccessful();
+                AyuMessagesController.invalidateDeletedIdCache();
                 return added;
             } finally {
                 target.endTransaction();

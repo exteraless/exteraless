@@ -1908,6 +1908,7 @@ public class FileLoader extends BaseController {
                     break;
                 }
             }
+            out.getFD().sync();
         }
         return true;
     }

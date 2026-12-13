@@ -26,7 +26,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 
@@ -35,10 +34,17 @@ import xyz.nextalone.nagram.NaConfig;
 public final class SystemSttTranscriber {
 
     private static final String TAG = "SystemSttTranscriber";
-    private static final ExecutorService executor = Executors.newCachedThreadPool();
+    private static final ExecutorService executor = createExecutor();
     private static final long TIMEOUT_MS = 60000;
 
     private SystemSttTranscriber() {}
+
+    private static ExecutorService createExecutor() {
+        java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(2, 2, 30,
+                java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>());
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
 
     public static boolean isAvailable() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {

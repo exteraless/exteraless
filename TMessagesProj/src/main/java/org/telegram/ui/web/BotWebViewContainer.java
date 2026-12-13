@@ -371,12 +371,42 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         invalidate();
     }
 
+    private static volatile Throwable firstWebViewInitError;
+
+    private static Throwable unwrapRootCause(Throwable t) {
+        Throwable cause = t;
+        for (int i = 0; cause != null && i < 16; i++) {
+            if (cause.getCause() == null || cause.getCause() == cause) {
+                break;
+            }
+            cause = cause.getCause();
+        }
+        return cause;
+    }
+
+    private static boolean hasMissingWebViewPackage(Throwable t) {
+        Throwable cause = t;
+        for (int i = 0; cause != null && i < 16; i++) {
+            if (cause.getClass().getName().endsWith("MissingWebViewPackageException")) {
+                return true;
+            }
+            if (cause.getCause() == null || cause.getCause() == cause) {
+                break;
+            }
+            cause = cause.getCause();
+        }
+        return false;
+    }
+
     public void checkCreateWebView() {
         if (webView == null && !webViewNotAvailable) {
             try {
                 setupWebView(null);
             } catch (Throwable t) {
                 FileLog.e(t);
+                if (firstWebViewInitError == null) {
+                    firstWebViewInitError = t;
+                }
 
                 flickerView.setVisibility(GONE);
                 webViewNotAvailable = true;
@@ -386,16 +416,16 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 } catch (Throwable e) {
                     FileLog.e(e);
                 }
-                Throwable cause = t;
-                boolean providerMissing = provider == null;
-                for (int i = 0; cause != null && i < 16; i++) {
-                    if (cause.getClass().getName().endsWith("MissingWebViewPackageException")) {
-                        providerMissing = true;
+                Throwable cause = unwrapRootCause(t);
+                boolean providerMissing = provider == null || hasMissingWebViewPackage(t);
+                if (cause instanceof IllegalStateException
+                        && "Already registered a list of actions in this process".equals(cause.getMessage())
+                        && firstWebViewInitError != null && firstWebViewInitError != t) {
+                    Throwable initialCause = unwrapRootCause(firstWebViewInitError);
+                    if (initialCause != null) {
+                        cause = initialCause;
+                        providerMissing = providerMissing || hasMissingWebViewPackage(firstWebViewInitError);
                     }
-                    if (cause.getCause() == null || cause.getCause() == cause) {
-                        break;
-                    }
-                    cause = cause.getCause();
                 }
                 if (!providerMissing) {
                     FileLog.e("WebView init failed with provider " + provider.packageName + " " + provider.versionName);
@@ -487,12 +517,12 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         if (replaceWith != null) {
             AndroidUtilities.removeFromParent(replaceWith);
         }
+        webView = replaceWith == null ? new MyWebView(getContext(), bot, bot ? botUser == null ? 0 : botUser.id : 0) : replaceWith;
         try {
             WebView.setWebContentsDebuggingEnabled(SharedConfig.debugWebView && !isVerifyingAge());
         } catch (Exception e) {
             FileLog.e(e);
         }
-        webView = replaceWith == null ? new MyWebView(getContext(), bot, bot ? botUser == null ? 0 : botUser.id : 0) : replaceWith;
         if (!bot) {
             CookieManager cookieManager = CookieManager.getInstance();
             cookieManager.setAcceptCookie(true);

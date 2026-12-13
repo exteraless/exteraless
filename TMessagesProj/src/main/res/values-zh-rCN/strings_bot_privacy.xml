@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEBotPrivacyEnabled">对机器人使用指定账号</string>
+    <string name="OEBotPrivacyAccount">机器人隐私账号</string>
+    <string name="OEBotPrivacySelect">选择账号</string>
+    <string name="OEBotPrivacyChoose">选择用于此机器人的账号。已有对话将保持使用原账号。</string>
+    <string name="OEBotPrivacyInfo">仅适用于新的机器人私聊。已有对话、群组和内联机器人仍使用原账号。</string>
+    <string name="OEBotPrivacyUnavailable">所选账号不可用。请选择其他账号或关闭此选项。消息未发送。</string>
+    <string name="OEBotPrivacyFailed">无法为此机器人选择账号。请重新打开对话后重试。</string>
+    <string name="OEBotPrivacyOpened">已使用 %1$s 打开</string>
+    <string name="OEBotPrivacyReady">账号已确认。请再次点按发送以发送消息。</string>
+    <string name="OEBotPrivacyAlwaysAsk">每次询问</string>
+    <string name="OEBotPrivacyAlwaysAskInfo">每次开始新的机器人私聊时询问要使用的账号。已有对话将保持使用原账号。</string>
+    <string name="OEBotPrivacyAskPrivacyInfo">在新的机器人私聊中询问账号。群组和内联机器人仍使用当前账号。</string>
+    <string name="OEBotPrivacyOff">当前账号</string>
+</resources>

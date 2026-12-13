@@ -504,9 +504,8 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                 int emoticonSize = FolderIconHelper.getIconWidth();
                 if (!TextUtils.equals(currentTab.emoticon, currentEmoticon)) {
                     currentEmoticon = currentTab.emoticon;
-                    android.graphics.Rect bounds = new android.graphics.Rect(0, 0, emoticonSize, emoticonSize);
                     icon = getResources().getDrawable(FolderIconHelper.getTabIcon(currentTab.id != getDefaultTabId() ? currentTab.emoticon:"\uD83D\uDCAC")).mutate();
-                    icon.setBounds(bounds);
+                    FolderIconHelper.setTabIconBounds(icon, emoticonSize);
                 }
                 if (icon != null) {
                     icon.setTint(textPaint.getColor());
@@ -844,11 +843,10 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
                 if (lastEmoticon != null && !currentTab.emoticon.equals(lastEmoticon)) {
                     int emoticonWidth = FolderIconHelper.getIconWidth();
-                    android.graphics.Rect bounds = new android.graphics.Rect(0, 0, emoticonWidth, emoticonWidth);
                     iconAnimateOutDrawable = getResources().getDrawable(FolderIconHelper.getTabIcon(lastEmoticon)).mutate();
                     iconAnimateInDrawable = getResources().getDrawable(FolderIconHelper.getTabIcon(currentTab.emoticon)).mutate();
-                    iconAnimateOutDrawable.setBounds(bounds);
-                    iconAnimateInDrawable.setBounds(bounds);
+                    FolderIconHelper.setTabIconBounds(iconAnimateOutDrawable, emoticonWidth);
+                    FolderIconHelper.setTabIconBounds(iconAnimateInDrawable, emoticonWidth);
                     iconAnimateOutDrawable.setTint(textPaint.getColor());
                     iconAnimateInDrawable.setTint(textPaint.getColor());
                     animateIconChange = true;
@@ -1306,7 +1304,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             }
         });
         listView.setAdaptiveOverScroll();
-        addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, TABS_HEIGHT_DP, Gravity.TOP));
+        addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP));
     }
 
     // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
@@ -1937,8 +1935,30 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             updateTabsWidths();
             invalidated = false;
         }
-        final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
+        final int bannerHeight = (int) getUnreadOnlyBannerHeight();
+        final int desiredHeight = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + bannerHeight;
+        final int heightMode = MeasureSpec.getMode(heightMeasureSpec);
+        final int heightSize = MeasureSpec.getSize(heightMeasureSpec);
+        final int height;
+        if (heightMode == MeasureSpec.EXACTLY) {
+            height = heightSize;
+        } else if (heightMode == MeasureSpec.AT_MOST) {
+            height = Math.min(desiredHeight, heightSize);
+        } else {
+            height = desiredHeight;
+        }
+        final int tabsHeight = Math.max(0, height - getPaddingTop() - getPaddingBottom() - bannerHeight);
+        setVerticalMargins(listView, 0, bannerHeight);
+        setVerticalMargins(unreadOnlyBanner, tabsHeight, 0);
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+    }
+
+    private static void setVerticalMargins(View view, int top, int bottom) {
+        if (view != null && view.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+            params.topMargin = top;
+            params.bottomMargin = bottom;
+        }
     }
 
     public Tab findDefaultTab() {

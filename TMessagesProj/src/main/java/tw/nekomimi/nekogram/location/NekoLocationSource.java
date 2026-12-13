@@ -33,10 +33,11 @@ public class NekoLocationSource implements LocationSource {
         @Override
         public void onLocationResult(@NonNull LocationResult locationResult) {
             super.onLocationResult(locationResult);
-            if (onLocationChangedListener != null) {
-                Location location = locationResult.getLastLocation();
+            OnLocationChangedListener listener = onLocationChangedListener;
+            Location location = locationResult.getLastLocation();
+            if (listener != null && location != null) {
                 transform(location);
-                onLocationChangedListener.onLocationChanged(location);
+                listener.onLocationChanged(location);
             }
         }
     };
@@ -46,6 +47,9 @@ public class NekoLocationSource implements LocationSource {
     }
 
     public static void transform(Location location) {
+        if (location == null) {
+            return;
+        }
         final double latitude = location.getLatitude();
         final double longitude = location.getLongitude();
 
@@ -74,14 +78,15 @@ public class NekoLocationSource implements LocationSource {
         }
         LocationRequest locationRequest = LocationRequest.create();
         locationRequest.setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY);
-        locationRequest.setInterval(0);
-        locationRequest.setFastestInterval(0);
+        locationRequest.setInterval(5000);
+        locationRequest.setFastestInterval(1000);
         LocationServices.getFusedLocationProviderClient(context).requestLocationUpdates(locationRequest, callback, Looper.getMainLooper());
         this.onLocationChangedListener = onLocationChangedListener;
     }
 
     @Override
     public void deactivate() {
+        onLocationChangedListener = null;
         LocationServices.getFusedLocationProviderClient(context).removeLocationUpdates(callback);
     }
 

@@ -39,7 +39,7 @@ public final class DictationLid {
     private static final ExecutorService downloader = Executors.newSingleThreadExecutor();
     private static volatile long model;
     private static volatile String[] languages;
-    private static boolean loadStarted;
+    private static volatile boolean loadStarted;
     private static volatile boolean downloading, loading;
     private static volatile boolean updating; // a newer model is known and on its way: awaitLoad waits for it too
     private static final Object loadLock = new Object();
@@ -210,6 +210,19 @@ public final class DictationLid {
         });
     }
 
+    public static void release() {
+        if (model == 0) return;
+        executor.execute(() -> {
+            if (loading || updating) return;
+            final long m = model;
+            if (m == 0) return;
+            model = 0;
+            loadStarted = false;
+            nativeFree(m);
+            FileLog.d("Dictation: tinylid: released");
+        });
+    }
+
     public static boolean isReady() {
         return model != 0;
     }
@@ -232,12 +245,26 @@ public final class DictationLid {
      * to "other"; the probabilities then sum to 1 over the allowed languages and "other". Null / empty: all languages.
      */
     public static void predict(byte[] pcm, int minSpeechMs, String allowed, Result result) {
-        if (model == 0) return;
+        predict(pcm, false, minSpeechMs, allowed, result);
+    }
+
+    public static void predictSpeech(byte[] speech, int minSpeechMs, String allowed, Result result) {
+        predict(speech, true, minSpeechMs, allowed, result);
+    }
+
+    private static void predict(byte[] pcm, boolean speechOnly, int minSpeechMs, String allowed, Result result) {
+        if (model == 0) {
+            AndroidUtilities.runOnUIThread(() -> result.done(null, 0, 0));
+            return;
+        }
         executor.execute(() -> {
             final long m = model; // read here: a reload / delete (on this executor) frees the one before
-            if (m == 0) return;
+            if (m == 0) {
+                AndroidUtilities.runOnUIThread(() -> result.done(null, 0, 0));
+                return;
+            }
             final long t0 = SystemClock.elapsedRealtime();
-            final byte[] speech = speechOnly(pcm);
+            final byte[] speech = speechOnly ? pcm : speechOnly(pcm);
             final int len = Math.min(speech.length, MAX_SPEECH_BYTES);
             final int speechMs = len / 32;
             if (speechMs < minSpeechMs) {
@@ -346,6 +373,24 @@ public final class DictationLid {
     }
 
     /** How much speech {@code pcm} holds (ms, pauses cut out as below, capped at 30 s); no model needed. On the main thread. */
+    public interface SpeechResult {
+        void done(byte[] speech, int speechMs);
+    }
+
+    public static void measureSpeech(DictationAudio audio, int size, SpeechResult result) {
+        executor.execute(() -> {
+            byte[] speech;
+            try {
+                speech = speechOnly(audio.copy(0, size));
+            } catch (OutOfMemoryError e) {
+                speech = new byte[0];
+            }
+            final byte[] out = speech.length > MAX_SPEECH_BYTES ? java.util.Arrays.copyOf(speech, MAX_SPEECH_BYTES) : speech;
+            final int ms = out.length / 32;
+            AndroidUtilities.runOnUIThread(() -> result.done(out, ms));
+        });
+    }
+
     public static void measureSpeech(byte[] pcm, Utilities.Callback<Integer> result) {
         executor.execute(() -> {
             final int ms = Math.min(speechOnly(pcm).length, MAX_SPEECH_BYTES) / 32;

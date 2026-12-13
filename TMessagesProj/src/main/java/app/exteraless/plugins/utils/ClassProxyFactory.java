@@ -108,6 +108,7 @@ public final class ClassProxyFactory {
     /** pluginId -> classKey'и (для releaseAllForPlugin). */
     private static final ConcurrentHashMap<String, Set<String>> PLUGIN_CLASSES = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Serializable> MVEL_CACHE = new ConcurrentHashMap<>();
+    private static final int MVEL_CACHE_LIMIT = 256;
     private static final Object GENERATE_LOCK = new Object();
     private static final Object PEER_LOCK = new Object();
     private static final Random RANDOM = new Random();
@@ -281,17 +282,17 @@ public final class ClassProxyFactory {
             return null;
         }
         String permission = needsHooks(specJson) ? PluginPermissions.HOOKS : PluginPermissions.UI;
-        if (!PluginPermissions.check(pluginId, permission, "generateProxyClass")) {
-            lastError = "permission '" + permission + "' not granted to " + pluginId;
+        String owner = authorize(pluginId, permission, "generateProxyClass");
+        if (owner == null) {
             return null;
         }
         try {
-            return generateInternal(pluginId, specJson, Collections.emptyList());
+            return generateInternal(owner, specJson, Collections.emptyList());
         } catch (Throwable t) {
             // Через logcat, а не только FileLog: причина нужна и тогда, когда логи выключены,
             // иначе плагин видит лишь «see logcat», а в logcat пусто.
-            android.util.Log.e(TAG, "generateProxyClass failed for plugin " + pluginId, t);
-            FileLog.e(TAG + ": generateProxyClass failed for plugin " + pluginId, t);
+            android.util.Log.e(TAG, "generateProxyClass failed for plugin " + owner, t);
+            FileLog.e(TAG + ": generateProxyClass failed for plugin " + owner, t);
             lastError = t.getClass().getSimpleName() + ": " + t.getMessage();
             return null;
         }
@@ -381,15 +382,54 @@ public final class ClassProxyFactory {
     public static boolean needsHooks(String specJson) {
         try {
             JSONObject spec = new JSONObject(specJson);
+            if (specHasMvel(spec)) {
+                return true;
+            }
             return needsHooks(resolveAcrossLoaders(optString(spec, "superclass", "java.lang.Object")));
         } catch (Throwable t) {
             return true;
         }
     }
 
+    private static boolean specHasMvel(JSONObject spec) {
+        JSONArray methods = spec.optJSONArray("methods");
+        if (methods == null) {
+            return false;
+        }
+        for (int i = 0; i < methods.length(); i++) {
+            JSONObject m = methods.optJSONObject(i);
+            if (m != null && optString(m, "mvel", null) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean classNeedsHooks(String classKey) {
         ClassRecord rec = CLASSES.get(classKey);
-        return rec == null || needsHooks(rec.clazz.getSuperclass());
+        return rec == null || needsHooks(rec.clazz.getSuperclass()) || recordHasMvel(rec);
+    }
+
+    private static boolean recordHasMvel(ClassRecord rec) {
+        for (MethodRecord mr : rec.methods.values()) {
+            if (mr.mvel != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String ownerOf(ClassRecord rec, String classKey) {
+        String owner = rec != null ? rec.owner : pluginIdOfClassKey(classKey);
+        return owner == null || owner.isEmpty() || "?".equals(owner) ? null : owner;
+    }
+
+    private static String pluginIdOfClassKey(String classKey) {
+        if (classKey == null) {
+            return null;
+        }
+        int sep = classKey.indexOf(':');
+        return sep > 0 ? classKey.substring(0, sep) : null;
     }
 
     private static boolean needsHooks(Class<?> superclass) {
@@ -416,9 +456,16 @@ public final class ClassProxyFactory {
         if (pluginId == null) {
             return null;
         }
-        String permission = needsHooks(rec.clazz.getSuperclass())
+        String permission = needsHooks(rec.clazz.getSuperclass()) || recordHasMvel(rec)
                 ? PluginPermissions.HOOKS : PluginPermissions.UI;
-        if (!PluginPermissions.check(pluginId, permission, "newProxyInstance")) {
+        String owner = authorize(pluginId, permission, "newProxyInstance");
+        if (owner == null) {
+            return null;
+        }
+        String classOwner = ownerOf(rec, classKey);
+        if (classOwner != null && !classOwner.equals(owner)
+                && !PluginPermissions.has(owner, PluginPermissions.HOOKS)) {
+            lastError = "plugin " + owner + " cannot instantiate classes of " + classOwner;
             return null;
         }
         if (args == null) {
@@ -456,6 +503,13 @@ public final class ClassProxyFactory {
     public static Object invokeSuper(String classKey, Object proxy, String methodSig, Object[] args) {
         ClassRecord rec = CLASSES.get(classKey);
         if (rec == null || proxy == null) {
+            return null;
+        }
+        String caller = PluginSinkGate.callingPlugin();
+        String classOwner = ownerOf(rec, classKey);
+        if (caller != null && !caller.equals(classOwner)
+                && !PluginPermissions.has(caller, PluginPermissions.HOOKS)) {
+            FileLog.w(TAG + ": refused invokeSuper on " + classKey + " from plugin " + caller);
             return null;
         }
         if (args == null) {
@@ -567,6 +621,19 @@ public final class ClassProxyFactory {
         if (mr.mvel != null) {
             return frozen ? superOrDefault(mr, proxy, args) : executeMvel(rec, mr, peer, proxy, args);
         }
+        String owner = ownerOf(rec, classKey);
+        String previous = owner != null ? PluginRuntime.enter(owner) : null;
+        try {
+            return dispatchEntered(rec, mr, classKey, methodKey, peer, proxy, args, frozen);
+        } finally {
+            if (owner != null) {
+                PluginRuntime.exit(previous);
+            }
+        }
+    }
+
+    private static Object dispatchEntered(ClassRecord rec, MethodRecord mr, String classKey, String methodKey,
+                                          Object peer, Object proxy, Object[] args, boolean frozen) {
         Utilities.Callback3Return<Object, String, Object[], Object> handler = rec.handler;
         if (handler != null) {
             return frozen ? superOrDefault(mr, proxy, args) : invokeHandler(handler, mr, proxy, args);
@@ -600,11 +667,14 @@ public final class ClassProxyFactory {
         if (args == null) {
             args = EMPTY_ARGS;
         }
+        ClassRecord entered = CLASSES.get(classKey);
+        String owner = ownerOf(entered, classKey);
+        String previous = owner != null ? PluginRuntime.enter(owner) : null;
         try {
             if (org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
                 return null;
             }
-            ClassRecord rec = CLASSES.get(classKey);
+            ClassRecord rec = entered;
             Utilities.Callback3Return<Object, String, Object[], Object> handler = rec != null ? rec.handler : null;
             if (handler != null) {
                 return checkReplacement(toObjectArray(handler.run(null, constructorName(rec, ctorSig), args)),
@@ -626,6 +696,10 @@ public final class ClassProxyFactory {
         } catch (Throwable t) {
             FileLog.e(TAG + ": preConstruct failed for " + classKey, t);
             return null;
+        } finally {
+            if (owner != null) {
+                PluginRuntime.exit(previous);
+            }
         }
     }
 
@@ -647,6 +721,19 @@ public final class ClassProxyFactory {
         if (org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
             return;
         }
+        String owner = ownerOf(rec, classKey);
+        String previous = owner != null ? PluginRuntime.enter(owner) : null;
+        try {
+            postConstructEntered(rec, classKey, ctorSig, proxy, args);
+        } finally {
+            if (owner != null) {
+                PluginRuntime.exit(previous);
+            }
+        }
+    }
+
+    private static void postConstructEntered(ClassRecord rec, String classKey, String ctorSig,
+                                             Object proxy, Object[] args) {
         Utilities.Callback3Return<Object, String, Object[], Object> handler = rec.handler;
         if (handler != null) {
             try {
@@ -1838,6 +1925,8 @@ public final class ClassProxyFactory {
     }
 
     private static Object invokeStaticPython(String classKey, MethodRecord mr, Object[] args) {
+        String owner = ownerOf(CLASSES.get(classKey), classKey);
+        String previous = owner != null ? PluginRuntime.enter(owner) : null;
         try {
             if (!Python.isStarted()) {
                 return defaultValue(mr.returnType);
@@ -1854,6 +1943,10 @@ public final class ClassProxyFactory {
         } catch (Throwable t) {
             FileLog.e(TAG + ": static dispatch failed for " + mr.pyKey, t);
             return defaultValue(mr.returnType);
+        } finally {
+            if (owner != null) {
+                PluginRuntime.exit(previous);
+            }
         }
     }
 
@@ -1871,7 +1964,16 @@ public final class ClassProxyFactory {
             if (module == null) {
                 return null;
             }
-            PyObject created = module.callAttr(PEER_ATTR, classKey, proxy);
+            String owner = ownerOf(rec, classKey);
+            String previous = owner != null ? PluginRuntime.enter(owner) : null;
+            PyObject created;
+            try {
+                created = module.callAttr(PEER_ATTR, classKey, proxy);
+            } finally {
+                if (owner != null) {
+                    PluginRuntime.exit(previous);
+                }
+            }
             if (created == null) {
                 return null;
             }
@@ -1970,6 +2072,9 @@ public final class ClassProxyFactory {
                         vars.put(argName, args[i]);
                     }
                 }
+            }
+            if (MVEL_CACHE.size() >= MVEL_CACHE_LIMIT) {
+                MVEL_CACHE.clear();
             }
             Serializable compiled = MVEL_CACHE.computeIfAbsent(mr.mvel, MVEL::compileExpression);
             return safeResult(MVEL.executeExpression(compiled, proxy, vars), mr.returnType);
@@ -2236,7 +2341,18 @@ public final class ClassProxyFactory {
             this.overrideAll = overrideAll;
             this.handler = handler;
             this.hash = java.util.Objects.hash(owner, baseClass, this.interfaces, this.methods,
-                    this.constructors, name, overrideAll);
+                    this.constructors, name, overrideAll, handlerHash(handler));
+        }
+
+        private static int handlerHash(Object handler) {
+            if (handler == null) {
+                return 0;
+            }
+            try {
+                return handler.hashCode();
+            } catch (Throwable t) {
+                return System.identityHashCode(handler);
+            }
         }
 
         @Override

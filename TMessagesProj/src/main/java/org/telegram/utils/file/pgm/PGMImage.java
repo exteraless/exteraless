@@ -20,6 +20,9 @@ public final class PGMImage {
 
     private PGMImage() {}
 
+    private static final int MAX_DIMENSION = 4096;
+    private static final long MAX_PIXELS = 4096L * 4096L;
+
     /* ================= WRITE ================= */
 
     /** Write ALPHA_8 bitmap as PGM (P5). */
@@ -84,20 +87,38 @@ public final class PGMImage {
             throw new IOException("Only 8-bit PGM supported (maxval=255), got: " + maxval);
         }
 
+        if (width > MAX_DIMENSION || height > MAX_DIMENSION || (long) width * height > MAX_PIXELS) {
+            throw new IOException("PGM too large: " + width + "x" + height);
+        }
+
         // Allocate ALPHA_8 and read rows
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8);
-        int rowBytes = bitmap.getRowBytes();
-        byte[] dst = new byte[rowBytes * height];
-        ByteBuffer bb = ByteBuffer.wrap(dst);
+        try {
+            int rowBytes = bitmap.getRowBytes();
+            final int total;
+            try {
+                total = Math.multiplyExact(rowBytes, height);
+            } catch (ArithmeticException e) {
+                throw new IOException("PGM too large: " + width + "x" + height);
+            }
+            if (rowBytes < width) {
+                throw new IOException("Invalid PGM row size: " + rowBytes);
+            }
+            byte[] dst = new byte[total];
+            ByteBuffer bb = ByteBuffer.wrap(dst);
 
-        byte[] row = new byte[width];
-        int dstPos = 0;
-        for (int y = 0; y < height; y++) {
-            readFully(bis, row, 0, width);
-            System.arraycopy(row, 0, dst, dstPos, width);
-            dstPos += rowBytes;
+            byte[] row = new byte[width];
+            int dstPos = 0;
+            for (int y = 0; y < height; y++) {
+                readFully(bis, row, 0, width);
+                System.arraycopy(row, 0, dst, dstPos, width);
+                dstPos += rowBytes;
+            }
+            bitmap.copyPixelsFromBuffer(bb);
+        } catch (IOException | RuntimeException e) {
+            bitmap.recycle();
+            throw e;
         }
-        bitmap.copyPixelsFromBuffer(bb);
 
         return bitmap;
     }

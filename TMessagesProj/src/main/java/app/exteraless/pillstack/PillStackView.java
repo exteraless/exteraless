@@ -76,12 +76,47 @@ public class PillStackView extends FrameLayout {
     }
 
     public void clearPills() {
+        ValueAnimator animator = currentAnimator;
+        currentAnimator = null;
+        if (animator != null) {
+            animator.cancel();
+        }
+        resetSwipeState();
         if (!pills.isEmpty() && currentIndex < pills.size()) {
             pills.get(currentIndex).onPillUnselected();
         }
         pills.clear();
         removeAllViews();
         currentIndex = 0;
+    }
+
+    private void resetSwipeState() {
+        removeCallbacks(longPressRunnable);
+        isSwiping = false;
+        currentSwipeProgress = 0f;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        ValueAnimator animator = currentAnimator;
+        currentAnimator = null;
+        if (animator != null) {
+            animator.end();
+        } else if (isSwiping && !pills.isEmpty() && currentIndex < pills.size()) {
+            for (int i = 0; i < pills.size(); i++) {
+                BasePill pill = pills.get(i);
+                if (i != currentIndex) {
+                    pill.setVisibility(GONE);
+                }
+                pill.setPressed(false);
+                pill.setTranslationY(0f);
+                pill.setAlpha(1f);
+                pill.setScaleX(1f);
+                pill.setScaleY(1f);
+            }
+        }
+        resetSwipeState();
+        super.onDetachedFromWindow();
     }
 
     public void setCurrentIndex(int index) {

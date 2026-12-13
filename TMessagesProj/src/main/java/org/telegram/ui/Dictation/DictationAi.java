@@ -68,6 +68,8 @@ public class DictationAi {
     private final int currentAccount;
     private int requestId = -1;
     private Runnable replacementCancel;
+    private int gen;
+    private Runnable timeoutRunnable, delayRunnable;
 
     public DictationAi(int currentAccount) {
         this.currentAccount = currentAccount;
@@ -90,6 +92,15 @@ public class DictationAi {
     }
 
     public void cancel() {
+        gen++;
+        if (timeoutRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(timeoutRunnable);
+            timeoutRunnable = null;
+        }
+        if (delayRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(delayRunnable);
+            delayRunnable = null;
+        }
         if (requestId >= 0) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(requestId, true);
             requestId = -1;
@@ -121,28 +132,35 @@ public class DictationAi {
             req.tone = TL_aicompose.InputAiComposeTone.from(style.tone);
         }
         final boolean[] done = new boolean[1];
+        final int requestGen = gen;
         // tones can take a while server-side; don't leave "Style…" shimmering forever
-        AndroidUtilities.runOnUIThread(() -> {
-            if (done[0]) return;
+        timeoutRunnable = () -> {
+            timeoutRunnable = null;
+            if (done[0] || requestGen != gen) return;
             done[0] = true;
             cancel();
             result.done(null, null);
-        }, TIMEOUT_MS);
+        };
+        AndroidUtilities.runOnUIThread(timeoutRunnable, TIMEOUT_MS);
         if (app.exteraless.ai.TelegramAiReplacement.replacesEditor(currentAccount)) {
             replacementCancel = app.exteraless.ai.TelegramAiReplacement.compose(req, style.tone, null, res -> {
+                if (requestGen != gen) return;
                 replacementCancel = null;
                 if (done[0]) return;
                 done[0] = true;
+                stopTimeout();
                 if (res != null && res.result_text != null && !TextUtils.isEmpty(res.result_text.text)) {
                     final long wait = Math.max(0, 900 - (System.currentTimeMillis() - started));
-                    AndroidUtilities.runOnUIThread(() -> result.done(res.result_text.text, null), wait);
+                    deliverLater(requestGen, () -> result.done(res.result_text.text, null), wait);
                 } else {
                     result.done(null, null);
                 }
             }, (code, error) -> {
+                if (requestGen != gen) return;
                 replacementCancel = null;
                 if (done[0]) return;
                 done[0] = true;
+                stopTimeout();
                 final TLRPC.TL_error err = new TLRPC.TL_error();
                 err.code = code;
                 err.text = error;
@@ -151,16 +169,36 @@ public class DictationAi {
             return;
         }
         requestId = ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
+            if (requestGen != gen) return;
             requestId = -1;
             if (done[0]) return;
             done[0] = true;
+            stopTimeout();
             if (res != null && res.result_text != null && !TextUtils.isEmpty(res.result_text.text)) {
                 // keep the "Enhancing…" shimmer on screen for at least a beat
                 final long wait = Math.max(0, 900 - (System.currentTimeMillis() - started));
-                AndroidUtilities.runOnUIThread(() -> result.done(res.result_text.text, null), wait);
+                deliverLater(requestGen, () -> result.done(res.result_text.text, null), wait);
             } else {
                 result.done(null, err);
             }
         });
+    }
+
+    private void stopTimeout() {
+        if (timeoutRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(timeoutRunnable);
+            timeoutRunnable = null;
+        }
+    }
+
+    private void deliverLater(int requestGen, Runnable deliver, long wait) {
+        final Runnable[] self = new Runnable[1];
+        self[0] = () -> {
+            if (delayRunnable == self[0]) delayRunnable = null;
+            if (requestGen != gen) return;
+            deliver.run();
+        };
+        delayRunnable = self[0];
+        AndroidUtilities.runOnUIThread(self[0], wait);
     }
 }

@@ -22,7 +22,9 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -39,18 +41,25 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 import app.exteraless.backup.AyuDatabaseImport;
 import app.exteraless.drawer.MainMenuItem;
 import app.exteraless.drawer.MainMenuLayout;
+import app.exteraless.general.GeneralConfig;
 import app.exteraless.pillstack.PillStackConfig;
 import app.exteraless.pillstack.PillType;
+import app.exteraless.privacy.BotAccountRouter;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.config.ConfigItem;
+import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.filters.RegexFiltersSettingActivity;
+import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.settings.GhostModeActivity;
+import tw.nekomimi.nekogram.settings.NekoPasscodeSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 import xyz.nextalone.nagram.NaConfig;
 
@@ -58,40 +67,57 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
 
     private static final int TYPE_EXPANDABLE_SWITCH = 104;
     private static final int TYPE_ROUND_CHECK = 105;
+    private static final int SAVE_DELETED_SCOPE_TOTAL = 5;
     private static final int SAVE_MEDIA_TOTAL = 5;
     private static final int DATABASE_IMPORT_REQUEST_CODE = 41;
 
     /** Булевы функции секции; режим призрака гасится отдельно — он не один ConfigItem. */
     private static final ConfigItem[] AYU_FEATURE_CONFIGS = {
             NaConfig.INSTANCE.getRegexFiltersEnabled(),
+            NaConfig.INSTANCE.getRegexFiltersEnableInChats(),
             NaConfig.INSTANCE.getSaveLocalLastSeen(),
             NaConfig.INSTANCE.getSaveReadDate(),
             NaConfig.INSTANCE.getEnableSaveDeletedMessages(),
             NaConfig.INSTANCE.getEnableSaveEditsHistory(),
+            NaConfig.INSTANCE.getSaveInArchivedChats(),
             NaConfig.INSTANCE.getMessageSavingSaveMedia(),
             NaConfig.INSTANCE.getSaveDeletedMessageForBotUser(),
             NaConfig.INSTANCE.getSaveDeletedMessageForBot(),
+            NaConfig.INSTANCE.getReplyToDeletedAsQuote(),
             NaConfig.INSTANCE.getTranslucentDeletedMessages(),
             NaConfig.INSTANCE.getUseDeletedIcon(),
             NaConfig.INSTANCE.getForwardProtectedAsCopy(),
             NaConfig.INSTANCE.getAskBeforeOpeningStory(),
+            NaConfig.INSTANCE.getGhostScheduledSend(),
+            NaConfig.INSTANCE.getSilentMessageByDefault(),
+            NekoConfig.showGhostInDrawer,
+            NekoConfig.showGhostModeStatus,
     };
 
     private int headerRow;
     private int ghostRow;
-    private int askStoryRow;
     private int ghostDividerRow;
     private int savingHeaderRow;
     private int savingDividerRow;
     private int deletedHeaderRow;
     private int deletedDividerRow;
-    private int otherHeaderRow;
-    private int otherDividerRow;
-    private int dangerHeaderRow;
+    private int activityHeaderRow;
+    private int activityDividerRow;
+    private int filtersHeaderRow;
+    private int filtersDividerRow;
+    private int protectionHeaderRow;
+    private int hidePhoneRow;
+    private int falseBottomRow;
+    private int sensitiveContentRow;
+    private int botPrivacyAccountRow;
+    private int protectionInfoRow;
+    private int databaseHeaderRow;
     private int regexRow;
     private int saveLastSeenRow;
     private int saveReadDateRow;
     private int saveDeletedRow;
+    private int saveDeletedScopeRow;
+    private boolean saveDeletedScopeExpanded;
     private int saveEditsRow;
     private int deletedExceptionsModeRow;
     private int editedExceptionsModeRow;
@@ -120,14 +146,32 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
     private int clearDbRow;
     private int dividerRow;
 
+    private boolean sensitiveEnabled;
+    private boolean sensitiveCanChange;
+
     public OpenExteraAyuMomentsActivity() {
         super();
     }
 
     @Override
     public boolean onFragmentCreate() {
+        GeneralConfig.init();
         AyuData.loadSizes(this::refreshAyuDataSize);
         return super.onFragmentCreate();
+    }
+
+    @Override
+    public void onResume() {
+        updateRows();
+        super.onResume();
+        checkSensitiveContent();
+    }
+
+    @Override
+    protected List<CollapsibleGroup> collapsibleGroups() {
+        return Arrays.asList(
+                new CollapsibleGroup(() -> saveDeletedScopeExpanded, expanded -> saveDeletedScopeExpanded = expanded),
+                new CollapsibleGroup(() -> saveMediaExpanded, expanded -> saveMediaExpanded = expanded));
     }
 
     @Override
@@ -136,13 +180,12 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
 
         headerRow = addRow("ayuHeader");
         ghostRow = addRow("ayuGhost");
-        askStoryRow = addRow(NaConfig.INSTANCE.getAskBeforeOpeningStory().getKey());
         ghostDividerRow = addRow();
 
         boolean saveDeleted = NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool();
         boolean saveEdits = NaConfig.INSTANCE.getEnableSaveEditsHistory().Bool();
-        saveMediaRow = botUserRow = botChatRow = translucentRow = -1;
-        deletedExceptionsModeRow = editedExceptionsModeRow = -1;
+        saveDeletedScopeRow = saveMediaRow = botUserRow = botChatRow = translucentRow = -1;
+        deletedExceptionsModeRow = editedExceptionsModeRow = saveInArchivedRow = -1;
         saveDeletedPrivateRow = saveDeletedGroupsRow = saveDeletedChannelsRow = -1;
         replyToDeletedRow = deletedIconRow = deletedMarkRow = deletedMarkColorRow = -1;
         saveMediaPrivateChatsRow = saveMediaPublicChannelsRow = saveMediaPrivateChannelsRow = -1;
@@ -152,32 +195,38 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         savingHeaderRow = addRow("ayuSavingHeader");
         saveDeletedRow = addRow(NaConfig.INSTANCE.getEnableSaveDeletedMessages().getKey());
         if (saveDeleted) {
+            saveDeletedScopeRow = addRow("OEAyuWhereToSave");
+            if (saveDeletedScopeExpanded) {
+                saveDeletedPrivateRow = addRow(NaConfig.INSTANCE.getSaveDeletedInPrivateChats().getKey());
+                saveDeletedGroupsRow = addRow(NaConfig.INSTANCE.getSaveDeletedInGroups().getKey());
+                saveDeletedChannelsRow = addRow(NaConfig.INSTANCE.getSaveDeletedInChannels().getKey());
+                botUserRow = addRow(NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().getKey());
+                botChatRow = addRow(NaConfig.INSTANCE.getSaveDeletedMessageForBot().getKey());
+            }
             deletedExceptionsModeRow = addRow(NaConfig.INSTANCE.getSaveDeletedExceptionsMode().getKey());
         }
         saveEditsRow = addRow(NaConfig.INSTANCE.getEnableSaveEditsHistory().getKey());
         if (saveEdits) {
             editedExceptionsModeRow = addRow(NaConfig.INSTANCE.getSaveEditedExceptionsMode().getKey());
         }
-        saveInArchivedRow = addRow("saveInArchived");
+        if (saveDeleted || saveEdits) {
+            saveInArchivedRow = addRow("saveInArchived");
+        }
         if (saveDeleted) {
             saveMediaRow = addRow(NaConfig.INSTANCE.getMessageSavingSaveMedia().getKey());
             if (saveMediaExpanded) {
-                saveMediaPrivateChatsRow = addRow();
-                saveMediaPublicChannelsRow = addRow();
-                saveMediaPrivateChannelsRow = addRow();
-                saveMediaPublicGroupsRow = addRow();
-                saveMediaPrivateGroupsRow = addRow();
-            }
-            saveDeletedPrivateRow = addRow(NaConfig.INSTANCE.getSaveDeletedInPrivateChats().getKey());
-            saveDeletedGroupsRow = addRow(NaConfig.INSTANCE.getSaveDeletedInGroups().getKey());
-            saveDeletedChannelsRow = addRow(NaConfig.INSTANCE.getSaveDeletedInChannels().getKey());
-            botUserRow = addRow(NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().getKey());
-            if (NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool()) {
-                botChatRow = addRow(NaConfig.INSTANCE.getSaveDeletedMessageForBot().getKey());
+                saveMediaPrivateChatsRow = addRow("MessageSavingSaveMediaInPrivateChats",
+                        NaConfig.INSTANCE.getSaveMediaInPrivateChats().getKey());
+                saveMediaPublicChannelsRow = addRow("MessageSavingSaveMediaInPublicChannels",
+                        NaConfig.INSTANCE.getSaveMediaInPublicChannels().getKey());
+                saveMediaPrivateChannelsRow = addRow("MessageSavingSaveMediaInPrivateChannels",
+                        NaConfig.INSTANCE.getSaveMediaInPrivateChannels().getKey());
+                saveMediaPublicGroupsRow = addRow("MessageSavingSaveMediaInPublicGroups",
+                        NaConfig.INSTANCE.getSaveMediaInPublicGroups().getKey());
+                saveMediaPrivateGroupsRow = addRow("MessageSavingSaveMediaInPrivateGroups",
+                        NaConfig.INSTANCE.getSaveMediaInPrivateGroups().getKey());
             }
         }
-        saveLastSeenRow = addRow(NaConfig.INSTANCE.getSaveLocalLastSeen().getKey());
-        saveReadDateRow = addRow(NaConfig.INSTANCE.getSaveReadDate().getKey());
         savingDividerRow = addRow();
 
         if (saveDeleted) {
@@ -192,22 +241,36 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
             deletedDividerRow = addRow();
         }
 
-        otherHeaderRow = addRow("ayuOtherHeader");
+        activityHeaderRow = addRow("ayuActivityHeader");
+        saveLastSeenRow = addRow(NaConfig.INSTANCE.getSaveLocalLastSeen().getKey());
+        saveReadDateRow = addRow(NaConfig.INSTANCE.getSaveReadDate().getKey());
+        activityDividerRow = addRow();
+
+        filtersHeaderRow = addRow("ayuFiltersHeader");
         regexRow = addRow(NaConfig.INSTANCE.getRegexFiltersEnabled().getKey());
         forwardProtectedRow = addRow(NaConfig.INSTANCE.getForwardProtectedAsCopy().getKey());
+        filtersDividerRow = addRow();
+
+        protectionHeaderRow = addRow("ayuProtectionHeader");
+        hidePhoneRow = addRow("hidePhone", "OEGeneralHidePhone");
+        falseBottomRow = PasscodeHelper.isSettingsHidden()
+                ? -1
+                : addRow("OEPrivacyFalseBottom", "falseBottom");
+        sensitiveContentRow = addRow("sensitiveDisableFiltering", "SensitiveDisableFiltering");
+        botPrivacyAccountRow = addRow("botPrivacyAccount", "OEBotPrivacyAccount");
+        protectionInfoRow = addRow();
+
+        databaseHeaderRow = addRow("ayuDatabaseHeader");
         exportDbRow = addRow("databaseExport");
         importDbRow = addRow("databaseImport");
-        otherDividerRow = addRow();
-
-        dangerHeaderRow = addRow("ayuDangerHeader");
-        disableAllRow = addRow("ayuDisableAll");
         clearDbRow = addRow("ayuClearDatabase");
+        disableAllRow = addRow("ayuDisableAll");
         dividerRow = addRow();
     }
 
     @Override
     protected String getActionBarTitle() {
-        return getString(R.string.OEGeneralAyuMoments);
+        return getString(R.string.OpenExteraPrivacy);
     }
 
     @Override
@@ -239,8 +302,6 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
     protected void onItemClick(View view, int position, float x, float y) {
         if (position == ghostRow) {
             presentFragment(new GhostModeActivity());
-        } else if (position == askStoryRow) {
-            toggleAyuConfig(view, NaConfig.INSTANCE.getAskBeforeOpeningStory(), false);
         } else if (position == regexRow) {
             // Как в эталоне: тап по тексту ведёт в список фильтров, тап по переключателю — включает.
             boolean onSwitch = LocaleController.isRTL
@@ -248,6 +309,9 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
                     : x >= view.getMeasuredWidth() - AndroidUtilities.dp(76);
             if (onSwitch) {
                 toggleAyuConfig(view, NaConfig.INSTANCE.getRegexFiltersEnabled(), false);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setValueText(regexFiltersStatus());
+                }
             } else {
                 presentFragment(new RegexFiltersSettingActivity());
             }
@@ -257,6 +321,19 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
             toggleAyuConfig(view, NaConfig.INSTANCE.getSaveReadDate(), false);
         } else if (position == saveDeletedRow) {
             toggleAyuConfig(view, NaConfig.INSTANCE.getEnableSaveDeletedMessages(), true);
+        } else if (position == saveDeletedScopeRow) {
+            saveDeletedScopeExpanded = !saveDeletedScopeExpanded;
+            rebuildRowsAndNotify();
+        } else if (position == saveDeletedPrivateRow) {
+            toggleSaveDeletedScopeKind(view, NaConfig.INSTANCE.getSaveDeletedInPrivateChats());
+        } else if (position == saveDeletedGroupsRow) {
+            toggleSaveDeletedScopeKind(view, NaConfig.INSTANCE.getSaveDeletedInGroups());
+        } else if (position == saveDeletedChannelsRow) {
+            toggleSaveDeletedScopeKind(view, NaConfig.INSTANCE.getSaveDeletedInChannels());
+        } else if (position == botUserRow) {
+            toggleSaveDeletedScopeKind(view, NaConfig.INSTANCE.getSaveDeletedMessageForBotUser());
+        } else if (position == botChatRow) {
+            toggleSaveDeletedScopeKind(view, NaConfig.INSTANCE.getSaveDeletedMessageForBot());
         } else if (position == deletedExceptionsModeRow) {
             showSaveExceptionsModeDialog(NaConfig.INSTANCE.getSaveDeletedExceptionsMode(), deletedExceptionsModeRow);
         } else if (position == saveEditsRow) {
@@ -278,16 +355,6 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
             toggleSaveMediaKind(view, NaConfig.INSTANCE.getSaveMediaInPublicGroups());
         } else if (position == saveMediaPrivateGroupsRow) {
             toggleSaveMediaKind(view, NaConfig.INSTANCE.getSaveMediaInPrivateGroups());
-        } else if (position == botUserRow) {
-            toggleAyuConfig(view, NaConfig.INSTANCE.getSaveDeletedMessageForBotUser(), true);
-        } else if (position == botChatRow) {
-            toggleAyuConfig(view, NaConfig.INSTANCE.getSaveDeletedMessageForBot(), false);
-        } else if (position == saveDeletedPrivateRow) {
-            toggleAyuConfig(view, NaConfig.INSTANCE.getSaveDeletedInPrivateChats(), false);
-        } else if (position == saveDeletedGroupsRow) {
-            toggleAyuConfig(view, NaConfig.INSTANCE.getSaveDeletedInGroups(), false);
-        } else if (position == saveDeletedChannelsRow) {
-            toggleAyuConfig(view, NaConfig.INSTANCE.getSaveDeletedInChannels(), false);
         } else if (position == replyToDeletedRow) {
             toggleAyuConfig(view, NaConfig.INSTANCE.getReplyToDeletedAsQuote(), false);
         } else if (position == translucentRow) {
@@ -300,6 +367,21 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
             showDeletedMarkColorPicker();
         } else if (position == forwardProtectedRow) {
             toggleAyuConfig(view, NaConfig.INSTANCE.getForwardProtectedAsCopy(), false);
+        } else if (position == hidePhoneRow) {
+            boolean enabled = NekoConfig.hidePhone.toggleConfigBool();
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(enabled);
+            }
+            getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
+            if (getParentLayout() != null) {
+                getParentLayout().rebuildAllFragmentViews(false, false);
+            }
+        } else if (position == falseBottomRow) {
+            presentFragment(new NekoPasscodeSettingsActivity());
+        } else if (position == sensitiveContentRow) {
+            toggleSensitiveContent(view);
+        } else if (position == botPrivacyAccountRow) {
+            showBotPrivacyDialog();
         } else if (position == exportDbRow) {
             AyuData.exportAyuDatabase(this);
         } else if (position == importDbRow) {
@@ -377,9 +459,9 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         // без которого мы останемся невидимыми уже без своего ведома.
         if (NekoConfig.isGhostModeActive()) {
             NekoConfig.toggleGhostMode();
-            NotificationCenter.getInstance(currentAccount)
-                    .postNotificationName(NotificationCenter.mainUserInfoChanged);
         }
+        NotificationCenter.getInstance(currentAccount)
+                .postNotificationName(NotificationCenter.mainUserInfoChanged);
         removeGhostShortcuts();
         rebuildRowsAndNotify();
     }
@@ -407,10 +489,55 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         }
     }
 
+    private void toggleSaveDeletedScopeKind(View view, ConfigItem config) {
+        boolean enabled = config.toggleConfigBool();
+        if (view instanceof CheckBoxCell) {
+            ((CheckBoxCell) view).setChecked(enabled, true);
+        }
+        if (listAdapter != null && saveDeletedScopeRow >= 0) {
+            listAdapter.notifyItemChanged(saveDeletedScopeRow);
+        }
+    }
+
+    private ConfigItem[] saveDeletedScopeKinds() {
+        return new ConfigItem[]{
+                NaConfig.INSTANCE.getSaveDeletedInPrivateChats(),
+                NaConfig.INSTANCE.getSaveDeletedInGroups(),
+                NaConfig.INSTANCE.getSaveDeletedInChannels(),
+                NaConfig.INSTANCE.getSaveDeletedMessageForBotUser(),
+                NaConfig.INSTANCE.getSaveDeletedMessageForBot(),
+        };
+    }
+
+    private int saveDeletedScopeSelectedCount() {
+        int selected = 0;
+        for (ConfigItem config : saveDeletedScopeKinds()) {
+            if (config.Bool()) {
+                selected++;
+            }
+        }
+        return selected;
+    }
+
+    private void toggleAllSaveDeletedScopes() {
+        boolean enable = saveDeletedScopeSelectedCount() == 0;
+        for (ConfigItem config : saveDeletedScopeKinds()) {
+            config.setConfigBool(enable);
+        }
+        rebuildRowsAndNotify();
+    }
+
     private void toggleSaveMediaKind(View view, ConfigItem config) {
         boolean enabled = config.toggleConfigBool();
         if (view instanceof CheckBoxCell) {
             ((CheckBoxCell) view).setChecked(enabled, true);
+        }
+        ConfigItem master = NaConfig.INSTANCE.getMessageSavingSaveMedia();
+        int selected = saveMediaSelectedCount();
+        if (selected == 0 && master.Bool()) {
+            master.setConfigBool(false);
+        } else if (enabled && !master.Bool()) {
+            master.setConfigBool(true);
         }
         if (listAdapter != null && saveMediaRow >= 0) {
             listAdapter.notifyItemChanged(saveMediaRow);
@@ -439,7 +566,7 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
 
     private void toggleSaveMedia() {
         ConfigItem master = NaConfig.INSTANCE.getMessageSavingSaveMedia();
-        boolean enable = !master.Bool();
+        boolean enable = !(master.Bool() && saveMediaSelectedCount() > 0);
         master.setConfigBool(enable);
         if (enable && saveMediaSelectedCount() == 0) {
             for (ConfigItem config : saveMediaKinds()) {
@@ -447,6 +574,164 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
             }
         }
         rebuildRowsAndNotify();
+    }
+
+    private int countActiveRegexFilters() {
+        int count = 0;
+        ArrayList<AyuFilter.FilterModel> shared = AyuFilter.getRegexFilters();
+        if (shared != null) {
+            for (AyuFilter.FilterModel filter : shared) {
+                if (filter != null && filter.enabled) {
+                    count++;
+                }
+            }
+        }
+        ArrayList<AyuFilter.ChatFilterEntry> entries = AyuFilter.getChatFilterEntries();
+        if (entries != null) {
+            for (AyuFilter.ChatFilterEntry entry : entries) {
+                if (entry == null || entry.filters == null) {
+                    continue;
+                }
+                for (AyuFilter.FilterModel filter : entry.filters) {
+                    if (filter != null && filter.enabled) {
+                        count++;
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
+    private String regexFiltersStatus() {
+        if (!NaConfig.INSTANCE.getRegexFiltersEnabled().Bool()) {
+            return getString(R.string.CenterActionBarTitleOff);
+        }
+        return LocaleController.formatString(R.string.OEAyuFiltersActiveCount, countActiveRegexFilters());
+    }
+
+    private void setBotPrivacyMode(boolean useSelectedAccount, boolean alwaysAsk) {
+        GeneralConfig.botPrivacyEnabled.setConfigBool(useSelectedAccount && !alwaysAsk);
+        GeneralConfig.botPrivacyAlwaysAsk.setConfigBool(alwaysAsk);
+        if (listAdapter != null) {
+            if (botPrivacyAccountRow >= 0) {
+                listAdapter.notifyItemChanged(botPrivacyAccountRow);
+            }
+            if (protectionInfoRow >= 0) {
+                listAdapter.notifyItemChanged(protectionInfoRow);
+            }
+        }
+    }
+
+    private CharSequence botPrivacyValue() {
+        if (GeneralConfig.botPrivacyAlwaysAsk.Bool()) {
+            return getString(R.string.OEBotPrivacyAlwaysAsk);
+        }
+        if (!GeneralConfig.botPrivacyEnabled.Bool()) {
+            return getString(R.string.OEBotPrivacyOff);
+        }
+        return BotAccountRouter.accountName(BotAccountRouter.configuredAccount());
+    }
+
+    private void showBotPrivacyDialog() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        ArrayList<Integer> accounts = new ArrayList<>();
+        ArrayList<Long> identities = new ArrayList<>();
+        ArrayList<CharSequence> titles = new ArrayList<>();
+        titles.add(getString(R.string.OEBotPrivacyOff));
+        titles.add(getString(R.string.OEBotPrivacyAlwaysAsk));
+        for (int account : BotAccountRouter.accounts()) {
+            if (PasscodeHelper.isAccountHidden(account)) {
+                continue;
+            }
+            accounts.add(account);
+            identities.add(UserConfig.getInstance(account).getClientUserId());
+            titles.add(BotAccountRouter.accountName(account));
+        }
+        int[] icons = new int[titles.size()];
+        Arrays.fill(icons, R.drawable.msg_openprofile);
+        icons[0] = R.drawable.msg_cancel;
+        icons[1] = R.drawable.msg_help;
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(getString(R.string.OEBotPrivacyAccount));
+        builder.setItems(titles.toArray(new CharSequence[0]), icons, (dialog, which) -> {
+            if (which == 0) {
+                setBotPrivacyMode(false, false);
+            } else if (which == 1) {
+                setBotPrivacyMode(false, true);
+            } else {
+                int index = which - 2;
+                int account = accounts.get(index);
+                if (UserConfig.isValidAccount(account)
+                        && !PasscodeHelper.isAccountHidden(account)
+                        && UserConfig.getInstance(account).getClientUserId() == identities.get(index)) {
+                    GeneralConfig.botPrivacyUserId.setConfigLong(identities.get(index));
+                    setBotPrivacyMode(true, false);
+                }
+            }
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        AlertDialog dialog = builder.create();
+        showDialog(dialog);
+        int selected = 0;
+        if (GeneralConfig.botPrivacyAlwaysAsk.Bool()) {
+            selected = 1;
+        } else if (GeneralConfig.botPrivacyEnabled.Bool()) {
+            int configured = accounts.indexOf(BotAccountRouter.configuredAccount());
+            selected = configured >= 0 ? configured + 2 : -1;
+        }
+        if (selected >= 0) {
+            int accent = getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
+            dialog.setItemColor(selected, accent, accent);
+        }
+    }
+
+    private void checkSensitiveContent() {
+        TL_account.contentSettings cached = getMessagesController().getContentSettings();
+        if (cached != null) {
+            applySensitiveContent(cached);
+        } else {
+            sensitiveEnabled = getMessagesController().showSensitiveContent();
+            bindSensitiveCell();
+        }
+        getMessagesController().getContentSettings(settings -> {
+            if (settings != null) {
+                applySensitiveContent(settings);
+            }
+        });
+    }
+
+    private void applySensitiveContent(TL_account.contentSettings settings) {
+        if (sensitiveEnabled == settings.sensitive_enabled && sensitiveCanChange == settings.sensitive_can_change) {
+            return;
+        }
+        sensitiveEnabled = settings.sensitive_enabled;
+        sensitiveCanChange = settings.sensitive_can_change;
+        bindSensitiveCell();
+    }
+
+    private void bindSensitiveCell() {
+        if (listView == null || sensitiveContentRow < 0) {
+            return;
+        }
+        RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(sensitiveContentRow);
+        if (holder != null && holder.itemView instanceof TextCheckCell) {
+            TextCheckCell cell = (TextCheckCell) holder.itemView;
+            cell.setChecked(sensitiveEnabled);
+            cell.setEnabled(sensitiveCanChange, null);
+        }
+    }
+
+    private void toggleSensitiveContent(View view) {
+        if (!sensitiveCanChange || getParentActivity() == null) {
+            return;
+        }
+        sensitiveEnabled = !sensitiveEnabled;
+        getMessagesController().setContentSettings(sensitiveEnabled);
+        if (view instanceof TextCheckCell) {
+            ((TextCheckCell) view).setChecked(sensitiveEnabled);
+        }
     }
 
     private static String ratio(int selected, int total) {
@@ -634,6 +919,9 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            if (holder.getAdapterPosition() == sensitiveContentRow) {
+                return sensitiveCanChange;
+            }
             int type = holder.getItemViewType();
             if (type == TYPE_EXPANDABLE_SWITCH || type == TYPE_ROUND_CHECK) {
                 return true;
@@ -649,17 +937,48 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
             return super.isSectionContent(viewType);
         }
 
-        private void bindSaveMediaGroup(TextCheckCell2 cell) {
-            cell.useStandardSwitchColors();
-            int selected = saveMediaSelectedCount();
-            cell.setTextAndCheck(getString(NaConfig.INSTANCE.getMessageSavingSaveMedia().getKey()),
-                    NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool(), saveMediaExpanded);
-            cell.setCollapseArrow(ratio(selected, SAVE_MEDIA_TOTAL), !saveMediaExpanded,
-                    OpenExteraAyuMomentsActivity.this::toggleSaveMedia);
+        private boolean sameGroup(TextCheckCell2 cell, int titleRes) {
+            final boolean same = Integer.valueOf(titleRes).equals(cell.getTag());
+            cell.setTag(titleRes);
+            return same;
         }
 
-        private void bindSaveMediaKind(CheckBoxCell cell, int position) {
-            if (position == saveMediaPrivateChatsRow) {
+        private void bindExpandableGroup(TextCheckCell2 cell, int position) {
+            cell.useStandardSwitchColors();
+            if (position == saveDeletedScopeRow) {
+                int selected = saveDeletedScopeSelectedCount();
+                cell.setTextAndCheck(getString(R.string.OEAyuWhereToSave), selected > 0, true);
+                cell.setCollapseArrow(ratio(selected, SAVE_DELETED_SCOPE_TOTAL), !saveDeletedScopeExpanded,
+                        sameGroup(cell, R.string.OEAyuWhereToSave),
+                        OpenExteraAyuMomentsActivity.this::toggleAllSaveDeletedScopes);
+            } else if (position == saveMediaRow) {
+                int selected = saveMediaSelectedCount();
+                boolean enabled = NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool() && selected > 0;
+                cell.setTextAndCheck(getString(NaConfig.INSTANCE.getMessageSavingSaveMedia().getKey()),
+                        enabled, saveMediaExpanded);
+                cell.setCollapseArrow(ratio(selected, SAVE_MEDIA_TOTAL), !saveMediaExpanded,
+                        sameGroup(cell, R.string.MessageSavingSaveMedia),
+                        OpenExteraAyuMomentsActivity.this::toggleSaveMedia);
+            }
+        }
+
+        private void bindRoundCheck(CheckBoxCell cell, int position) {
+            if (position == saveDeletedPrivateRow) {
+                cell.setText(getString(R.string.OEAyuDeletedScopePrivate), "",
+                        NaConfig.INSTANCE.getSaveDeletedInPrivateChats().Bool(), true, true);
+            } else if (position == saveDeletedGroupsRow) {
+                cell.setText(getString(R.string.OEAyuDeletedScopeGroups), "",
+                        NaConfig.INSTANCE.getSaveDeletedInGroups().Bool(), true, true);
+            } else if (position == saveDeletedChannelsRow) {
+                cell.setText(getString(R.string.OEAyuDeletedScopeChannels), "",
+                        NaConfig.INSTANCE.getSaveDeletedInChannels().Bool(), true, true);
+            } else if (position == botUserRow) {
+                cell.setText(getString(R.string.OEAyuDeletedScopeBotUsers), "",
+                        NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool(), true, true);
+            } else if (position == botChatRow) {
+                cell.setText(getString(R.string.OEAyuDeletedScopeBotChats), "",
+                        NaConfig.INSTANCE.getSaveDeletedMessageForBot().Bool(), true, true);
+            } else if (position == saveMediaPrivateChatsRow) {
                 cell.setText(getString(R.string.MessageSavingSaveMediaInPrivateChats), "",
                         NaConfig.INSTANCE.getSaveMediaInPrivateChats().Bool(), true, true);
             } else if (position == saveMediaPublicChannelsRow) {
@@ -673,32 +992,42 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
                         NaConfig.INSTANCE.getSaveMediaInPublicGroups().Bool(), true, true);
             } else if (position == saveMediaPrivateGroupsRow) {
                 cell.setText(getString(R.string.MessageSavingSaveMediaInPrivateGroups), "",
-                        NaConfig.INSTANCE.getSaveMediaInPrivateGroups().Bool(), true, true);
+                        NaConfig.INSTANCE.getSaveMediaInPrivateGroups().Bool(), false, true);
             }
+            cell.setPad(1);
             cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         }
 
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             switch (holder.getItemViewType()) {
+                case TYPE_SHADOW:
+                    holder.itemView.setBackground(Theme.getThemedDrawable(mContext,
+                            position == dividerRow ? R.drawable.greydivider_bottom : R.drawable.greydivider,
+                            Theme.key_windowBackgroundGrayShadow));
+                    break;
                 case TYPE_EXPANDABLE_SWITCH:
-                    bindSaveMediaGroup((TextCheckCell2) holder.itemView);
+                    bindExpandableGroup((TextCheckCell2) holder.itemView, position);
                     break;
                 case TYPE_ROUND_CHECK:
-                    bindSaveMediaKind((CheckBoxCell) holder.itemView, position);
+                    bindRoundCheck((CheckBoxCell) holder.itemView, position);
                     break;
                 case TYPE_HEADER: {
                     HeaderCell cell = (HeaderCell) holder.itemView;
                     if (position == headerRow) {
                         cell.setText(getString(R.string.OEAyuGhostHeader));
                     } else if (position == savingHeaderRow) {
-                        cell.setText(getString(R.string.OEAyuSavingHeader));
+                        cell.setText(getString(R.string.OEAyuHistoryHeader));
                     } else if (position == deletedHeaderRow) {
-                        cell.setText(getString(R.string.OEAyuDeletedHeader));
-                    } else if (position == otherHeaderRow) {
-                        cell.setText(getString(R.string.OEAyuOtherHeader));
-                    } else if (position == dangerHeaderRow) {
-                        cell.setText(getString(R.string.OEAyuDangerHeader));
+                        cell.setText(getString(R.string.OEAyuDeletedAppearanceHeader));
+                    } else if (position == activityHeaderRow) {
+                        cell.setText(getString(R.string.OEAyuActivityHeader));
+                    } else if (position == filtersHeaderRow) {
+                        cell.setText(getString(R.string.OEAyuFiltersForwardHeader));
+                    } else if (position == protectionHeaderRow) {
+                        cell.setText(getString(R.string.OEAyuProtectionHeader));
+                    } else if (position == databaseHeaderRow) {
+                        cell.setText(getString(R.string.OEAyuDatabaseHeader));
                     }
                     break;
                 }
@@ -706,15 +1035,10 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
                     cell.setEnabled(true, null);
                     cell.setIcon(0);
-                    if (position == askStoryRow) {
-                        cell.setTextAndValueAndCheck(
-                                getString(R.string.AskBeforeOpeningStory),
-                                getString(R.string.AskBeforeOpeningStoryInfo),
-                                NaConfig.INSTANCE.getAskBeforeOpeningStory().Bool(), true, false);
-                    } else if (position == regexRow) {
+                    if (position == regexRow) {
                         cell.setTextAndValueAndCheck(
                                 getString(NaConfig.INSTANCE.getRegexFiltersEnabled().getKey()),
-                                getString(R.string.RegexFiltersNotice),
+                                regexFiltersStatus(),
                                 NaConfig.INSTANCE.getRegexFiltersEnabled().Bool(), true, true);
                     } else if (position == saveLastSeenRow) {
                         bindAyuCheck(cell, NaConfig.INSTANCE.getSaveLocalLastSeen(), true);
@@ -726,22 +1050,11 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
                     } else if (position == saveDeletedRow) {
                         bindAyuCheck(cell, NaConfig.INSTANCE.getEnableSaveDeletedMessages(), true);
                     } else if (position == saveEditsRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getEnableSaveEditsHistory(), true);
+                        bindAyuCheck(cell, NaConfig.INSTANCE.getEnableSaveEditsHistory(),
+                                editedExceptionsModeRow != -1 || saveInArchivedRow != -1 || saveMediaRow != -1);
                     } else if (position == saveInArchivedRow) {
-                        cell.setTextAndValueAndCheck(
-                                getString(R.string.OEAyuSaveInArchived),
-                                getString(R.string.OEAyuSaveInArchivedInfo),
-                                NaConfig.INSTANCE.getSaveInArchivedChats().Bool(), true, true);
-                    } else if (position == botUserRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedMessageForBotUser(), true);
-                    } else if (position == botChatRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedMessageForBot(), true);
-                    } else if (position == saveDeletedPrivateRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedInPrivateChats(), true);
-                    } else if (position == saveDeletedGroupsRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedInGroups(), true);
-                    } else if (position == saveDeletedChannelsRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedInChannels(), true);
+                        cell.setTextAndCheck(getString(R.string.OEAyuSaveInArchived),
+                                NaConfig.INSTANCE.getSaveInArchivedChats().Bool(), saveMediaRow != -1);
                     } else if (position == replyToDeletedRow) {
                         cell.setTextAndValueAndCheck(
                                 getString(R.string.ReplyToDeletedAsQuote),
@@ -750,12 +1063,21 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
                     } else if (position == translucentRow) {
                         bindAyuCheck(cell, NaConfig.INSTANCE.getTranslucentDeletedMessages(), true);
                     } else if (position == deletedIconRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getUseDeletedIcon(), deletedMarkColorRow != -1);
+                        bindAyuCheck(cell, NaConfig.INSTANCE.getUseDeletedIcon(), true);
                     } else if (position == forwardProtectedRow) {
                         cell.setTextAndValueAndCheck(
                                 getString(R.string.ForwardProtectedAsCopy),
                                 getString(R.string.ForwardProtectedAsCopyInfo),
-                                NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool(), true, true);
+                                NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool(), true, false);
+                    } else if (position == hidePhoneRow) {
+                        cell.setTextAndCheck(getString(R.string.OEGeneralHidePhone),
+                                NekoConfig.hidePhone.Bool(), true);
+                    } else if (position == sensitiveContentRow) {
+                        cell.setTextAndValueAndCheck(
+                                getString(R.string.SensitiveDisableFiltering),
+                                getString(R.string.SensitiveAbout),
+                                sensitiveEnabled, true, true);
+                        cell.setEnabled(sensitiveCanChange, null);
                     }
                     break;
                 }
@@ -763,48 +1085,57 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
                     TextCell cell = (TextCell) holder.itemView;
                     if (position == ghostRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
-                        cell.setTextAndIcon(getString(R.string.GhostMode), R.drawable.ayu_ghost, true);
+                        cell.setTextAndValueAndIcon(getString(R.string.GhostMode),
+                                getString(NekoConfig.isGhostModeActive() ? R.string.CenterActionBarTitleOn : R.string.CenterActionBarTitleOff),
+                                R.drawable.ayu_ghost, false);
                     } else if (position == exportDbRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(R.string.OEAyuDatabaseExport), R.drawable.msg_share, true);
                     } else if (position == importDbRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
-                        cell.setTextAndIcon(getString(R.string.OEAyuDatabaseImport), R.drawable.msg_download, false);
+                        cell.setTextAndIcon(getString(R.string.OEAyuDatabaseImport), R.drawable.msg_download, true);
+                    } else if (position == clearDbRow) {
+                        cell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
+                        cell.setTextAndValueAndIcon(getString(R.string.ClearMessageDatabase),
+                                AyuData.totalSize > 0 ? AndroidUtilities.formatFileSize(AyuData.totalSize) : "...",
+                                R.drawable.msg_clear, true);
                     } else if (position == disableAllRow) {
                         cell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedBold);
-                        cell.setTextAndIcon(getString(R.string.OEGeneralAyuMomentsDisableAll), R.drawable.msg_block, true);
+                        cell.setTextAndIcon(getString(R.string.OEGeneralAyuMomentsDisableAll), R.drawable.msg_block, false);
                     }
                     break;
                 }
                 case TYPE_SETTINGS: {
                     TextSettingsCell cell = (TextSettingsCell) holder.itemView;
-                    if (position == deletedExceptionsModeRow || position == editedExceptionsModeRow) {
-                        ConfigItem config = position == deletedExceptionsModeRow
-                                ? NaConfig.INSTANCE.getSaveDeletedExceptionsMode()
-                                : NaConfig.INSTANCE.getSaveEditedExceptionsMode();
-                        cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                    cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                    if (position == deletedExceptionsModeRow) {
+                        ConfigItem config = NaConfig.INSTANCE.getSaveDeletedExceptionsMode();
                         cell.setTextAndValue(getString(config.getKey()), getSaveExceptionsModeValue(config), true);
+                    } else if (position == editedExceptionsModeRow) {
+                        ConfigItem config = NaConfig.INSTANCE.getSaveEditedExceptionsMode();
+                        cell.setTextAndValue(getString(config.getKey()), getSaveExceptionsModeValue(config),
+                                saveInArchivedRow != -1 || saveMediaRow != -1);
                     } else if (position == deletedMarkRow) {
-                        cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
                         cell.setTextAndValue(getString(NaConfig.INSTANCE.getCustomDeletedMark().getKey()),
                                 NaConfig.INSTANCE.getCustomDeletedMark().String(), true);
                     } else if (position == deletedMarkColorRow) {
-                        cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
                         cell.setTextAndValue(getString(NaConfig.INSTANCE.getDeletedMarkColor().getKey()),
                                 getDeletedMarkColorValue(), false);
-                    } else if (position == clearDbRow) {
-                        cell.setTextColor(getThemedColor(Theme.key_text_RedRegular));
-                        cell.setTextAndValue(getString(R.string.ClearMessageDatabase),
-                                AyuData.totalSize > 0 ? AndroidUtilities.formatFileSize(AyuData.totalSize) : "...", false);
+                    } else if (position == falseBottomRow) {
+                        cell.setText(getString(R.string.OEPrivacyFalseBottom), true);
+                    } else if (position == botPrivacyAccountRow) {
+                        cell.setTextAndValue(getString(R.string.OEBotPrivacyAccount), botPrivacyValue(), false);
                     }
                     break;
                 }
                 case TYPE_INFO_PRIVACY: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    if (position == dividerRow) {
-                        cell.setText(getString(R.string.OEGeneralAyuMomentsInfo));
+                    if (position == protectionInfoRow) {
+                        cell.setText(getString(GeneralConfig.botPrivacyAlwaysAsk.Bool()
+                                ? R.string.OEBotPrivacyAskPrivacyInfo
+                                : R.string.OEBotPrivacyInfo));
                         cell.setBackground(Theme.getThemedDrawable(mContext,
-                                R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
+                                R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                     }
                     break;
                 }
@@ -814,22 +1145,27 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         @Override
         public int getItemViewType(int position) {
             if (position == headerRow || position == savingHeaderRow || position == deletedHeaderRow
-                    || position == otherHeaderRow || position == dangerHeaderRow) {
+                    || position == activityHeaderRow || position == filtersHeaderRow
+                    || position == protectionHeaderRow || position == databaseHeaderRow) {
                 return TYPE_HEADER;
             } else if (position == ghostDividerRow || position == savingDividerRow
-                    || position == deletedDividerRow || position == otherDividerRow) {
+                    || position == deletedDividerRow || position == activityDividerRow
+                    || position == filtersDividerRow || position == dividerRow) {
                 return TYPE_SHADOW;
-            } else if (position == dividerRow) {
+            } else if (position == protectionInfoRow) {
                 return TYPE_INFO_PRIVACY;
             } else if (position == ghostRow || position == disableAllRow
-                    || position == exportDbRow || position == importDbRow) {
+                    || position == exportDbRow || position == importDbRow || position == clearDbRow) {
                 return TYPE_TEXT;
             } else if (position == deletedExceptionsModeRow || position == editedExceptionsModeRow
-                    || position == deletedMarkRow || position == deletedMarkColorRow || position == clearDbRow) {
+                    || position == deletedMarkRow || position == deletedMarkColorRow
+                    || position == falseBottomRow || position == botPrivacyAccountRow) {
                 return TYPE_SETTINGS;
-            } else if (position == saveMediaRow) {
+            } else if (position == saveDeletedScopeRow || position == saveMediaRow) {
                 return TYPE_EXPANDABLE_SWITCH;
-            } else if (position == saveMediaPrivateChatsRow || position == saveMediaPublicChannelsRow
+            } else if (position == saveDeletedPrivateRow || position == saveDeletedGroupsRow
+                    || position == saveDeletedChannelsRow || position == botUserRow || position == botChatRow
+                    || position == saveMediaPrivateChatsRow || position == saveMediaPublicChannelsRow
                     || position == saveMediaPrivateChannelsRow || position == saveMediaPublicGroupsRow
                     || position == saveMediaPrivateGroupsRow) {
                 return TYPE_ROUND_CHECK;

@@ -6,6 +6,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
@@ -282,6 +283,9 @@ fun ChatActivity.translateMessages(
 
     // Perform translations concurrently
     val dispatcher = Dispatchers.IO.limitedParallelism(5)
+    val contextMessages: List<MessageObject>? = if (shouldUseLlmContext(provider)) {
+        chatAdapter?.messages?.let { ArrayList(it) }
+    } else null
 
     AppScope.io.launch {
         supervisorScope {
@@ -294,7 +298,8 @@ fun ChatActivity.translateMessages(
                         targetLocale,
                         targetLanguage,
                         translatorMode,
-                        canReuseCache
+                        canReuseCache,
+                        contextMessages
                     )
                 }
             }.joinAll()
@@ -309,13 +314,14 @@ private suspend fun ChatActivity.translateSingleMessage(
     targetLanguage: String,
     translatorMode: Int,
     canReuseCache: Boolean,
+    contextMessages: List<MessageObject>?,
 ) {
     val needsSummary = msg.needsSummaryTranslation(canReuseCache, targetLanguage)
     val needsOriginal = msg.needsOriginalTranslation(canReuseCache, targetLanguage)
 
     val shouldUseContext = shouldUseLlmContext(provider)
     val llmContext = if (shouldUseContext) {
-        buildLlmContext(this@translateSingleMessage, msg)
+        runCatching { buildLlmContext(this@translateSingleMessage, msg, contextMessages) }.getOrNull()
     } else null
 
     // Translate summary if needed
@@ -706,16 +712,18 @@ private fun handleTranslationError(
     controller: TranslateController,
     retryAction: () -> Unit
 ) {
-    controller.removeAsTranslatingItem(messageObject)
-    controller.removeAsManualTranslate(messageObject)
+    AndroidUtilities.runOnUIThread {
+        controller.removeAsTranslatingItem(messageObject)
+        runCatching { controller.removeAsManualTranslate(messageObject) }
 
-    if (parentActivity != null) {
-        AlertUtil.showTransFailedDialog(
-            parentActivity,
-            throwable is UnsupportedOperationException,
-            throwable.message ?: throwable.javaClass.simpleName
-        ) {
-            retryAction()
+        if (parentActivity != null && throwable !is CancellationException) {
+            AlertUtil.showTransFailedDialog(
+                parentActivity,
+                throwable is UnsupportedOperationException,
+                throwable.message ?: throwable.javaClass.simpleName
+            ) {
+                retryAction()
+            }
         }
     }
 }
@@ -742,7 +750,7 @@ private fun extractLlmContextText(message: MessageObject): String? {
     return text
 }
 
-private fun buildLlmContext(chatActivity: ChatActivity, message: MessageObject): String? {
+private fun buildLlmContext(chatActivity: ChatActivity, message: MessageObject, contextMessages: List<MessageObject>?): String? {
     val maxMessages = LLMTranslator.getContextMessageLimit()
     if (maxMessages <= 0) return null
 
@@ -774,7 +782,7 @@ private fun buildLlmContext(chatActivity: ChatActivity, message: MessageObject):
     val contextTexts = ArrayList<String>()
     val currentChat = chatActivity.currentChat
     if (currentChat == null || !ChatObject.isChannelAndNotMegaGroup(currentChat)) {
-        val messages = chatActivity.chatAdapter?.messages
+        val messages = contextMessages
         if (messages != null) {
             val index = messages.indexOf(message).takeIf { it >= 0 }
                 ?: messages.indexOfFirst { it.dialogId == message.dialogId && it.id == message.id }

@@ -53,7 +53,7 @@ public final class WallpaperMaskLoader implements NotificationCenter.Notificatio
 
     private final int account;
     private final HashMap<String, Job> jobs = new HashMap<>();
-    private final HashMap<String, Job> downloads = new HashMap<>();
+    private final HashMap<String, ArrayList<Job>> downloads = new HashMap<>();
     private final HashMap<String, Long> failedAt = new HashMap<>();
 
     private WallpaperMaskLoader(int account) {
@@ -167,7 +167,14 @@ public final class WallpaperMaskLoader implements NotificationCenter.Notificatio
             NotificationCenter.getInstance(account).addObserver(this, NotificationCenter.fileLoaded);
             NotificationCenter.getInstance(account).addObserver(this, NotificationCenter.fileLoadFailed);
         }
-        downloads.put(fileName, job);
+        ArrayList<Job> waiting = downloads.get(fileName);
+        if (waiting == null) {
+            waiting = new ArrayList<>();
+            downloads.put(fileName, waiting);
+        }
+        if (!waiting.contains(job)) {
+            waiting.add(job);
+        }
         FileLoader.getInstance(account).loadFile(ImageLocation.getForDocument(job.document), job.parentObject != null ? job.parentObject : "wallpaper", null, FileLoader.PRIORITY_NORMAL, 1);
     }
 
@@ -211,14 +218,20 @@ public final class WallpaperMaskLoader implements NotificationCenter.Notificatio
         if (id != NotificationCenter.fileLoaded && id != NotificationCenter.fileLoadFailed) {
             return;
         }
-        final Job job = downloads.remove((String) args[0]);
-        if (job == null) {
+        final ArrayList<Job> waiting = downloads.remove((String) args[0]);
+        if (waiting == null || waiting.isEmpty()) {
             return;
         }
         if (downloads.isEmpty()) {
             NotificationCenter.getInstance(account).removeObserver(this, NotificationCenter.fileLoaded);
             NotificationCenter.getInstance(account).removeObserver(this, NotificationCenter.fileLoadFailed);
         }
+        for (int a = 0, N = waiting.size(); a < N; a++) {
+            onDownloadFinished(id, waiting.get(a));
+        }
+    }
+
+    private void onDownloadFinished(int id, Job job) {
         if (id == NotificationCenter.fileLoaded) {
             rasterize(job, FileLoader.getInstance(account).getPathToAttach(job.document, true));
         } else {

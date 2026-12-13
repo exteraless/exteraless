@@ -37,6 +37,7 @@ import java.util.Locale;
 import app.exteraless.ai.data.ModelInfo;
 import app.exteraless.ai.network.Client;
 import app.exteraless.ai.network.ModelsCatalog;
+import okhttp3.Call;
 
 public class AiModelPicker extends BottomSheet {
 
@@ -54,6 +55,8 @@ public class AiModelPicker extends BottomSheet {
     private String typed = "";
     private String customModel;
     private String loadError;
+    private Call modelsCall;
+    private boolean dismissed;
 
     public static void show(Context context, Theme.ResourcesProvider resourcesProvider,
                             String currentModel, Utilities.Callback<String> onPick) {
@@ -145,8 +148,16 @@ public class AiModelPicker extends BottomSheet {
     }
 
     private void load() {
-        ModelsCatalog.load(loaded -> applyFilter());
-        new Client.Builder().build().listModels((list, error) -> {
+        ModelsCatalog.load(loaded -> {
+            if (!dismissed) {
+                applyFilter();
+            }
+        });
+        modelsCall = new Client.Builder().build().listModels((list, error) -> {
+            modelsCall = null;
+            if (dismissed) {
+                return;
+            }
             progressView.setVisibility(View.GONE);
             loadError = TextUtils.isEmpty(error) ? null : error;
             models.clear();
@@ -155,6 +166,17 @@ public class AiModelPicker extends BottomSheet {
             }
             applyFilter();
         });
+    }
+
+    @Override
+    public void dismiss() {
+        dismissed = true;
+        Call call = modelsCall;
+        modelsCall = null;
+        if (call != null) {
+            call.cancel();
+        }
+        super.dismiss();
     }
 
     private void applyFilter() {

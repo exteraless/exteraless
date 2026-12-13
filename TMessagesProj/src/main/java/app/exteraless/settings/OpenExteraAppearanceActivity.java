@@ -42,11 +42,18 @@ import app.exteraless.appearance.AvatarCornersSeekBar;
 import app.exteraless.appearance.ChatListPreviewCell;
 import app.exteraless.appearance.FabShapeCell;
 import app.exteraless.appearance.FoldersPreviewCell;
+import app.exteraless.appicons.AppIcons;
+import app.exteraless.appicons.AppIconsActivity;
+import app.exteraless.icons.BaseIconPacks;
+import app.exteraless.icons.IconPack;
+import app.exteraless.icons.IconPackStorage;
 import app.exteraless.icons.IconPacksActivity;
+import app.exteraless.icons.IconPacksConfig;
 import app.exteraless.pillstack.PillStackSettingsActivity;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
+import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoEmojiSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
@@ -115,6 +122,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int forceSnowRow;
     private int centerTitleRow;
     private int savedButtonRow;
+    private int pinInSelectionRow;
     // Material Design 3: сворачиваемая группа и пять вложенных стилей.
     private int md3GroupRow;
     private int md3LoadingRow;
@@ -133,6 +141,11 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private boolean iosExpanded;
     private int senderMiniAvatarsRow;
     private int titleTextRow;
+    private int sortByUnreadRow;
+    private int unlimitedPinnedRow;
+    private int hideArchiveRow;
+    private int archiveOnPullRow;
+    private int disableUnarchiveSwipeRow;
     private int chatListDividerRow;
 
     // Folders
@@ -148,6 +161,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int linksHeaderRow;
     private int appNavigationRow;
     private int iconPacksRow;
+    private int appIconRow;
     private int emojiSetsRow;
     private int pillStackRow;
     private int playerStyleRow;
@@ -189,17 +203,27 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
 
         chatListHeaderRow = addRow("chatListHeader");
         chatListPreviewRow = addRow("chatListPreview");
-        forceSnowRow = addRow("forceSnow");
+        titleTextRow = addRow("titleText");
         centerTitleRow = addRow("centerTitle");
         savedButtonRow = addRow("savedButton");
         senderMiniAvatarsRow = addRow("senderMiniAvatars");
-        titleTextRow = addRow("titleText");
+        pinInSelectionRow = addRow("pinInSelection");
+        sortByUnreadRow = addRow("sortByUnread", "SortByUnread");
+        unlimitedPinnedRow = addRow("unlimitedPinnedDialogs", "UnlimitedPinnedDialogs");
+        hideArchiveRow = addRow("OEGeneralHideArchive", "hideArchive");
+        if (NaConfig.INSTANCE.getHideArchive().Bool()) {
+            archiveOnPullRow = -1;
+            disableUnarchiveSwipeRow = -1;
+        } else {
+            archiveOnPullRow = addRow("OEGeneralArchiveOnPull", "archiveOnPull");
+            disableUnarchiveSwipeRow = addRow("OEGeneralDisableUnarchiveSwipe", "disableUnarchiveSwipe");
+        }
         chatListDividerRow = addRow();
 
         foldersHeaderRow = addRow("foldersHeader");
         foldersPreviewRow = addRow("foldersPreview");
         tabTitleStyleRow = addRow("tabTitleStyle");
-        startupFolderRow = getMessagesController().getDialogFilters().size() > 1 ? addRow("startupFolder") : -1;
+        startupFolderRow = getMessagesController().getDialogFilters().size() > 1 ? addRow("OEStartupFolder", "startupFolder") : -1;
         tabCounterRow = addRow("tabCounter");
         localPremiumFolderIconsRow = addRow("localPremiumFolderIcons");
         foldersDividerRow = addRow();
@@ -209,9 +233,10 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         linksHeaderRow = addRow("linksHeader");
         appNavigationRow = addRow("appNavigation");
         iconPacksRow = addRow("iconPacks");
-        emojiSetsRow = addRow("emojiSets", "EmojiSets");
+        appIconRow = addRow("AppIcon", "appIcon");
+        emojiSetsRow = addRow("EmojiSets", "emojiSets");
         pillStackRow = addRow("pillStack");
-        playerStyleRow = addRow("playerStyle");
+        playerStyleRow = addRow("OEPlayerStyleTitle", "playerStyle");
         hidingRow = addRow("hiding");
         linksDividerRow = addRow();
 
@@ -245,6 +270,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             iosNavBarRow = iosChatHeaderRow = -1;
         }
         gooeyAvatarRow = addRow("gooeyAvatar");
+        forceSnowRow = addRow("forceSnow");
         customThemesRow = addRow("customThemes");
         appearanceDividerRow = addRow();
 
@@ -619,6 +645,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         if (position == iconPacksRow) {
             presentFragment(new IconPacksActivity());
             return;
+        } else if (position == appIconRow) {
+            presentFragment(new AppIconsActivity());
+            return;
         } else if (position == pillStackRow) {
             presentFragment(new PillStackSettingsActivity());
             return;
@@ -659,8 +688,13 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             rebuildAllAndSelf(view, isMd3Switch(NaConfig.INSTANCE.getSwitchStyle().Int()));
             return;
         } else if (position == md3ChatHeaderRow) {
-            AppearanceConfig.newChatHeaderStyle.setConfigBool(!AppearanceConfig.newChatHeaderStyle.Bool());
-            rebuildAllAndSelf(view, AppearanceConfig.newChatHeaderStyle.Bool());
+            boolean enable = !AppearanceConfig.newChatHeaderStyle.Bool();
+            AppearanceConfig.newChatHeaderStyle.setConfigBool(enable);
+            if (enable) {
+                AppearanceConfig.iosChatHeader.setConfigBool(false);
+                notifyRow(iosChatHeaderRow);
+            }
+            rebuildAllAndSelf(view, enable);
             return;
         } else if (position == md3NavBarRow) {
             boolean enable = !AppearanceConfig.newNavigationBarStyle.Bool();
@@ -703,8 +737,13 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             rebuildAllAndSelf(view, enable);
             return;
         } else if (position == iosChatHeaderRow) {
-            AppearanceConfig.iosChatHeader.setConfigBool(!AppearanceConfig.iosChatHeader.Bool());
-            rebuildAllAndSelf(view, AppearanceConfig.iosChatHeader.Bool());
+            boolean enable = !AppearanceConfig.iosChatHeader.Bool();
+            AppearanceConfig.iosChatHeader.setConfigBool(enable);
+            if (enable) {
+                AppearanceConfig.newChatHeaderStyle.setConfigBool(false);
+                notifyRow(md3ChatHeaderRow);
+            }
+            rebuildAllAndSelf(view, enable);
             return;
         } else if (position == dividerStyleRow) {
             showSelector(position, getString(R.string.OEAppearanceDividerStyle), new CharSequence[]{
@@ -865,6 +904,18 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             item = AppearanceConfig.senderMiniAvatars;
         } else if (position == savedButtonRow) {
             item = AppearanceConfig.savedMessagesHeaderButton;
+        } else if (position == pinInSelectionRow) {
+            item = AppearanceConfig.pinInSelectionBar;
+        } else if (position == sortByUnreadRow) {
+            item = NaConfig.INSTANCE.getSortByUnread();
+        } else if (position == unlimitedPinnedRow) {
+            item = NekoConfig.unlimitedPinnedDialogs;
+        } else if (position == hideArchiveRow) {
+            item = NaConfig.INSTANCE.getHideArchive();
+        } else if (position == archiveOnPullRow) {
+            item = NekoConfig.openArchiveOnPull;
+        } else if (position == disableUnarchiveSwipeRow) {
+            item = NaConfig.INSTANCE.getDoNotUnarchiveBySwipe();
         } else if (position == localPremiumFolderIconsRow) {
             item = AppearanceConfig.localPremiumFolderIcons;
         }
@@ -874,6 +925,15 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         }
 
         boolean value = item.toggleConfigBool();
+        if (position == sortByUnreadRow) {
+            getMessagesController().sortDialogs(null);
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload, true);
+        }
+        if (position == hideArchiveRow) {
+            getMessagesController().checkArchiveFolder();
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload, true);
+            rebuildRowsAndNotify();
+        }
         if (position == localPremiumFolderIconsRow) {
             for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
                 if (UserConfig.isValidAccount(account)) {
@@ -1022,9 +1082,21 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceLocalPremiumFolderIcons),
                                 AppearanceConfig.localPremiumFolderIcons(), false);
                     } else if (position == senderMiniAvatarsRow) {
-                        cell.setTextAndCheck(getString(R.string.OEAppearanceSenderMiniAvatars), AppearanceConfig.senderMiniAvatars.Bool(), false);
+                        cell.setTextAndCheck(getString(R.string.OEAppearanceSenderMiniAvatars), AppearanceConfig.senderMiniAvatars.Bool(), true);
                     } else if (position == savedButtonRow) {
                         cell.setTextAndValueAndCheck(getString(R.string.OEAppearanceSavedButton), getString(R.string.OEAppearanceSavedButtonInfo), AppearanceConfig.savedMessagesHeaderButton.Bool(), true, true);
+                    } else if (position == pinInSelectionRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.OEAppearancePinInSelection), getString(R.string.OEAppearancePinInSelectionInfo), AppearanceConfig.pinInSelectionBar.Bool(), true, true);
+                    } else if (position == sortByUnreadRow) {
+                        cell.setTextAndCheck(getString(R.string.SortByUnread), NaConfig.INSTANCE.getSortByUnread().Bool(), true);
+                    } else if (position == unlimitedPinnedRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.UnlimitedPinnedDialogs), getString(R.string.UnlimitedPinnedDialogsAbout), NekoConfig.unlimitedPinnedDialogs.Bool(), true, true);
+                    } else if (position == hideArchiveRow) {
+                        cell.setTextAndCheck(getString(R.string.OEGeneralHideArchive), NaConfig.INSTANCE.getHideArchive().Bool(), !NaConfig.INSTANCE.getHideArchive().Bool());
+                    } else if (position == archiveOnPullRow) {
+                        cell.setTextAndCheck(getString(R.string.OEGeneralArchiveOnPull), NekoConfig.openArchiveOnPull.Bool(), true);
+                    } else if (position == disableUnarchiveSwipeRow) {
+                        cell.setTextAndCheck(getString(R.string.OEGeneralDisableUnarchiveSwipe), NaConfig.INSTANCE.getDoNotUnarchiveBySwipe().Bool(), false);
                     }
                     break;
                 }
@@ -1078,13 +1150,13 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                                 AppearanceConfig.md3MiniPlayer.Bool(), true, true);
                     } else if (position == md3QrScannerRow) {
                         cell.setText(getString(R.string.OEAppearanceMd3QrScanner), "",
-                                AppearanceConfig.md3QrScanner.Bool(), false, true);
+                                AppearanceConfig.md3QrScanner.Bool(), true, true);
                     } else if (position == iosNavBarRow) {
                         cell.setText(getString(R.string.OEAppearanceIosNavigationBarStyle), "",
                                 AppearanceConfig.iosNavigationBarStyle.Bool(), true, true);
                     } else if (position == iosChatHeaderRow) {
                         cell.setText(getString(R.string.OEAppearanceIosChatHeader), "",
-                                AppearanceConfig.iosChatHeader.Bool(), false, true);
+                                AppearanceConfig.iosChatHeader.Bool(), true, true);
                     }
                     cell.setPad(1);
                     // По умолчанию ячейка этого типа красит текст серым; у exteraGram
@@ -1114,7 +1186,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         CharSequence[] v = titleTextOptions();
                         int titleText = clamp(AppearanceConfig.titleText.Int(), v.length);
                         cell.setTextAndValue(getString(R.string.OEAppearanceTitleText),
-                                titleText == AppearanceConfig.TITLE_TEXT_CUSTOM ? NaConfig.INSTANCE.getCustomTitle().String() : v[titleText], false);
+                                titleText == AppearanceConfig.TITLE_TEXT_CUSTOM ? NaConfig.INSTANCE.getCustomTitle().String() : v[titleText], true);
                     }
                     break;
                 }
@@ -1124,10 +1196,11 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     if (position == appNavigationRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceNavigation), getString(R.string.OEAppearanceNavigationSub), R.drawable.msg_newphone, true);
                     } else if (position == iconPacksRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceIconPacks), getString(R.string.OEAppearanceIconPacksInfo), R.drawable.msg_sticker, true);
+                        cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceIconPacks), activeIconPackName(), R.drawable.msg_sticker, true);
+                    } else if (position == appIconRow) {
+                        cell.setTextAndValueAndIcon(getString(R.string.AppIcon), AppIcons.title(AppIcons.current()), R.drawable.msg_theme, true);
                     } else if (position == emojiSetsRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.EmojiSets), getString(NekoConfig.useSystemEmoji.Bool()
-                                ? R.string.OEAppearanceUseSystemEmoji : R.string.OEAppearanceEmojiSetsInfo), R.drawable.msg_emoji_smiles, true);
+                        cell.setTextAndValueAndIcon(getString(R.string.EmojiSets), activeEmojiSetName(), R.drawable.msg_emoji_smiles, true);
                     } else if (position == pillStackRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearancePillStack), getString(R.string.OEAppearancePillStackInfo), R.drawable.outline_header_search, true);
                     } else if (position == playerStyleRow) {
@@ -1139,25 +1212,15 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_INFO_PRIVACY: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    // Скруглённый «хвост» списка положен последней тени, а она у нас после блока
-                    // Blur, а не после строк-переходов.
-                    boolean bottom = position == blurDividerRow;
-                    if (position == appearanceDividerRow) {
-                        cell.setText(getString(R.string.OEAppearanceCustomThemesInfo));
-                    } else if (position == blurDividerRow) {
-                        cell.setText(getString(R.string.OEAppearanceBlurInfo));
-                    } else if (position == avatarsDividerRow) {
+                    if (position == avatarsDividerRow) {
                         cell.setText(getString(R.string.OEAppearanceSingleCornerRadiusInfo));
                     } else if (position == chatListDividerRow) {
                         cell.setText(getString(R.string.OEAppearanceChatListInfo));
                     } else if (position == foldersDividerRow) {
-                        cell.setText(getString(AppearanceConfig.localPremiumFolderIcons()
-                                ? R.string.OELocalFolderIconDeviceOnly : R.string.OEAppearanceFoldersInfo));
-                    } else {
-                        cell.setText(null);
+                        cell.setText(getString(R.string.OELocalFolderIconDeviceOnly));
                     }
                     cell.setBackground(Theme.getThemedDrawable(mContext,
-                            bottom ? R.drawable.greydivider_bottom : R.drawable.greydivider,
+                            R.drawable.greydivider,
                             Theme.key_windowBackgroundGrayShadow));
                     break;
                 }
@@ -1195,15 +1258,18 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     || position == blurHeaderRow || position == chatListHeaderRow
                     || position == foldersHeaderRow || position == linksHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == appearanceDividerRow || position == sectionsDividerRow
-                    || position == blurDividerRow || position == avatarsDividerRow
-                    || position == chatListDividerRow || position == foldersDividerRow
-                    || position == linksDividerRow) {
+            } else if (position == avatarsDividerRow || position == chatListDividerRow
+                    || (position == foldersDividerRow && AppearanceConfig.localPremiumFolderIcons())) {
                 return TYPE_INFO_PRIVACY;
+            } else if (position == appearanceDividerRow || position == sectionsDividerRow
+                    || position == blurDividerRow || position == linksDividerRow
+                    || position == foldersDividerRow) {
+                return TYPE_SHADOW;
             } else if (position == fabShapeRow) {
                 return TYPE_FAB_SHAPE;
             } else if (position == appNavigationRow || position == iconPacksRow
-                    || position == emojiSetsRow || position == pillStackRow || position == playerStyleRow || position == hidingRow) {
+                    || position == appIconRow || position == emojiSetsRow
+                    || position == pillStackRow || position == playerStyleRow || position == hidingRow) {
                 return TYPE_DETAIL_SETTINGS;
             } else if (position == md3GroupRow || position == iosGroupRow) {
                 return TYPE_EXPANDABLE_SWITCH;
@@ -1293,6 +1359,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         AppearanceConfig.iosChatHeader.setConfigBool(enable);
         if (enable) {
             AppearanceConfig.newNavigationBarStyle.setConfigBool(false);
+            AppearanceConfig.newChatHeaderStyle.setConfigBool(false);
         }
         rebuildAll();
         rebuildRowsAndNotify();
@@ -1310,6 +1377,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         onM3ListItemsChanged();
         if (enable) {
             AppearanceConfig.iosNavigationBarStyle.setConfigBool(false);
+            AppearanceConfig.iosChatHeader.setConfigBool(false);
             leaveFloatingBottomNavigation();
         }
         NaConfig.INSTANCE.getSliderStyle().setConfigInt(enable ? STYLE_MD3 : 0);
@@ -1320,6 +1388,34 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         // Перезапуск не нужен: все восемь стилей читаются при отрисовке или при создании вьюх.
         rebuildAll();
         rebuildRowsAndNotify();
+    }
+
+    private String activeIconPackName() {
+        IconPacksConfig.init();
+        if (IconPacksConfig.enabled()) {
+            ArrayList<String> names = new ArrayList<>();
+            for (String id : IconPacksConfig.getActivePackIds()) {
+                IconPack pack = IconPackStorage.findPackById(id);
+                if (pack != null && !TextUtils.isEmpty(pack.getName())) {
+                    names.add(pack.getName());
+                }
+            }
+            if (!names.isEmpty()) {
+                return TextUtils.join(", ", names);
+            }
+        }
+        return BaseIconPacks.getName(BaseIconPacks.getSelected());
+    }
+
+    private String activeEmojiSetName() {
+        if (NekoConfig.useSystemEmoji.Bool()) {
+            return getString(R.string.OEAppearanceUseSystemEmoji);
+        }
+        EmojiHelper helper = EmojiHelper.getInstance();
+        if (helper.getEmojiPacks().isEmpty()) {
+            helper.loadEmojiPackInfo();
+        }
+        return helper.getSelectedPackName();
     }
 
     private static int clamp(int value, int size) {

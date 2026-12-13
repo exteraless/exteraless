@@ -13,6 +13,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -37,13 +38,32 @@ public final class EtgBackupUi {
         if (activity == null) {
             return;
         }
-        try {
-            File file = new File(AndroidUtilities.getCacheDir(), EtgBackup.generateBackupName());
-            FileUtil.writeUtf8String(EtgBackup.buildBackup(true), file);
-            ShareUtil.shareFile(activity, file);
-        } catch (Exception e) {
-            AlertUtil.showSimpleAlert(activity, e);
-        }
+        Utilities.globalQueue.postRunnable(() -> {
+            File file = null;
+            Exception failure = null;
+            try {
+                file = new File(AndroidUtilities.getCacheDir(), EtgBackup.generateBackupName());
+                FileUtil.writeUtf8String(EtgBackup.buildBackup(true), file);
+            } catch (Exception e) {
+                failure = e;
+            }
+            final File result = file;
+            final Exception error = failure;
+            AndroidUtilities.runOnUIThread(() -> {
+                Activity current = fragment.getParentActivity();
+                if (current == null) {
+                    return;
+                }
+                try {
+                    if (error != null) {
+                        throw error;
+                    }
+                    ShareUtil.shareFile(current, result);
+                } catch (Exception e) {
+                    AlertUtil.showSimpleAlert(current, e);
+                }
+            });
+        });
     }
 
     /** Спрашивает подтверждение и импортирует. Возвращает false, если файл не наш. */
@@ -52,7 +72,15 @@ public final class EtgBackupUi {
         if (activity == null || file == null) {
             return false;
         }
-        return confirmImport(fragment, EtgBackup.readBackup(file));
+        Utilities.globalQueue.postRunnable(() -> {
+            JsonObject backup = EtgBackup.readBackup(file);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (fragment.getParentActivity() != null) {
+                    confirmImport(fragment, backup);
+                }
+            });
+        });
+        return true;
     }
 
     public static boolean confirmImport(BaseFragment fragment, JsonObject backup) {

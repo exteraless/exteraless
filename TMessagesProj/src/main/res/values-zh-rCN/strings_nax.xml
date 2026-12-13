@@ -9,6 +9,8 @@
     <string name="ClearMessageDatabase">清除消息数据库</string>
     <string name="ClearMessageDatabaseNotification">消息数据库已清除</string>
     <string name="CustomDeletedMark">自定义已删除消息标记</string>
+    <string name="DeletedMarkColor">已删除消息标记颜色</string>
+    <string name="DeletedMarkColorDefault">默认</string>
     <string name="HidePremiumSection">在设置中隐藏 Telegram Premium</string>
     <string name="HideHelpSection">在设置中隐藏帮助</string>
     <string name="ProviderLLMTranslator">AI 翻译</string>
@@ -169,6 +171,7 @@
     <string name="HideDividers">隐藏分隔线</string>
     <string name="IconReplacements">替换图标</string>
     <string name="IconReplacementSolar">Solar 图标</string>
+    <string name="IconReplacementRemix">Remix 图标</string>
     <string name="DebugMenuEnableInvoicePayment">启用发票支付</string>
     <string name="DebugMenuDisableInvoicePayment">禁用发票支付</string>
     <string name="DebugMenuUseCamera2Api">使用 Camera 2 API</string>
@@ -345,4 +348,28 @@
     <string name="ImportAyuDB">导入数据库</string>
     <string name="ImportAyuDBAlert">当前消息数据库将被替换。导入后应用将重启。</string>
     <string name="DisableSwipeToNext">禁用滑动切到下一个</string>
+    <string name="RegexFiltersExclusions">排除列表</string>
+    <string name="RegexFiltersExclusionsAdd">添加对话</string>
+    <string name="RegexFiltersExclusionsEmpty">暂无已排除的对话</string>
+    <string name="RegexFiltersExclusionsInfo">消息过滤器和静默屏蔽在此处不生效。点按对话可移除。</string>
+    <string name="RegexFiltersExclusionsRemove">移出排除列表</string>
+    <string name="RegexFiltersExclusionsRemoveText">过滤器将在 **%1$s** 中重新生效。</string>
+    <string name="RegexFiltersExclusionsUnknownChat">未知对话</string>
+    <string name="RegexFiltersExclusionsSecretChat">加密聊天</string>
+    <string name="RegexFiltersExclusionsPopupInfo">消息过滤器和静默屏蔽不会对已排除的对话生效。</string>
+    <string name="ForceFontWeightFallback">强制字重回退</string>
+    <string name="OEAyuHistoryHeader">消息历史</string>
+    <string name="OEAyuWhereToSave">保存范围</string>
+    <string name="OEAyuDeletedScopePrivate">私聊</string>
+    <string name="OEAyuDeletedScopeGroups">群组</string>
+    <string name="OEAyuDeletedScopeChannels">频道</string>
+    <string name="OEAyuDeletedScopeBotUsers">机器人消息</string>
+    <string name="OEAyuDeletedScopeBotChats">机器人对话</string>
+    <string name="OEAyuDeletedAppearanceHeader">已删除消息样式</string>
+    <string name="OEAyuActivityHeader">活动记录（Spy）</string>
+    <string name="OEAyuFiltersForwardHeader">过滤与转发</string>
+    <string name="OEAyuFiltersActiveCount">已开启（%1$d）</string>
+    <string name="OEAyuProtectionHeader">保护</string>
+    <string name="OEAyuDatabaseHeader">数据库与重置</string>
+    <string name="OEGhostInterfaceHeader">界面</string>
 </resources>

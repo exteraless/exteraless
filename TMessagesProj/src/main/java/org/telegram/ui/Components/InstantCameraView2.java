@@ -33,6 +33,7 @@ import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LocaleController;
@@ -390,8 +391,12 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         showInitialPlaceholder();
         upload = new TelegramRoundVideoUpload(currentAccount, secretChat);
         activeOutputResolution = SharedSettings.roundVideoOutputResolution.get();
+        File outputDir = FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE);
+        if (outputDir == null) {
+            outputDir = AndroidUtilities.getCacheDir();
+        }
         session = new RoundVideoSession.Builder(getContext(), textureView)
-                .setOutputDirectory(new File(ApplicationLoader.getFilesDirFixed(), "cache"))
+                .setOutputDirectory(outputDir)
                 .setInitialFacing(SharedSettings.roundVideoLastCamera.get())
                 .setOutputResolution(activeOutputResolution)
                 .setVideoBitrate(SharedSettings.roundVideoVideoBitrate.get())

@@ -278,6 +278,9 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
     }
 
     public void setDeveloperMode(boolean developerMode) {
+        if (PluginSinkGate.refuseFromPlugin("setDeveloperMode", false)) {
+            return;
+        }
         preferences.edit().putBoolean(PluginsConstants.KEY_DEVELOPER_MODE, developerMode).apply();
     }
 
@@ -442,8 +445,24 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
     }
 
     private void markUnconsented(String id) {
-        PluginTrustLevel.setLevel(id, PluginTrustLevel.ISOLATED);
-        PluginDenialNotice.noteUnconsented(id);
+        asEngine(() -> {
+            PluginTrustLevel.setLevel(id, PluginTrustLevel.ISOLATED);
+            PluginDenialNotice.noteUnconsented(id);
+        });
+    }
+
+    private static void asEngine(Runnable task) {
+        String previous = PluginRuntime.enter(null);
+        try {
+            task.run();
+        } finally {
+            PluginRuntime.exit(previous);
+        }
+    }
+
+    private boolean isInPluginsDir(File f) {
+        File parent = f.getAbsoluteFile().getParentFile();
+        return parent != null && parent.equals(getPluginsDir().getAbsoluteFile());
     }
 
     private static final String[] PLUGIN_FILE_EXTS = {
@@ -672,7 +691,8 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
             json = readPersistedMetadata(path, cacheKey);
             if (json == null) {
                 json = PythonPluginsEngine.getInstance().readMetadataJson(path);
-                if (json != null && (json.contains("\"ok\": true") || json.contains("\"ok\":true"))) {
+                if (json != null && (json.contains("\"ok\": true") || json.contains("\"ok\":true"))
+                        && isInPluginsDir(f)) {
                     persistMetadata(path, cacheKey, json);
                 }
             }
@@ -1018,6 +1038,12 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
     }
 
     public void setPluginEnabled(String id, boolean enabled, Utilities.Callback<String> callback) {
+        if (PluginSinkGate.refuseFromPlugin("setPluginEnabled", true)) {
+            if (callback != null) {
+                AndroidUtilities.runOnUIThread(() -> callback.run(id));
+            }
+            return;
+        }
         final PluginToggleTrace trace = PluginToggleTrace.start(id, enabled);
         final Plugin requested = id == null ? null : getPlugin(id);
         PythonPluginsEngine.getInstance().runOnEngine(() -> {
@@ -1083,6 +1109,12 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
     }
 
     public void reloadPlugin(String id, Runnable onDone) {
+        if (PluginSinkGate.refuseForeign(id, "reloadPlugin")) {
+            if (onDone != null) {
+                AndroidUtilities.runOnUIThread(onDone);
+            }
+            return;
+        }
         PythonPluginsEngine.getInstance().runOnEngine(() -> {
             reloadPlugin(id);
             if (onDone != null) {
@@ -1365,6 +1397,12 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
     }
 
     public void uninstallPlugin(String id, Runnable onDone) {
+        if (PluginSinkGate.refuseFromPlugin("uninstallPlugin", true)) {
+            if (onDone != null) {
+                AndroidUtilities.runOnUIThread(onDone);
+            }
+            return;
+        }
         PythonPluginsEngine.getInstance().runOnEngine(() -> {
             uninstallPlugin(id);
             if (onDone != null) {
@@ -1400,12 +1438,14 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
         }
         preferences.edit().remove(PluginsConstants.KEY_PLUGIN_ENABLED_PREFIX + id).apply();
         // Иначе переустановка того же id молча унаследует старое согласие.
-        PluginPermissions.clear(id);
-        PluginTrustLevel.clear(id);
-        PluginCapabilityScan.clear(id);
-        setPluginPinned(id, false);
-        setPluginNew(id, false);
-        PythonPluginsEngine.getInstance().forgetAudit(id);
+        asEngine(() -> {
+            PluginPermissions.clear(id);
+            PluginTrustLevel.clear(id);
+            PluginCapabilityScan.clear(id);
+            setPluginPinned(id, false);
+            setPluginNew(id, false);
+            PythonPluginsEngine.getInstance().forgetAudit(id);
+        });
         File f = new File(p.path);
         // SharedPreferences plugin_settings_<id> — отдельный файл.
         final String prefsName = PluginsConstants.SETTINGS_PREFS_PREFIX + id;
@@ -2163,6 +2203,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
         app.exteraless.plugins.files.FilesControllerJava.unregisterAllForPlugin(pluginId);
         app.exteraless.plugins.intents.IntentsDispatcher.unregisterAllForPlugin(pluginId);
         app.exteraless.plugins.utils.ClassProxyFactory.releaseAllForPlugin(pluginId);
+        app.exteraless.plugins.xposed.HookFilter.releaseCaches();
     }
 
     @Override
@@ -2505,11 +2546,13 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
         }
         PluginsWatchdog wd = getWatchdog();
         wd.notePluginEnter(pluginId);
+        String previous = PluginRuntime.enter(pluginId);
         try {
             callback.callAttr("__call__", context);
         } catch (Throwable t) {
             wd.handlePluginError(pluginId, t);
         } finally {
+            PluginRuntime.exit(previous);
             wd.notePluginExit(pluginId);
         }
         return true;

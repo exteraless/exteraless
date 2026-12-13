@@ -114,12 +114,17 @@ public final class ClassAliases {
         return false;
     }
 
-    private static String lookup(String name) {
+    private static final java.util.HashMap<String, String> EXACT_MAP = buildExactMap();
+
+    private static java.util.HashMap<String, String> buildExactMap() {
+        java.util.HashMap<String, String> map = new java.util.HashMap<>(EXACT.length * 2);
         for (String[] pair : EXACT) {
-            if (pair[0].equals(name)) {
-                return pair[1];
-            }
+            map.putIfAbsent(pair[0], pair[1]);
         }
-        return null;
+        return map;
+    }
+
+    private static String lookup(String name) {
+        return name == null ? null : EXACT_MAP.get(name);
     }
 }

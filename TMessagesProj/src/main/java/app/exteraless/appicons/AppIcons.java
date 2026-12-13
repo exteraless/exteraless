@@ -5,7 +5,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
-import android.text.TextUtils;
 
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
@@ -13,7 +12,6 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
@@ -25,30 +23,8 @@ import java.util.HashMap;
 
 public final class AppIcons {
 
-    private static final HashMap<String, Integer> DESCRIPTIONS = new HashMap<>();
     private static final HashMap<LauncherIcon, Integer> accents = new HashMap<>();
     private static volatile LauncherIcon pending;
-
-    // пока все подписи пустые, строка под названием не показывается
-    static {
-        DESCRIPTIONS.put("EXTERALESS", R.string.AppIconInfoExteraless);
-        DESCRIPTIONS.put("BLUEPRINT", R.string.AppIconInfoBlueprint);
-        DESCRIPTIONS.put("RED", R.string.AppIconInfoRed);
-        DESCRIPTIONS.put("NYA", R.string.AppIconInfoNya);
-        DESCRIPTIONS.put("AYU", R.string.AppIconInfoAyu);
-        DESCRIPTIONS.put("QUACK", R.string.AppIconInfoQuack);
-        DESCRIPTIONS.put("GO", R.string.AppIconInfoGo);
-        DESCRIPTIONS.put("HAND", R.string.AppIconInfoHand);
-        DESCRIPTIONS.put("MONO", R.string.AppIconInfoMono);
-        DESCRIPTIONS.put("NOTHING", R.string.AppIconInfoNothing);
-        DESCRIPTIONS.put("PLUS", R.string.AppIconInfoPlus);
-        DESCRIPTIONS.put("TELEGRAM", R.string.AppIconInfoTelegram);
-        DESCRIPTIONS.put("VINTAGE", R.string.AppIconInfoVintage);
-        DESCRIPTIONS.put("AQUA", R.string.AppIconInfoAqua);
-        DESCRIPTIONS.put("PREMIUM", R.string.AppIconInfoPremium);
-        DESCRIPTIONS.put("TURBO", R.string.AppIconInfoTurbo);
-        DESCRIPTIONS.put("NOX", R.string.AppIconInfoNox);
-    }
 
     private AppIcons() {
     }
@@ -58,16 +34,10 @@ public final class AppIcons {
     }
 
     public static CharSequence description(LauncherIcon icon) {
-        Integer res = DESCRIPTIONS.get(icon.name());
-        return res == null ? null : LocaleController.getString(res);
+        return null;
     }
 
     public static boolean hasDescriptions() {
-        for (int res : DESCRIPTIONS.values()) {
-            if (!TextUtils.isEmpty(LocaleController.getString(res))) {
-                return true;
-            }
-        }
         return false;
     }
 

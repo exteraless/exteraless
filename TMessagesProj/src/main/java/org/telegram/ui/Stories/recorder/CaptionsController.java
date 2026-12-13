@@ -170,6 +170,7 @@ public class CaptionsController {
 
     /** The editor is closed for good. */
     public void destroy() {
+        showNavigation(null);
         captions.destroy();
         hideBulletin();
     }

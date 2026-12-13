@@ -103,8 +103,6 @@ public class InputSurface {
             if (mEGLContext != null && mEGLContext != EGL14.EGL_NO_CONTEXT) {
                 EGL14.eglDestroyContext(mEGLDisplay, mEGLContext);
             }
-            EGL14.eglReleaseThread();
-            EGL14.eglTerminate(mEGLDisplay);
         }
         if (mSurface != null) {
             mSurface.release();

@@ -71,6 +71,7 @@ public final class WidgetMedia {
     private static final int KEEP_RUNNING = 4;
     /** Widgets that keep their last frame once stopped; the rest keep only their height. */
     private static final int KEEP_SNAPSHOTS = 12;
+    private static final int MAX_IDLE_ENTRIES = 48;
     /** A widget that died this many times in a row stays stopped until the app restarts or it is edited (D22). */
     private static final int MAX_CRASHES = 2;
     /** Widget widths whose content height is kept per message. */
@@ -808,6 +809,57 @@ public final class WidgetMedia {
             if (i >= KEEP_RUNNING) message.unload();
             if (i >= KEEP_SNAPSHOTS) message.dropSnapshot();
         }
+        evictIdle();
+    }
+
+    private static void evictIdle() {
+        ArrayList<Entry> idle = new ArrayList<>();
+        for (Entry entry : entries.values()) {
+            if (entry.profile || entry.page != null || entry.owner != null || !entry.attached.isEmpty() || entry.shown > 0 || !entry.stateLoaded) continue;
+            if (measuring.contains(entry) || toMeasure.contains(entry)) continue;
+            if (entry.message != null && entry.message.hasSession()) continue;
+            idle.add(entry);
+        }
+        if (idle.size() <= MAX_IDLE_ENTRIES) return;
+        Collections.sort(idle, (a, b) -> Long.compare(b.lastShown, a.lastShown));
+        flushStorage();
+        java.util.HashSet<String> freedKeys = new java.util.HashSet<>();
+        for (int i = MAX_IDLE_ENTRIES; i < idle.size(); i++) {
+            Entry entry = idle.get(i);
+            if (!entries.remove(entry.url, entry)) continue;
+            AndroidUtilities.cancelRunOnUIThread(entry.measured);
+            WidgetSandboxMessage message;
+            synchronized (entry) {
+                message = entry.message;
+                entry.message = null;
+                entry.html = null;
+                entry.media = null;
+                entry.block = null;
+            }
+            if (message != null) message.release();
+            if (!entry.preview) freedKeys.add(entry.storageKey());
+        }
+        for (Entry entry : entries.values()) {
+            if (!freedKeys.isEmpty() && !entry.preview) freedKeys.remove(entry.storageKey());
+        }
+        for (String key : freedKeys) {
+            if (pendingWrites.containsKey(key)) continue;
+            heights.remove(key);
+            storages.remove(key);
+        }
+    }
+
+    public static boolean revive(String url, MessageObject object) {
+        if (!isWidgetUrl(url) || entries.containsKey(url) || object == null || object.messageOwner == null) return false;
+        TLRPC.MessageMedia media = MessageObject.getMedia(object.messageOwner);
+        if (!(media instanceof TLRPC.TL_messageMediaWidget)) return false;
+        TLRPC.TL_messageMediaWidget widget = (TLRPC.TL_messageMediaWidget) media;
+        if (widget.payload == null) return false;
+        String expected = URL_PREFIX + object.currentAccount + "/" + object.getDialogId() + "/" + object.messageOwner.id + "/"
+                + Arrays.hashCode(widget.payload);
+        if (!expected.equals(url)) return false;
+        entry(object, url, widget);
+        return true;
     }
 
     private static void removeAccount(java.util.Set<String> keys, String prefix) {

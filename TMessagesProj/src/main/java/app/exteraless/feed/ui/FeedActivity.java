@@ -593,6 +593,7 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
             uiResumedHeld = true;
             FeedController.getInstance(currentAccount).setUiResumed(true);
         }
+        reconcileAfterHiddenTrim();
         if (fragmentView != null) {
             if (lastWindowInsets != null) {
                 ViewCompat.dispatchApplyWindowInsets(fragmentView, lastWindowInsets);
@@ -643,6 +644,7 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
     public void onBecomeFullyVisible() {
         super.onBecomeFullyVisible();
         viewportFullyVisible = true;
+        reconcileAfterHiddenTrim();
         updateFeedViewportActive(true);
         reattachCurrentFeedVideoTexture();
         invalidateEmbeddedActionBar();
@@ -652,7 +654,17 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
     public void onBecomeFullyHidden() {
         viewportFullyVisible = false;
         updateFeedViewportActive(false);
+        FeedController.getInstance(currentAccount).trimForHiddenUi();
         super.onBecomeFullyHidden();
+    }
+
+    private void reconcileAfterHiddenTrim() {
+        if (!FeedController.getInstance(currentAccount).consumeHiddenTrim()) {
+            return;
+        }
+        if (chatContainer != null && chatContainer.chatActivity != null) {
+            chatContainer.chatActivity.reconcileFeedList();
+        }
     }
 
     @Override
@@ -663,12 +675,6 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
             updateFeedViewportActive(false);
         }
         super.onTransitionAnimationStart(isOpen, backward);
-    }
-
-    @Override
-    public void onTransitionAnimationProgress(boolean isOpen, float progress) {
-        super.onTransitionAnimationProgress(isOpen, progress);
-        invalidateEmbeddedActionBar();
     }
 
     @Override

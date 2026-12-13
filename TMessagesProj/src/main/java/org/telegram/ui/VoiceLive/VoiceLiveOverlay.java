@@ -186,6 +186,7 @@ public class VoiceLiveOverlay extends View {
     private boolean listenGradDark, vibrantDark;
     private Paint vibrantPaint;
     private Object listenNodeObj;
+    private final android.graphics.Rect pillLayerBounds = new android.graphics.Rect();
 
     /** user 11-13: "Listening…" reads one even colour — the frost behind it blurred much wider again (a dark left and a
      *  bright bubble on the right no longer make the first letters far darker) */
@@ -884,7 +885,53 @@ public class VoiceLiveOverlay extends View {
         drawLanguagePill(canvas, colLeft - dp(2), Math.max(langTop, top - dp(12) - dp(36)), dt);
 
         snap = false;
+        if (settledInReview()) {
+            postInvalidateDelayed(200);
+            return;
+        }
         invalidate(); // the bars breathe and the backdrop follows the chat: every frame while shown
+    }
+
+    private final float[] settleProbe = new float[23];
+    private int settledFrames;
+
+    private boolean probe(int i, float value) {
+        final boolean changed = Math.abs(settleProbe[i] - value) > .01f;
+        settleProbe[i] = value;
+        return changed;
+    }
+
+    private boolean settledInReview() {
+        boolean changed = probe(0, topCur);
+        changed |= probe(1, viewport);
+        changed |= probe(2, scroll);
+        changed |= probe(3, pillsY);
+        changed |= probe(4, hasTextT);
+        changed |= probe(5, listeningT);
+        changed |= probe(6, editMenuK);
+        changed |= probe(7, spinnerW);
+        changed |= probe(8, editMainWAnim);
+        changed |= probe(9, revertK);
+        changed |= probe(10, languageKnownT);
+        changed |= probe(11, langLabelW);
+        changed |= probe(12, pillsT);
+        changed |= probe(13, level);
+        changed |= probe(14, islandScale);
+        changed |= probe(15, curPillScale);
+        changed |= probe(16, indX);
+        changed |= probe(17, indY);
+        changed |= probe(18, vBack);
+        changed |= probe(19, vText);
+        changed |= probe(20, vIsland);
+        changed |= probe(21, islandDy);
+        changed |= probe(22, flingV);
+        final long now = SystemClock.uptimeMillis();
+        if (changed || !review || !showing || busy || flying || dragging || scrolling || pressed >= 0 || oldLayout != null
+                || !dust.isEmpty() || now - rebuildStart < 600 || now - lastTextChange < 900) {
+            settledFrames = 0;
+            return false;
+        }
+        return ++settledFrames > 10;
     }
 
     // ---------------------------------------------------------------- [VOICE-LIVE-FLY]
@@ -1317,7 +1364,8 @@ public class VoiceLiveOverlay extends View {
                 canvas.scale(1f / s, 1f / s, r.centerX(), r.centerY());
                 canvas.scale(1f / curPillScale, 1f / curPillScale, island.left, island.centerY());
                 canvas.translate(0, -islandDy);
-                final int l = canvas.saveLayer(0, 0, getWidth(), getHeight(), pillVibrant);
+                canvas.getClipBounds(pillLayerBounds);
+                final int l = canvas.saveLayer(pillLayerBounds.left, pillLayerBounds.top, pillLayerBounds.right, pillLayerBounds.bottom, pillVibrant);
                 canvas.scale(1f / SCALE, 1f / SCALE);
                 canvas.drawRenderNode((android.graphics.RenderNode) backdrop);
                 canvas.restoreToCount(l);
@@ -1362,7 +1410,8 @@ public class VoiceLiveOverlay extends View {
                 canvas.scale(1f / s, 1f / s, r.centerX(), r.centerY());
                 canvas.scale(1f / curPillScale, 1f / curPillScale, island.left, island.centerY());
                 canvas.translate(0, -islandDy);
-                final int l = canvas.saveLayer(0, 0, getWidth(), getHeight(), pillVibrantDay);
+                canvas.getClipBounds(pillLayerBounds);
+                final int l = canvas.saveLayer(pillLayerBounds.left, pillLayerBounds.top, pillLayerBounds.right, pillLayerBounds.bottom, pillVibrantDay);
                 canvas.scale(1f / SCALE, 1f / SCALE);
                 canvas.drawRenderNode((android.graphics.RenderNode) backdrop);
                 canvas.restoreToCount(l);
@@ -1624,6 +1673,10 @@ public class VoiceLiveOverlay extends View {
         if (Build.VERSION.SDK_INT >= 29 && backdrop != null) {
             ((android.graphics.RenderNode) backdrop).discardDisplayList();
         }
+        if (Build.VERSION.SDK_INT >= 29 && listenNodeObj != null) {
+            ((android.graphics.RenderNode) listenNodeObj).discardDisplayList();
+        }
+        listenNodeObj = null;
         backdrop = null;
         lastBlur = -1;
     }

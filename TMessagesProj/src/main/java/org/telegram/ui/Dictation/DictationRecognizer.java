@@ -415,21 +415,21 @@ public class DictationRecognizer {
     private static final int ASR_LID_PAUSE_GROWTH_MS = 100; // less new speech than this over a tick: a pause
     private static final long ASR_LID_SHORT_PAUSE_MS = 2000; // < 1 s speech followed by 2 s silence: run tinylid & start downloading
     private int asrLidPrevSpeechMs, asrLidAnsweredMs;
+    private static final int ASR_LID_MAX_SPEECH_MS = 30_000;
     private long asrLidLastSpeechAt;
     private float[] asrLidLastProbs;
 
     private final Runnable asrLidTick = new Runnable() {
         @Override
         public void run() {
-            if (finished || stopRequested) return;
+            if (finished || stopRequested || asrLidConfirmed || asrLidPrevSpeechMs >= ASR_LID_MAX_SPEECH_MS) return;
             handler.postDelayed(this, LID_PERIOD);
             if (asrLidBusy || !DictationLid.isReady()) return;
             final int size = audio.size();
             if (size - asrLidLastSize < LID_MIN_NEW_BYTES) return;
             asrLidLastSize = size;
             asrLidBusy = true;
-            final byte[] pcm = audio.copy(0, size);
-            DictationLid.measureSpeech(pcm, speechMs -> {
+            DictationLid.measureSpeech(audio, size, (speech, speechMs) -> {
                 if (finished || stopRequested) {
                     asrLidBusy = false;
                     return;
@@ -449,7 +449,7 @@ public class DictationRecognizer {
                     asrLidBusy = false;
                     return;
                 }
-                DictationLid.predict(pcm, 0, asrLidLanguages(), (probs, ms, heardMs) -> {
+                DictationLid.predictSpeech(speech, 0, asrLidLanguages(), (probs, ms, heardMs) -> {
                     asrLidBusy = false;
                     if (probs == null) return;
                     asrLidAnsweredMs = heardMs;

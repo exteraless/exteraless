@@ -98,26 +98,32 @@ public class ExchangeRates {
     private static long cacheTimestamp;
 
     public static void clearCache() {
-        cacheTimestamp = 0;
+        synchronized (sync) {
+            cacheTimestamp = 0;
+        }
     }
 
     private static boolean isStale() {
-        return getCached() == null || cacheTimestamp == 0 || System.currentTimeMillis() - cacheTimestamp >= CACHE_TTL;
+        synchronized (sync) {
+            return getCached() == null || cacheTimestamp == 0 || System.currentTimeMillis() - cacheTimestamp >= CACHE_TTL;
+        }
     }
 
     public static State getCached() {
-        if (cacheValue == null) {
-            try {
-                String raw = PillStackConfig.ratesCache.String();
-                if (!TextUtils.isEmpty(raw)) {
-                    cacheValue = deserialize(raw);
-                    cacheTimestamp = PillStackConfig.ratesCacheTime.Long();
+        synchronized (sync) {
+            if (cacheValue == null) {
+                try {
+                    String raw = PillStackConfig.ratesCache.String();
+                    if (!TextUtils.isEmpty(raw)) {
+                        cacheValue = deserialize(raw);
+                        cacheTimestamp = PillStackConfig.ratesCacheTime.Long();
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
                 }
-            } catch (Exception e) {
-                FileLog.e(e);
             }
+            return cacheValue;
         }
-        return cacheValue;
     }
 
     public static void fetch(Utilities.Callback<State> callback) {
@@ -157,8 +163,10 @@ public class ExchangeRates {
                                 }
                                 State state = parse(body.string());
                                 if (state != null) {
-                                    cacheValue = state;
-                                    cacheTimestamp = System.currentTimeMillis();
+                                    synchronized (sync) {
+                                        cacheValue = state;
+                                        cacheTimestamp = System.currentTimeMillis();
+                                    }
                                     saveCache(state);
                                 }
                                 complete(state != null ? state : getCached());

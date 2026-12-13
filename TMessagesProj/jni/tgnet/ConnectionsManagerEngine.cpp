@@ -1418,10 +1418,8 @@ void ConnectionsManager::onEngineEvent(uint64_t handle, EngineEvent &event) {
             if (datacenter == nullptr || datacenter->hasPermanentAuthKey()) {
                 break;
             }
-            uint8_t hash[SHA_DIGEST_LENGTH];
-            SHA1(event.payloadData(), 256, hash);
             datacenter->authKeyPerm = new ByteArray((uint8_t *) event.payloadData(), 256);
-            datacenter->authKeyPermId = *((int64_t *) (hash + 12));
+            datacenter->authKeyPermId = engineKeyId(event.payloadData());
             engine->permanentKeysMadeAt[datacenterId] = getCurrentTimeMonotonicMillis();
             if (datacenterId == currentDatacenterId || engine->sessions.empty()) {
                 timeDifference = (int32_t) lround(event.value1);

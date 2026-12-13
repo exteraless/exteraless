@@ -101,15 +101,19 @@ public class WalletDiamondView extends FrameLayout {
                 // Reserve enough pixels for the drag spring without resizing buffers mid-gesture.
                 @Override
                 public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
-                    int side = Math.round(Math.min(width, height) * 3.5f);
+                    int side = bufferSide(width, height);
                     surface.setDefaultBufferSize(side, side);
+                    appliedSide = side;
                     super.onSurfaceTextureAvailable(surface, side, side);
                 }
 
                 @Override
                 public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) {
-                    int side = Math.round(Math.min(width, height) * 3.5f);
-                    surface.setDefaultBufferSize(side, side);
+                    int side = bufferSide(width, height);
+                    if (side != appliedSide) {
+                        surface.setDefaultBufferSize(side, side);
+                        appliedSide = side;
+                    }
                     setDimensions(side, side);
                 }
 
@@ -118,8 +122,19 @@ public class WalletDiamondView extends FrameLayout {
                     super.onSurfaceTextureUpdated(surface);
                     // Hardware-layer recreation can reset the buffer to the view size
                     // without a size callback. Keep it matched to the GL viewport.
-                    int side = Math.round(Math.min(getWidth(), getHeight()) * 3.5f);
-                    if (side > 0) surface.setDefaultBufferSize(side, side);
+                    int side = bufferSide(getWidth(), getHeight());
+                    if (side > 0 && side != appliedSide) {
+                        surface.setDefaultBufferSize(side, side);
+                        appliedSide = side;
+                    }
+                }
+
+                private int appliedSide;
+
+                private int bufferSide(int width, int height) {
+                    int base = Math.min(width, height);
+                    if (base <= 0) return 0;
+                    return Math.max(base, Math.min(Math.round(base * 1.75f), 720));
                 }
 
                 @Override

@@ -551,6 +551,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkbtn_bookmark = 2039;
     private final static int nkbtn_bookmarks_manager = 2040;
     private final static int nkbtn_report = 2041;
+    private final static int nkbtn_edit_and_forward = 2042;
     private final static int nkbtn_clearDeleted = 2100;
     private final static int nkbtn_viewDeleted = 2101;
     private final static int nkbtn_removeDeletedQuote = 2102;
@@ -1617,7 +1618,7 @@ public class ChatActivity extends BaseFragment implements
 
     public void showHeaderItem(boolean show) {
         if (show) {
-            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && !isSidebarAttach()) {
+            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && !isSidebarAttach() && !ChatsConfig.keepAttachButton.Bool()) {
                 if (attachItem != null) {
                     attachItem.setVisibility(View.VISIBLE);
                 }
@@ -2197,7 +2198,7 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return false;
             }
-            var doubleTapAction = message.isOutOwner() ? NaConfig.INSTANCE.getDoubleTapActionOut().Int() : NaConfig.INSTANCE.getDoubleTapAction().Int();
+            var doubleTapAction = getDoubleTapAction(message);
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_NONE) {
                 return false;
             }
@@ -2300,7 +2301,7 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return;
             }
-            var doubleTapAction = messageObject.isOutOwner() ? NaConfig.INSTANCE.getDoubleTapActionOut().Int() : NaConfig.INSTANCE.getDoubleTapAction().Int();
+            var doubleTapAction = getDoubleTapAction(messageObject);
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_NONE) {
                 return;
             }
@@ -2376,6 +2377,11 @@ public class ChatActivity extends BaseFragment implements
             }
         }
     };
+
+    private static int getDoubleTapAction(MessageObject message) {
+        boolean own = message != null && (message.isOutOwner() || message.messageOwner != null && message.messageOwner.out && message.messageOwner.post);
+        return own ? NaConfig.INSTANCE.getDoubleTapActionOut().Int() : NaConfig.INSTANCE.getDoubleTapAction().Int();
+    }
 
     private boolean canSaveByDoubleTap(MessageObject message, boolean noforwards) {
         if (message == null || noforwards || message.isSponsored() || chatMode == MODE_SCHEDULED
@@ -2672,7 +2678,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onAttachButtonHidden() {
-            if (actionBar.isSearchFieldVisible() || isSidebarAttach()) {
+            if (actionBar.isSearchFieldVisible() || isSidebarAttach() || ChatsConfig.keepAttachButton.Bool()) {
                 return;
             }
             if (TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer())) {
@@ -4800,7 +4806,7 @@ public class ChatActivity extends BaseFragment implements
                         return true;
                     }
                     if (headerItem != null) {
-                        if (attachItem != null && chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat))) {
+                        if (attachItem != null && !ChatsConfig.keepAttachButton.Bool() && chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat))) {
                             attachItem.createView().performClick();
                             return true;
                         }
@@ -6748,6 +6754,9 @@ public class ChatActivity extends BaseFragment implements
                             if (group == null || (k == 0 && group.messages.size() == 1) || (k == 1 && !group.transitionParams.drawBackgroundForDeletedItems)) {
                                 continue;
                             }
+                            if (cell.getMessageObject().deleted && isLiveMessageObject(cell.getMessageObject())) {
+                                cell.getMessageObject().deleted = false;
+                            }
                             if ((k == 0 && cell.getMessageObject().deleted) || (k == 1 && !cell.getMessageObject().deleted)) {
                                 continue;
                             }
@@ -7059,7 +7068,11 @@ public class ChatActivity extends BaseFragment implements
                     final ImageReceiver imageReceiver = mcell.getAvatarImage();
                     if (imageReceiver != null && getSideMenuAlpha() < 1.f) {
                         final MessageObject.GroupedMessages groupedMessages = getValidGroupedMessage(message);
-                        boolean updateVisibility = !mcell.getMessageObject().deleted && chatListView.getChildAdapterPosition(child) != RecyclerView.NO_POSITION;
+                        final boolean isLiveRow = chatListView.getChildAdapterPosition(child) != RecyclerView.NO_POSITION;
+                        if (message.deleted && isLiveRow && isLiveMessageObject(message)) {
+                            message.deleted = false;
+                        }
+                        boolean updateVisibility = !message.deleted && isLiveRow;
 
                         boolean replaceAnimation = chatListView.isFastScrollAnimationRunning() || (groupedMessages != null && groupedMessages.transitionParams.backgroundChangeBounds);
                         int top = (replaceAnimation ? child.getTop() : (int) child.getY()) + child.getPaddingTop();
@@ -14978,7 +14991,7 @@ public class ChatActivity extends BaseFragment implements
                 SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(getUserConfig().getCurrentUser(), dialog_id, messageObject, getThreadMessage(), null, null, true, 0, 0);
                 params.sendMessageChatArguments = getMessageChatSendParams();
                 SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                if (chatMode == 0) {
+                if (chatMode == 0 && !NekoConfig.dontScrollOnSend.Bool()) {
                     moveScrollToLastMessage(false);
                 }
                 hideFieldPanel(false);
@@ -15890,7 +15903,7 @@ public class ChatActivity extends BaseFragment implements
             }
             try {
                 Intent takePictureIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-                File image = AndroidUtilities.generatePicturePath();
+                File image = AndroidUtilities.generatePicturePath(!NekoConfig.saveCameraToGallery.Bool() || isSecretChat(), null);
                 if (image != null) {
                     if (Build.VERSION.SDK_INT >= 24) {
                         takePictureIntent.putExtra(MediaStore.EXTRA_OUTPUT, FileProvider.getUriForFile(getParentActivity(), ApplicationLoader.getApplicationId() + ".provider", image));
@@ -15973,7 +15986,7 @@ public class ChatActivity extends BaseFragment implements
             }
             try {
                 Intent takeVideoIntent = new Intent(MediaStore.ACTION_VIDEO_CAPTURE);
-                File video = AndroidUtilities.generateVideoPath();
+                File video = AndroidUtilities.generateVideoPath(!NekoConfig.saveCameraToGallery.Bool() || isSecretChat());
                 if (video != null) {
                     if (Build.VERSION.SDK_INT >= 24) {
                         takeVideoIntent.putExtra(MediaStore.EXTRA_OUTPUT, FileProvider.getUriForFile(getParentActivity(), ApplicationLoader.getApplicationId() + ".provider", video));
@@ -27817,8 +27830,15 @@ public class ChatActivity extends BaseFragment implements
             for (int a = 0, N = messageIds.size(); a < N; a++) {
                 int mid = messageIds.get(a);
                 MessageObject currentMessage = messagesDict[0].get(mid);
+                if (currentMessage == null) {
+                    currentMessage = messagesDict[1].get(mid);
+                }
+                if (currentMessage == null && filteredMessagesDict != null) {
+                    currentMessage = filteredMessagesDict.get(mid);
+                }
                 if (currentMessage != null) {
                     currentMessage.messageOwner.ayuDeleted = true;
+                    currentMessage.deleted = false;
                     chatAdapter.updateRowWithMessageObject(currentMessage, false, false);
                 }
             }
@@ -28887,10 +28907,10 @@ public class ChatActivity extends BaseFragment implements
                 } else if (currentChat != null && currentChat.megagroup && (action instanceof TLRPC.TL_messageActionChatAddUser || action instanceof TLRPC.TL_messageActionChatDeleteUser)) {
                     reloadMegagroup = true;
                 }
-                if (a == 0 && obj.shouldAnimateSending() && chatMode != MODE_SCHEDULED) {
+                if (a == 0 && obj.shouldAnimateSending() && chatMode != MODE_SCHEDULED && !NekoConfig.dontScrollOnSend.Bool()) {
                     needAnimateToMessage = obj;
                 }
-                if (obj.isOut() && obj.wasJustSent) {
+                if (obj.isOut() && obj.wasJustSent && !NekoConfig.dontScrollOnSend.Bool()) {
                     scrollToLastMessage(true, false);
                     return;
                 }
@@ -28926,7 +28946,7 @@ public class ChatActivity extends BaseFragment implements
                         newMentionsCount++;
                     }
                 }
-                if (!isAd && !obj.isAyuDeleted()) {
+                if (!isAd && !obj.isAyuDeleted() && (!obj.isOut() || !NekoConfig.dontScrollOnSend.Bool())) {
                     newUnreadMessageCount++;
                 }
                 if (obj.type == MessageObject.TYPE_DATE || obj.type == MessageObject.TYPE_ACTION_PHOTO) {
@@ -28947,7 +28967,7 @@ public class ChatActivity extends BaseFragment implements
             updateVisibleRows();
         } else {
             boolean wasAtBottom = false;
-            if (hasAyuDeleted && chatListView != null && chatLayoutManager != null) {
+            if ((hasAyuDeleted || NekoConfig.dontScrollOnSend.Bool()) && chatListView != null && chatLayoutManager != null) {
                 int firstVisible = chatLayoutManager.findFirstVisibleItemPosition();
                 if (firstVisible == RecyclerView.NO_POSITION) {
                     firstVisible = 0;
@@ -29062,6 +29082,7 @@ public class ChatActivity extends BaseFragment implements
                 addToPolls(obj, null);
 
                 final boolean canAnimateMessage = a == 0 && obj.shouldAnimateSending() && chatMode != MODE_SCHEDULED
+                    && (!NekoConfig.dontScrollOnSend.Bool() || wasAtBottom)
                     && (chatMode != MODE_QUICK_REPLIES || messages.size() + 1 < getMessagesController().config.quickReplyMessagesLimit.get())
                     && (chatMode != MODE_WELCOME_MESSAGES || messages.size() + 1 < getMessagesController().config.ephemeralWelcomeMessagesMax.get());
                 if (canAnimateMessage) {
@@ -29312,7 +29333,7 @@ public class ChatActivity extends BaseFragment implements
                         newMentionsCount++;
                     }
                 }
-                if (!isAd && !obj.isAyuDeleted()) {
+                if (!isAd && !obj.isAyuDeleted() && (!obj.isOut() || !NekoConfig.dontScrollOnSend.Bool())) {
                     newUnreadMessageCount++;
                 }
                 if (obj.type == MessageObject.TYPE_DATE || obj.type == MessageObject.TYPE_ACTION_PHOTO) {
@@ -29366,7 +29387,7 @@ public class ChatActivity extends BaseFragment implements
                     diff = 0;
                 }
                 if (!isAd && (!hasAyuDeleted || wasAtBottom)) {
-                    boolean shouldScrollToBottom = lastVisible == 0 && diff <= AndroidUtilities.dp(5) && !hasDraftsReplaces || hasFromMe;
+                    boolean shouldScrollToBottom = lastVisible == 0 && diff <= AndroidUtilities.dp(5) && !hasDraftsReplaces || hasFromMe && !NekoConfig.dontScrollOnSend.Bool();
                     if (hasAyuDeleted) {
                         shouldScrollToBottom = wasAtBottom;
                     }
@@ -29685,6 +29706,16 @@ public class ChatActivity extends BaseFragment implements
         return sponsoredMessagesCount;
     }
 
+    private boolean isLiveMessageObject(MessageObject message) {
+        if (message == null) {
+            return false;
+        }
+        final int mid = message.getId();
+        return messagesDict[0].get(mid) == message
+            || messagesDict[1].get(mid) == message
+            || filteredMessagesDict != null && filteredMessagesDict.get(mid) == message;
+    }
+
     private void processDeletedMessages(ArrayList<Integer> markAsDeletedMessages, long channelId, boolean sent) {
         processDeletedMessages(markAsDeletedMessages, channelId, sent, true);
     }
@@ -29734,6 +29765,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         int commentsDeleted = 0;
+        ArrayList<MessageObject> keptDeletedMessages = null;
         for (int a = 0; a < size; a++) {
             Integer mid = markAsDeletedMessages.get(a);
             MessageObject obj = chatAdapter != null && chatAdapter.isFiltered ? filteredMessagesDict.get(mid) :  messagesDict[loadIndex].get(mid);
@@ -29741,6 +29773,13 @@ public class ChatActivity extends BaseFragment implements
             if (!AyuSavePreferences.saveDeletedMessageFor(currentAccount, getDialogId(), obj) || AyuState.isDeletePermitted(getDialogId(), mid)) {
                 AyuState.messageDeleted(getDialogId(), mid);
             } else {
+                if (obj != null) {
+                    obj.deleted = false;
+                    if (keptDeletedMessages == null) {
+                        keptDeletedMessages = new ArrayList<>();
+                    }
+                    keptDeletedMessages.add(obj);
+                }
                 continue;
             }
 
@@ -30048,6 +30087,22 @@ public class ChatActivity extends BaseFragment implements
 
         if (chatMode == MODE_QUICK_REPLIES && messages != null && messages.isEmpty()) {
             threadMessageId = 0;
+        }
+        if (keptDeletedMessages != null) {
+            final ArrayList<MessageObject> keptMessagesFinal = keptDeletedMessages;
+            AndroidUtilities.runOnUIThread(() -> {
+                boolean restored = false;
+                for (int i = 0, n = keptMessagesFinal.size(); i < n; i++) {
+                    MessageObject kept = keptMessagesFinal.get(i);
+                    if (kept != null && kept.deleted && isLiveMessageObject(kept)) {
+                        kept.deleted = false;
+                        restored = true;
+                    }
+                }
+                if (restored && chatListView != null) {
+                    chatListView.invalidate();
+                }
+            });
         }
     }
 
@@ -37464,13 +37519,13 @@ public class ChatActivity extends BaseFragment implements
                                 success = false;
                             }
                         }
-                        if (success && chatMode == 0) {
+                        if (success && chatMode == 0 && !NekoConfig.dontScrollOnSend.Bool()) {
                             moveScrollToLastMessage(false);
                         }
                     } else {
                         if (getSendMessagesHelper().retrySendMessage(object, false, payStars)) {
                             updateVisibleRows();
-                            if (chatMode == 0) {
+                            if (chatMode == 0 && !NekoConfig.dontScrollOnSend.Bool()) {
                                 moveScrollToLastMessage(false);
                             }
                         }
@@ -39256,6 +39311,9 @@ public class ChatActivity extends BaseFragment implements
                     cell.setChecked(false, false, true);
                 }
 
+                if (messageObject != null && messageObject.deleted && isLiveMessageObject(messageObject)) {
+                    messageObject.deleted = false;
+                }
                 if (messageObject != null && (!messageObject.deleted || cell.linkedChatId != linkedChatId) && !suppressUpdateMessageObject) {
                     cell.setIsUpdating(true);
                     if (isFeedSearch()) {
@@ -39770,13 +39828,13 @@ public class ChatActivity extends BaseFragment implements
         params.monoForumPeer = getSendMonoForumPeerId();
         params.suggestionParams = messageSuggestionParams;
         getSendMessagesHelper().sendMessage(params);
-        if (chatMode == 0) {
+        if (chatMode == 0 && !NekoConfig.dontScrollOnSend.Bool()) {
             moveScrollToLastMessage(false);
         }
         if (locationType == LocationActivity.LOCATION_TYPE_SEND || locationType == LocationActivity.LOCATION_TYPE_SEND_WITH_LIVE) {
             afterMessageSend();
         }
-        if (paused) {
+        if (paused && !NekoConfig.dontScrollOnSend.Bool()) {
             scrollToTopOnResume = true;
         }
     }
@@ -42574,6 +42632,9 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 MessageObject message = messages.get(position - messagesStartRow);
+                if (message != null && message.deleted && isLiveMessageObject(message)) {
+                    message.deleted = false;
+                }
                 View view = holder.itemView;
 
                 if (view instanceof ChatMessageUnsupportedCell) {
@@ -43139,7 +43200,8 @@ public class ChatActivity extends BaseFragment implements
                 // return messages.get(position - messagesStartRow).contentType;
                 // Message filter start
                 var msg = messages.get(position - messagesStartRow);
-                if (isHiddenByFilters(msg)) {
+                final boolean filtersActive = areFiltersActive();
+                if (isHiddenByFilters(msg, filtersActive)) {
                     return -1000;
                 }
                 if (msg.contentType == 2) { // ChatUnreadCell
@@ -43147,7 +43209,7 @@ public class ChatActivity extends BaseFragment implements
                     boolean hasVisibleAfter = false;
                     for (int i = scanIndex; i >= 0; i--) {
                         var m = messages.get(i);
-                        if (m == null || isHiddenByFilters(m)) {
+                        if (m == null || isHiddenByFilters(m, filtersActive)) {
                             continue;
                         }
                         hasVisibleAfter = true;
@@ -43157,7 +43219,7 @@ public class ChatActivity extends BaseFragment implements
                         return -1000;
                     }
                 }
-                if (msg.isDateObject && !hasVisibleMessagesOfDay(messages, position - messagesStartRow)) {
+                if (msg.isDateObject && !hasVisibleMessagesOfDay(messages, position - messagesStartRow, filtersActive)) {
                     return -1000;
                 }
                 return msg.contentType;
@@ -43174,11 +43236,15 @@ public class ChatActivity extends BaseFragment implements
             return 4;
         }
 
-        private boolean isHiddenByFilters(MessageObject m) {
+        private boolean areFiltersActive() {
+            return AyuFilter.hasActiveFilters(dialog_id) || AyuFilter.shouldHideSenders() && ChatObject.isMegagroup(currentChat) && !AyuFilter.isDialogExcluded(dialog_id);
+        }
+
+        private boolean isHiddenByFilters(MessageObject m, boolean filtersActive) {
             if (m == null || m.messageOwner != null && m.messageOwner.hide) {
                 return true;
             }
-            if (m.isDateObject || m.contentType == 2) {
+            if (!filtersActive || m.isDateObject || m.contentType == 2) {
                 return false;
             }
             if (AyuFilter.shouldHideSenders() && ChatObject.isMegagroup(currentChat) && !AyuFilter.isDialogExcluded(dialog_id)) {
@@ -43196,7 +43262,7 @@ public class ChatActivity extends BaseFragment implements
             return AyuFilter.isFiltered(m, getGroup(m.getGroupId()));
         }
 
-        private boolean hasVisibleMessagesOfDay(ArrayList<MessageObject> messages, int dateIndex) {
+        private boolean hasVisibleMessagesOfDay(ArrayList<MessageObject> messages, int dateIndex, boolean filtersActive) {
             boolean any = false;
             for (int i = dateIndex - 1; i >= 0; i--) {
                 MessageObject m = messages.get(i);
@@ -43210,7 +43276,7 @@ public class ChatActivity extends BaseFragment implements
                     continue;
                 }
                 any = true;
-                if (!isHiddenByFilters(m)) {
+                if (!isHiddenByFilters(m, filtersActive)) {
                     return true;
                 }
             }
@@ -43333,6 +43399,9 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 MessageObject message = messages.get(position - messagesStartRow);
+                if (message != null && message.deleted && isLiveMessageObject(message)) {
+                    message.deleted = false;
+                }
                 View view = holder.itemView;
                 if (message != null && message.messageOwner != null && message.messageOwner.media_unread && message.messageOwner.mentioned && !message.isAyuDeleted()) {
                     if (!inPreviewMode && chatMode == 0) {
@@ -43712,7 +43781,7 @@ public class ChatActivity extends BaseFragment implements
             searchItem.setSearchFieldCaption(null);
             animatorSearchFieldVisibility.setValue(false, true);
             animatorSearchHashtagHistoryVisibility.setValue(false, true);
-            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat)) && !isSidebarAttach()) {
+            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat)) && !isSidebarAttach() && !ChatsConfig.keepAttachButton.Bool()) {
                 boolean showAttachItem = !isTitleCentered();
                 if (headerItem != null) {
                     headerItem.setVisibility(showAttachItem ? View.GONE : View.VISIBLE);
@@ -46154,11 +46223,15 @@ public class ChatActivity extends BaseFragment implements
             if (!canPerformActions() || actionBar.isActionModeShowed() || chatMode == MODE_SCHEDULED) {
                 return false;
             }
-            int originalId = DeletedReplyQuote.findOriginal(currentAccount, messageObject);
-            if (originalId == 0) {
+            if (!DeletedReplyQuote.hasQuote(messageObject)) {
                 return false;
             }
-            scrollToMessageId(originalId, messageObject.getId(), true, 0, true, 0);
+            DeletedReplyQuote.findOriginalAsync(currentAccount, messageObject, originalId -> {
+                if (isFinished || fragmentView == null || originalId == null || originalId == 0) {
+                    return;
+                }
+                scrollToMessageId(originalId, messageObject.getId(), true, 0, true, 0);
+            });
             return true;
         }
 
@@ -49657,6 +49730,10 @@ public class ChatActivity extends BaseFragment implements
                 repeatMessage(false, true);
                 break;
             }
+            case nkbtn_edit_and_forward: {
+                openEditAndForward(selectedObject);
+                break;
+            }
             case nkbtn_forward_nocaption:
             case nkbtn_forward_noquote: {
                 noForwardQuote = true;
@@ -49902,6 +49979,72 @@ public class ChatActivity extends BaseFragment implements
                 break;
             }
         }
+    }
+
+    private void openEditAndForward(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null || TextUtils.isEmpty(messageObject.messageOwner.message)) {
+            return;
+        }
+        final String text = messageObject.messageOwner.message;
+        final ArrayList<TLRPC.MessageEntity> entities = messageObject.messageOwner.entities == null ? new ArrayList<>() : new ArrayList<>(messageObject.messageOwner.entities);
+        Bundle args = new Bundle();
+        args.putBoolean("onlySelect", true);
+        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+        args.putBoolean("canSelectTopics", true);
+        DialogsActivity fragment = new DialogsActivity(args);
+        fragment.setDelegate((dialogsFragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+            if (dids == null || dids.isEmpty()) {
+                return false;
+            }
+            MessagesStorage.TopicKey topicKey = dids.get(0);
+            final long did = topicKey.dialogId;
+            if (did == dialog_id && getTopicId() == topicKey.topicId && chatMode == MODE_DEFAULT) {
+                dialogsFragment.finishFragment();
+                applyEditAndForwardText(this, text, entities);
+                return true;
+            }
+            Bundle chatArgs = new Bundle();
+            if (DialogObject.isEncryptedDialog(did)) {
+                chatArgs.putInt("enc_id", DialogObject.getEncryptedChatId(did));
+            } else {
+                if (DialogObject.isUserDialog(did)) {
+                    chatArgs.putLong("user_id", did);
+                } else {
+                    chatArgs.putLong("chat_id", -did);
+                }
+                if (!getMessagesController().checkCanOpenChat(chatArgs, dialogsFragment)) {
+                    return true;
+                }
+            }
+            if (getMessagesController().isMonoForum(did)) {
+                chatArgs.putInt("chatMode", ChatActivity.MODE_SUGGESTIONS);
+                if (!getMessagesController().isMonoForumWithManageRights(did)) {
+                    chatArgs.putBoolean("isSubscriberSuggestions", true);
+                }
+            }
+            ChatActivity chatActivity = new ChatActivity(chatArgs);
+            if (topicKey.topicId != 0 || topicsFragment != null) {
+                ForumUtilities.applyTopic(chatActivity, topicKey);
+                dialogsFragment.removeSelfFromStack();
+            }
+            if (presentFragment(chatActivity, true)) {
+                applyEditAndForwardText(chatActivity, text, entities);
+            } else {
+                dialogsFragment.finishFragment();
+            }
+            return true;
+        });
+        presentFragment(fragment);
+    }
+
+    private static void applyEditAndForwardText(ChatActivity target, String text, ArrayList<TLRPC.MessageEntity> entities) {
+        ChatActivityEnterView enterView = target.chatActivityEnterView;
+        if (enterView == null || enterView.getEditField() == null) {
+            return;
+        }
+        CharSequence formatted = ChatActivityEnterView.applyMessageEntities(entities, text, enterView.getEditField().getPaint().getFontMetricsInt());
+        enterView.setFieldText(formatted != null ? formatted : text);
+        enterView.getEditField().setSelection(enterView.getEditField().length());
     }
 
     private void repeatMessage(boolean isLongClick, boolean isRepeatasCopy) {
@@ -52219,6 +52362,11 @@ public class ChatActivity extends BaseFragment implements
                             items.add(LocaleController.getString(R.string.NoQuoteForward));
                             options.add(nkbtn_forward_noquote);
                             icons.add(R.drawable.msg_forward_noquote);
+                        }
+                        if (NaConfig.INSTANCE.getShowEditAndForward().Bool() && selectedObjectGroup == null && selectedObject.type == MessageObject.TYPE_TEXT && !TextUtils.isEmpty(selectedObject.messageOwner.message)) {
+                            items.add(LocaleController.getString(R.string.EditAndForward));
+                            options.add(nkbtn_edit_and_forward);
+                            icons.add(R.drawable.msg_edit);
                         }
                     }
                     if (NaConfig.INSTANCE.getShowSetReminder().Bool()) {

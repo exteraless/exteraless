@@ -544,7 +544,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabs[INDEX_FEED] == null || !isFeedTabEnabled()) {
             return;
         }
-        final int feedUnreadCount = FeedController.getInstance(currentAccount).getUnreadCount();
+        final int feedUnreadCount = AppearanceConfig.showFeedUnreadCounter()
+                ? FeedController.getInstance(currentAccount).getUnreadCount() : 0;
         tabs[INDEX_FEED].setCounter(feedUnreadCount > 0 ? LocaleController.formatNumber(feedUnreadCount, ',') : null, false, animated);
     }
 
@@ -864,7 +865,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     selectedPaint.setStyle(Paint.Style.STROKE);
                     selectedPaint.setStrokeWidth(dp(1.33f));
                     selectedPaint.setColor(getThemedColor(Theme.key_featuredStickers_addButton));
-                    canvas.drawCircle(getWidth() / 2.0f, getHeight() / 2.0f, dp(16), selectedPaint);
+                    final float half = dp(16);
+                    final float r = AppearanceConfig.getAvatarCorners(half * 2f);
+                    AndroidUtilities.rectTmp.set(getWidth() / 2.0f - half, getHeight() / 2.0f - half, getWidth() / 2.0f + half, getHeight() / 2.0f + half);
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, selectedPaint);
                 }
                 super.dispatchDraw(canvas);
             }
@@ -1214,8 +1218,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.notificationsCountUpdated || id == NotificationCenter.updateInterfaces) {
+        if (id == NotificationCenter.notificationsCountUpdated) {
             checkUnreadCount(fragmentView != null && fragmentView.isAttachedToWindow());
+        } else if (id == NotificationCenter.updateInterfaces) {
+            final int mask = args.length > 0 && args[0] instanceof Integer ? (Integer) args[0] : 0;
+            if ((mask & (MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE | MessagesController.UPDATE_MASK_NEW_MESSAGE)) != 0) {
+                checkUnreadCount(fragmentView != null && fragmentView.isAttachedToWindow());
+            }
         } else if (id == NotificationCenter.appUpdateLoading) {
             if (updateLayout != null) {
                 updateLayout.updateFileProgress(null);

@@ -471,7 +471,7 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
 
         @Override
         boolean hasDisplayList() {
-            return false;
+            return true;
         }
 
         @Override

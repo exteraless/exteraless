@@ -1164,7 +1164,7 @@ public final class BaseIconPacks {
         map.put(R.drawable.msg_voice_headphones,      R.drawable.msg_voice_headphones_solar);
         map.put(R.drawable.msg_voice_phone,           R.drawable.msg_voice_phone_solar);
         map.put(R.drawable.msg_voice_pip,             R.drawable.msg_voice_pip_solar);
-        map.put(R.drawable.msg_voice_speaker,         R.drawable.notifications_on_solar);
+        map.put(R.drawable.msg_voice_speaker,         R.drawable.msg_voice_speaker_solar);
         map.put(R.drawable.msg_voicechat,             R.drawable.msg_voicechat_solar);
         map.put(R.drawable.msg_voicechat2,            R.drawable.msg_voicechat2_solar);
         map.put(R.drawable.msg_work,                  R.drawable.msg_work_solar);

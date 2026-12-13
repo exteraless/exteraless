@@ -42,7 +42,6 @@ import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.FiltersChatCell;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
-import tw.nekomimi.nekogram.utils.AlertUtil;
 import xyz.nextalone.nagram.NaConfig;
 
 public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
@@ -60,6 +59,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
     private int chatFiltersStartRow;
     private int chatFiltersEndRow;
     private int addChatFilterBtnRow;
+    private int bottomDividerRow;
 
     public RegexFiltersSettingActivity() {
     }
@@ -81,6 +81,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         chatFiltersStartRow = -1;
         chatFiltersEndRow = -1;
         addChatFilterBtnRow = -1;
+        bottomDividerRow = -1;
 
         filtersOptionHeaderRow = rowCount++;
         regexFiltersEnableInChatsRow = rowCount++;
@@ -99,6 +100,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         chatFiltersStartRow = rowCount;
         rowCount += chatEntries.size();
         chatFiltersEndRow = rowCount;
+        bottomDividerRow = rowCount++;
     }
 
     @SuppressLint("NotifyDataSetChanged")
@@ -143,7 +145,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
                             text = clipboard.getPrimaryClip().getItemAt(0).coerceToText(context);
                         }
                         if (text == null) {
-                            AlertUtil.showToast("empty data");
+                            BulletinFactory.of(RegexFiltersSettingActivity.this).createSimpleBulletin(R.raw.error, getString(R.string.RegexFiltersImportError)).show();
                             return;
                         }
                         String json = text.toString().trim();
@@ -496,14 +498,16 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean payload) {
             switch (holder.getItemViewType()) {
                 case TYPE_SHADOW:
-                    holder.itemView.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
+                    holder.itemView.setBackground(Theme.getThemedDrawable(mContext,
+                            position == bottomDividerRow ? R.drawable.greydivider_bottom : R.drawable.greydivider,
+                            Theme.key_windowBackgroundGrayShadow));
                     break;
                 case TYPE_CHECK:
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                     if (position == regexFiltersEnableInChatsRow) {
                         textCheckCell.setTextAndCheck(getString(R.string.RegexFiltersEnableInChats), NaConfig.INSTANCE.getRegexFiltersEnableInChats().Bool(), true);
                     } else if (position == ignoreBlockedRow) {
-                        textCheckCell.setTextAndCheck(getString(R.string.IgnoreBlocked), NekoConfig.ignoreBlocked.Bool(), true);
+                        textCheckCell.setTextAndCheck(getString(R.string.IgnoreBlocked), NekoConfig.ignoreBlocked.Bool(), false);
                     }
                     break;
                 case TYPE_TEXT:
@@ -550,7 +554,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == filtersOptionDividerRow || position == dividerRow) {
+            if (position == filtersOptionDividerRow || position == dividerRow || position == bottomDividerRow) {
                 return TYPE_SHADOW;
             } else if (position == filtersHeaderRow || position == filtersOptionHeaderRow || position == chatFiltersHeaderRow) {
                 return TYPE_HEADER;

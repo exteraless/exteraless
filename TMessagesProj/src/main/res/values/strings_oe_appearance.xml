@@ -9,7 +9,7 @@
     <string name="OEAppearanceAvatarCornersLeft">Square</string>
     <string name="OEAppearanceAvatarCornersRight">Circle</string>
     <string name="OEAppearanceSingleCornerRadius">Single Corner Radius</string>
-    <string name="OEAppearanceSingleCornerRadiusInfo">Forums will have the same avatar shape as chats.</string>
+    <string name="OEAppearanceSingleCornerRadiusInfo">Forums use the same avatar shape as chats.</string>
 
     <!-- Chat List -->
     <string name="OEAppearanceChatList">Chat List</string>
@@ -24,8 +24,8 @@
     <string name="OEAppearanceHideSearchBar">Hide Search Bar</string>
     <string name="OEAppearanceSenderMiniAvatars">Sender Mini Avatars</string>
     <string name="OEAppearanceSavedButton">Saved Messages Button</string>
-    <string name="OEAppearanceSavedButtonInfo">Show a Saved Messages button next to search in the chat list header.</string>
-    <string name="OEAppearanceForceSnowInfo">Falling snowflakes will appear in the action bar, side menu, and chat backgrounds.</string>
+    <string name="OEAppearanceSavedButtonInfo">Next to search in the chat list header</string>
+    <string name="OEAppearanceForceSnowInfo">In the header, drawer and chat backgrounds</string>
     <string name="OEAppearanceTitleText">Title Text</string>
     <string name="OEAppearanceTitleTextApp">@string/AppName</string>
     <string name="OEAppearanceTitleTextUsername">Username</string>
@@ -44,14 +44,13 @@
     <string name="OEAppearanceHideAllChats">Hide \"%1$s\" Tab</string>
     <string name="OEAppearanceLocalPremiumFolderIcons">Allow Premium folder icons</string>
     <string name="OELocalFolderIconChoose">Choose custom emoji</string>
-    <string name="OELocalFolderIconDeviceOnly">Custom emoji folder icons are visible only on this device.</string>
-    <string name="OEAppearanceFoldersInfo">Icons are synchronized with your account.</string>
+    <string name="OELocalFolderIconDeviceOnly">Custom emoji folder icons are only visible on this device.</string>
 
     <!-- App Navigation -->
     <string name="OEAppearanceNavigation">App Navigation</string>
 
     <!-- General Appearance -->
-    <string name="OEAppearanceGeneral">Appearance</string>
+    <string name="OEAppearanceGeneral">General</string>
     <string name="OEAppearanceUseSystemFonts">Use System Fonts</string>
     <string name="OEAppearanceUseSystemEmoji">Use System Emoji</string>
     <string name="OEAppearanceSwitchStyle">Switches</string>
@@ -59,9 +58,8 @@
 
     <!-- Blur &amp; Effects -->
     <string name="OEAppearanceBlur">Blur Options</string>
-    <string name="OEAppearanceForceBlur">Force Blur</string>
+    <string name="OEAppearanceForceBlur">Chat Blur</string>
     <string name="OEAppearanceDisableAvatarBlur">Disable Avatar Blur</string>
-    <string name="OEAppearanceBlurInfo">Blur effects will be applied to all themes, overriding their default settings.</string>
 
     <string name="OEAppearanceRestartNow">Restart</string>
     <string name="OEAppearanceNeedRestart">Restart the app to apply this setting.</string>
@@ -70,7 +68,6 @@
     <string name="OEAppearanceMaterialDesign3" translatable="false">Material Design 3</string>
     <string name="OEAppearanceGooeyAvatar">\"Gooey\" Avatar Animation</string>
     <string name="OEAppearanceCustomThemes">Custom Themes in Chats</string>
-    <string name="OEAppearanceCustomThemesInfo">Each chat will display the theme that was specifically chosen for it.</string>
     <string name="OEAppearanceSections">Sections</string>
     <string name="OEAppearanceSectionRadius">Section Radius</string>
     <string name="OEAppearanceSectionRadiusOff">Off</string>
@@ -85,15 +82,14 @@
     <string name="OEAppearanceGlassOutlineSolid">Solid</string>
     <string name="OEAppearanceGlassOutlineHidden">Hidden</string>
     <string name="OEAppearanceGlassMessageMenu">Glass Message Menu</string>
-    <string name="OEAppearanceGlassMessageMenuInfo">The message menu and the reactions bar become frosted glass.</string>
+    <string name="OEAppearanceGlassMessageMenuInfo">Applies to the menu and reactions bar</string>
     <string name="OEAppearanceGlassMessageMenuBlurOff">Glass menus need blur, which is currently off.</string>
-    <string name="OEAppearancePowerSaverActive">Power saving is on below %1$d%% battery, so blur and animations are paused. The setting is saved and turns back on once you charge.</string>
+    <string name="OEAppearancePowerSaverActive">Power saving is active below %1$d%% — effects are saved and paused until charged.</string>
     <string name="OEAppearancePowerSaverSettings">Power saving</string>
     <string name="OEAppearanceIconPacks">Icon Packs</string>
-    <string name="OEAppearanceIconPacksInfo">Customize icons across the app</string>
     <string name="OEAppearancePillStack">Pill Stack</string>
-    <string name="OEAppearancePillStackInfo">Display interactive pills in the search field</string>
-    <string name="OEAppearanceNavigationSub">Top-right menu and drawer settings</string>
+    <string name="OEAppearancePillStackInfo">Interactive pills in the search bar</string>
+    <string name="OEAppearanceNavigationSub">Bottom bar, drawer and gestures</string>
     <string name="OEAppNavigation">App Navigation</string>
     <string name="OEGeneral">General</string>
     <string name="OETabletMode">Tablet Mode</string>
@@ -108,16 +104,15 @@
     <string name="OEBackAnimationSpring">Spring</string>
     <string name="OEBackAnimationPredictive">Predictive Back</string>
     <string name="OEBackAnimationSlide">Slide</string>
-    <string name="OEBackAnimationInfo">Enables smoother animations when switching screens and opening the side menu.</string>
     <string name="OEPredictiveBackIntensity">Gesture Intensity</string>
     <string name="OEPredictiveBackOff">Off</string>
     <string name="OEPredictiveBackMax">Max</string>
-    <string name="OEPredictiveBackInfo">Adjusts how far the screen moves when swiping back.</string>
+    <string name="OENavigationDrawerHeader">Drawer</string>
     <string name="OENavigationDrawer">Navigation Drawer</string>
     <string name="OENavigationDrawerImmersive">Immersive Animation</string>
-    <string name="OENavigationDrawerInfo">Replaces the top-right menu with a classic swipe-to-open drawer and a hamburger button.</string>
+    <string name="OENavigationDrawerInfo">Replaces the top-right menu with a classic swipe drawer.</string>
     <string name="OEMainMenuItems">Menu Items</string>
-    <string name="OEMainMenuItemsInfo">Tap to show or hide items, hold to reorder. Layout is shared between the menu and the drawer.</string>
+    <string name="OEMainMenuItemsInfo">Tap to show or hide. Hold and drag to reorder.</string>
     <string name="OEMainMenuHiddenItems">Hidden Menu Items</string>
     <string name="OEMainMenuAddDivider">Add Divider</string>
     <string name="OEMainMenuDivider">Divider</string>
@@ -126,10 +121,10 @@
     <string name="OEAppearanceNewChatHeaderStyle">Chat Header</string>
     <string name="OEAppearanceNewNavigationBarStyle">Navigation Bar</string>
     <string name="OEAppearanceM3ListItems">List Items</string>
-    <string name="OEAppearanceMd3QrScanner">QR Code &amp; Scanner (MD3)</string>
+    <string name="OEAppearanceMd3QrScanner">QR Code &amp; Scanner</string>
     <string name="OEAppearanceIosDesign" translatable="false">iOS Design</string>
     <string name="OEAppearanceIosNavigationBarStyle">Navigation Bar</string>
-    <string name="OEAppearanceIosChatHeader">iOS Chat Header</string>
+    <string name="OEAppearanceIosChatHeader">Chat Header</string>
     <string name="OEAppearanceHideAi">Hide AI</string>
     <string name="OEAppearanceHideAiEditor">AI Editor</string>
     <string name="OEAppearanceHideAiSummary">Message Summary</string>
@@ -140,7 +135,6 @@
     <string name="OEAppearanceTabCounterAll">All chats</string>
     <string name="OEAppearanceTabCounterUnmuted">Except muted</string>
     <string name="OEAppearanceTabCounterOff">Off</string>
-    <string name="OEAppearanceEmojiSetsInfo">Change emoji across the app</string>
     <string name="OEAppearanceHideSettingsSections">Hide Settings Sections</string>
     <string name="OEBottomNavigationBar">Bottom Bar</string>
     <string name="OEProfileMusicDesign">Profile Music</string>
@@ -160,4 +154,6 @@
     <string name="OEStartupFolderDontOpen">Don\'t Open by Default</string>
     <string name="OEStartupFolderSet">**%1$s** will open at startup and on account switch</string>
     <string name="OEStartupFolderReset">The first folder will open at startup and on account switch</string>
+    <string name="OEAppearancePinInSelection">Pin Button When Selecting</string>
+    <string name="OEAppearancePinInSelectionInfo">Show in the top bar instead of the ⋮ menu</string>
 </resources>

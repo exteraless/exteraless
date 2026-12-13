@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import app.exteraless.plugins.PluginRuntime;
 import de.robv.android.xposed.XC_MethodHook;
 
 /**
@@ -25,7 +26,7 @@ import de.robv.android.xposed.XC_MethodHook;
  * аргумент вне диапазона индексов проваливает любой argument_*-фильтр, ошибка
  * вычисления (в т.ч. MVEL) — fail closed (фильтр не пройден) + FileLog.
  */
-final class HookFilter {
+public final class HookFilter {
 
     static {
         OptimizerFactory.setDefaultOptimizer(OptimizerFactory.SAFE_REFLECTIVE);
@@ -39,6 +40,13 @@ final class HookFilter {
     private static final ConcurrentHashMap<String, Class<?>> CLASS_CACHE = new ConcurrentHashMap<>();
     /** MVEL-выражение -> скомпилированная форма (CompiledExpression потокобезопасен). */
     private static final ConcurrentHashMap<String, Serializable> MVEL_CACHE = new ConcurrentHashMap<>();
+    private static final int MVEL_CACHE_LIMIT = 256;
+    private static final int CLASS_CACHE_LIMIT = 512;
+
+    public static void releaseCaches() {
+        MVEL_CACHE.clear();
+        CLASS_CACHE.clear();
+    }
 
     /** Аргумент с запрошенным индексом отсутствует — отличается от null-аргумента. */
     private static final Object MISSING = new Object();
@@ -174,6 +182,25 @@ final class HookFilter {
     // ---------- вычисление (на каждый вызов захуканного метода) ----------
 
     /** AND по списку; пустой список — проходит. Ошибка одного фильтра — fail closed. */
+    static boolean evaluateAll(String pluginId, List<HookFilter> filters, XC_MethodHook.MethodHookParam param,
+                               boolean afterPhase) {
+        if (filters == null || filters.isEmpty()) {
+            return true;
+        }
+        if (org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
+            return false;
+        }
+        if (pluginId == null) {
+            return evaluateAll(filters, param, afterPhase);
+        }
+        String previous = PluginRuntime.enter(pluginId);
+        try {
+            return evaluateAll(filters, param, afterPhase);
+        } finally {
+            PluginRuntime.exit(previous);
+        }
+    }
+
     static boolean evaluateAll(List<HookFilter> filters, XC_MethodHook.MethodHookParam param,
                                boolean afterPhase) {
         if (filters == null || filters.isEmpty()) {
@@ -321,6 +348,9 @@ final class HookFilter {
         Serializable s = MVEL_CACHE.get(expression);
         if (s == null) {
             s = MVEL.compileExpression(expression);
+            if (MVEL_CACHE.size() >= MVEL_CACHE_LIMIT) {
+                MVEL_CACHE.clear();
+            }
             MVEL_CACHE.put(expression, s);
         }
         return s;
@@ -377,6 +407,9 @@ final class HookFilter {
             return cached == Unresolvable.class ? null : cached;
         }
         Class<?> loaded = tryLoadClass(name);
+        if (CLASS_CACHE.size() >= CLASS_CACHE_LIMIT) {
+            CLASS_CACHE.clear();
+        }
         CLASS_CACHE.put(name, loaded != null ? loaded : Unresolvable.class);
         if (loaded == null) {
             FileLog.e("HookFilter: cannot resolve class " + name);

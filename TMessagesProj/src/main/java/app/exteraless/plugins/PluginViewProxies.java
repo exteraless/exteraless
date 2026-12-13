@@ -20,10 +20,12 @@ public final class PluginViewProxies {
     private static final String[] OPTIONAL_LISTENER_FIELDS = {"mOnKeyListener", "mOnFocusChangeListener",
             "mOnGenericMotionListener", "mOnDragListener"};
 
-    private static boolean prepared;
-    private static Field listenerInfoField;
-    private static Field[] listenerFields;
-    private static Field seekBarListenerField;
+    private static volatile boolean prepared;
+    private static volatile Field listenerInfoField;
+    private static volatile Field[] listenerFields;
+    private static volatile Field seekBarListenerField;
+    private static final ClassLoader APP_LOADER = PluginViewProxies.class.getClassLoader();
+    private static final ClassLoader FRAMEWORK_LOADER = View.class.getClassLoader();
 
     private PluginViewProxies() {
     }
@@ -49,6 +51,10 @@ public final class PluginViewProxies {
                         && isPluginProxy(seekBarListenerField.get(view))) {
                     seekBarListenerField.set(view, null);
                 }
+                ClassLoader loader = view.getClass().getClassLoader();
+                if (loader != APP_LOADER && loader != FRAMEWORK_LOADER) {
+                    app.exteraless.plugins.utils.ClassProxyFactory.releaseProxyInstance(view);
+                }
                 if (view instanceof ViewGroup) {
                     ViewGroup group = (ViewGroup) view;
                     for (int i = 0; i < group.getChildCount(); i++) {
@@ -64,7 +70,7 @@ public final class PluginViewProxies {
         }
     }
 
-    private static boolean prepare() {
+    private static synchronized boolean prepare() {
         if (prepared) {
             return listenerFields != null;
         }

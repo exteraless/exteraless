@@ -1868,6 +1868,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     public void onPause() {
         super.onPause();
         destroyScanOverlay(); // the camera does not stay on in the background
+        if (cancelListen != null) {
+            cancelListen.run();
+            cancelListen = null;
+        }
     }
 
     private void destroyScanOverlay() {
@@ -4157,6 +4161,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             simpleActionBar.post(this::attachBalanceOverlay);
         }
         GramWallet.getInstance(currentAccount).invalidateState();
+        if (cancelListen == null) cancelListen = GramWallet.getInstance(currentAccount).listen();
         if (nftsList != null && GramWallet.getInstance(currentAccount).isReady()) nftsList.invalidate();
         update();
         if (listView != null) {
@@ -4177,8 +4182,6 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         nftsList = wallet.getCollectibles();
         nftsList.subscribe(onNftsChanged);
-        if (cancelListen != null) cancelListen.run();
-        cancelListen = wallet.listen();
         requestPassword();
         return super.onFragmentCreate();
     }

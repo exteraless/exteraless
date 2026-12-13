@@ -31,7 +31,7 @@
     <string name="ViewHistory">История</string>
     <string name="Nya">Мяу!</string>
     <string name="SensitiveDisableFiltering">Показывать деликатный контент</string>
-    <string name="SensitiveAbout">Отображать деликатный контент в публичных каналах на всех ваших устройствах.</string>
+    <string name="SensitiveAbout">Показывает деликатный контент в публичных каналах на всех устройствах.</string>
     <string name="StickerSize">Размер стикеров</string>
     <string name="StickerSizeDialogMessageBigOne">Большой</string>
     <string name="StickerSizeDialogMessageSmallOne">Маленький</string>
@@ -72,7 +72,7 @@
     <string name="Categories">Настройки</string>
     <string name="OfficialChannel">Канал Nagram</string>
     <string name="About">О проекте</string>
-    <string name="IgnoreBlockedAbout">Вы больше не будете видеть сообщения от заблокированных пользователей в группах.</string>
+    <string name="IgnoreBlockedAbout">Скрывает сообщения заблокированных пользователей в группах.</string>
     <string name="SourceCode">Исходный код</string>
     <string name="ResetStickerSize">Размер стикеров по умолчанию</string>
     <string name="RestartAppToTakeEffect">Перезапустите приложение.</string>
@@ -249,6 +249,7 @@
     <string name="repeatConfirmText">Вы хотите повторить сообщение?</string>
     <string name="rememberAllBackMessages">Запомнить все нажатые ответы</string>
     <string name="DisableInstantCamera">Отключить мгновенную камеру</string>
+    <string name="SaveCameraToGallery">Сохранять медиа с камеры в галерею</string>
     <string name="showSeconds">Время с секундами</string>
     <string name="Name">Имя</string>
     <string name="StickerSettings">Стикеры</string>

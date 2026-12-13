@@ -114,7 +114,7 @@ public final class PrismaHighlightingService implements AutoCloseable {
     private final HashMap<Key, ArrayList<Request>> pending = new HashMap<>();
     private long cachedBytes;
     private boolean closed;
-    private Tokenizer tokenizer;
+    private volatile Tokenizer tokenizer;
     private Throwable initializationError;
     private volatile Set<String> languages;
 
@@ -287,6 +287,26 @@ public final class PrismaHighlightingService implements AutoCloseable {
             failures.failed(error);
         } catch (RuntimeException | LinkageError ignored) {
             // Logging must not prevent completion/unlocking of consumers.
+        }
+    }
+
+    public void trimMemory() {
+        synchronized (lock) {
+            if (closed) return;
+            cache.clear();
+            cachedBytes = 0;
+            if (tokenizer == null) return;
+            worker.execute(
+                    () -> {
+                        synchronized (lock) {
+                            if (closed || !pending.isEmpty()) return;
+                        }
+                        Tokenizer current = tokenizer;
+                        if (current != null) {
+                            tokenizer = null;
+                            current.close();
+                        }
+                    });
         }
     }
 

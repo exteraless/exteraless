@@ -15,6 +15,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.LaunchActivity;
 
@@ -46,11 +47,15 @@ public final class CrashLog {
     private static final String[] COUNTED_CLASSES = {
             "org.telegram.ui.ActionBar.BaseFragment",
             "org.telegram.ui.ChatActivity",
+            "org.telegram.ui.ProfileActivity",
             "android.app.Dialog",
             "android.view.View",
             "org.telegram.ui.Cells.ChatMessageCell",
             "org.telegram.messenger.MessageObject",
             "org.telegram.tgnet.TLRPC$Message",
+            "org.telegram.tgnet.TLRPC$messages_Messages",
+            "org.telegram.tgnet.TLRPC$User",
+            "org.telegram.tgnet.TLRPC$Chat",
             "org.telegram.tgnet.TLObject",
             "java.lang.String",
             "org.telegram.messenger.ImageReceiver",
@@ -165,14 +170,20 @@ public final class CrashLog {
         try {
             int accounts = 0;
             int dialogs = 0;
+            int users = 0;
+            int chats = 0;
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 if (UserConfig.getInstance(a).isClientActivated()) {
                     accounts++;
-                    dialogs += MessagesController.getInstance(a).dialogs_dict.size();
+                    MessagesController mc = MessagesController.getInstance(a);
+                    dialogs += mc.dialogs_dict.size();
+                    users += mc.getUsers().size();
+                    chats += mc.getChats().size();
                 }
             }
-            report.append("accounts: ").append(accounts).append(", dialogs: ").append(dialogs).append('\n');
-            keys.put("accounts", accounts).put("dialogs", dialogs);
+            report.append("accounts: ").append(accounts).append(", dialogs: ").append(dialogs)
+                    .append(", users: ").append(users).append(", chats: ").append(chats).append('\n');
+            keys.put("accounts", accounts).put("dialogs", dialogs).put("users", users).put("chats", chats);
         } catch (Throwable ignore) {
         }
         try {
@@ -193,6 +204,32 @@ public final class CrashLog {
         } catch (Throwable ignore) {
         }
         appendInstanceCounts(report, keys);
+        appendThreadTrace(report, keys, "searchQueue", Utilities.searchQueue);
+    }
+
+    private static void appendThreadTrace(StringBuilder report, JSONObject keys, String label, Thread target) {
+        try {
+            if (target == null || !target.isAlive()) {
+                return;
+            }
+            StackTraceElement[] trace = target.getStackTrace();
+            if (trace == null || trace.length == 0) {
+                return;
+            }
+            StringBuilder summary = new StringBuilder();
+            int limit = Math.min(trace.length, 6);
+            for (int i = 0; i < limit; i++) {
+                if (i > 0) {
+                    summary.append(" <- ");
+                }
+                summary.append(trace[i].getClassName()).append('.').append(trace[i].getMethodName())
+                        .append(':').append(trace[i].getLineNumber());
+            }
+            String value = summary.length() > MAX_KEY_LENGTH ? summary.substring(0, MAX_KEY_LENGTH) : summary.toString();
+            report.append(label).append(": ").append(value).append('\n');
+            keys.put("trace_" + label, value);
+        } catch (Throwable ignore) {
+        }
     }
 
     private static void appendInstanceCounts(StringBuilder report, JSONObject keys) {

@@ -193,16 +193,16 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
 
         otherItem = menu.addItem(MENU_OTHER, R.drawable.ic_ab_other);
         filterItems[FILTER_ALL] = otherItem.addSubItem(MENU_FILTER_BASE + FILTER_ALL, R.drawable.msg_select,
-                localized("IconPickerAllIcons", "All icons"), true);
+                getString(R.string.IconPickerAllIcons), true);
         filterItems[FILTER_REPLACED] = otherItem.addSubItem(MENU_FILTER_BASE + FILTER_REPLACED, R.drawable.msg_select,
-                localized("IconPickerReplacedIcons", "Replaced icons"), true);
+                getString(R.string.IconPickerReplacedIcons), true);
         filterItems[FILTER_NOT_REPLACED] = otherItem.addSubItem(MENU_FILTER_BASE + FILTER_NOT_REPLACED, R.drawable.msg_select,
-                localized("IconPickerNotReplacedIcons", "Not replaced icons"), true);
+                getString(R.string.IconPickerNotReplacedIcons), true);
         updateFilterChecks();
         otherItem.addSubItem(MENU_EDIT_INFO, R.drawable.msg_edit, getString(R.string.Edit));
         if (IconPacksConfig.isEditing()) {
             ActionBarMenuSubItem saveItem = otherItem.addSubItem(MENU_SAVE_AND_EXIT, R.drawable.ic_ab_done,
-                    localized("IconPickerSaveAndExit", "Save and exit"));
+                    getString(R.string.IconPickerSaveAndExit));
             // exteraGram красит пункт в key_featuredStickers_addButtonPressed
             // (IconPacksEditorActivity.java:196); в форке у ActionBarMenuSubItem нет setColors(int,int)
             int accent = getThemedColor(Theme.key_featuredStickers_addButtonPressed);
@@ -523,21 +523,6 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
             return resources.getDrawable(resId);
         } catch (Throwable t) {
             return null;
-        }
-    }
-
-    /**
-     * Строка по имени ресурса: строки подсистемы иконок заводит координатор, и пока их нет,
-     * экран не должен ломать сборку. Как только ключ появится в {@code res/values/strings_oe_icons.xml},
-     * подпись подхватится автоматически.
-     */
-    private static String localized(String key, String fallback) {
-        try {
-            Context context = ApplicationLoader.applicationContext;
-            int id = context.getResources().getIdentifier(key, "string", context.getPackageName());
-            return id == 0 ? fallback : LocaleController.getString(id);
-        } catch (Throwable t) {
-            return fallback;
         }
     }
 

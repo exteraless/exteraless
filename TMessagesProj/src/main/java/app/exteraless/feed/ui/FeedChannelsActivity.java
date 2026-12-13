@@ -260,8 +260,7 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
                     .setChecked(AppearanceConfig.showFeedTab()));
             items.add(UItem.asCheck(ID_UNREAD_COUNTER, getString(R.string.FeedUnreadCounter))
                     .setChecked(AppearanceConfig.showFeedUnreadCounter()));
-            items.add(UItem.asCheck(ID_INCLUDE_ARCHIVED, getString(R.string.FeedIncludeArchived),
-                    getString(R.string.FeedIncludeArchivedInfo), true)
+            items.add(UItem.asCheck(ID_INCLUDE_ARCHIVED, getString(R.string.FeedIncludeArchived))
                     .setChecked(config.getIncludeArchived()));
             items.add(UItem.asCheck(ID_ADD_NEW_CHANNELS, getString(R.string.FeedAddNewChannels),
                     getString(config.getAddNewChannels() ? R.string.FeedAddNewChannelsOnInfo : R.string.FeedAddNewChannelsOffInfo), true)
@@ -294,7 +293,7 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
             items.addAll(hidden);
         }
         if (noQuery && !(shown.isEmpty() && hidden.isEmpty())) {
-            items.add(UItem.asShadow(getString(R.string.FeedChannelsInfo)));
+            items.add(UItem.asShadow((CharSequence) null));
         }
     }
 

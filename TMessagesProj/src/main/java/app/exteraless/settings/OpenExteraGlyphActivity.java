@@ -17,7 +17,6 @@ import org.telegram.ui.Components.BulletinFactory;
 import app.exteraless.glyph.GlyphConfig;
 import app.exteraless.glyph.GlyphController;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
-import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 
 /**
  * Экран «Nothing Glyph» раздела exteraless: подсветка задней панели Nothing Phone
@@ -26,12 +25,12 @@ import tw.nekomimi.nekogram.ui.cells.HeaderCell;
  */
 public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
 
-    private int glyphHeaderRow;
     private int glyphEnableRow;
+    private int enableDividerRow;
     private int glyphNewMessageRow;
+    private int glyphScreenOffRow;
     private int glyphCallsRow;
     private int glyphRecordingRow;
-    private int glyphScreenOffRow;
     private int glyphPreviewRow;
     private int glyphDividerRow;
 
@@ -49,13 +48,22 @@ public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
     protected void updateRows() {
         super.updateRows();
 
-        glyphHeaderRow = addRow("glyphHeader");
-        glyphEnableRow = addRow(GlyphConfig.enabled.getKey());
-        glyphNewMessageRow = addRow(GlyphConfig.onNewMessage.getKey());
-        glyphCallsRow = addRow(GlyphConfig.onCall.getKey());
-        glyphRecordingRow = addRow(GlyphConfig.onRecording.getKey());
-        glyphScreenOffRow = addRow(GlyphConfig.screenOffOnly.getKey());
-        glyphPreviewRow = addRow("glyphPreview");
+        glyphEnableRow = addRow("enable", GlyphConfig.enabled.getKey());
+        if (GlyphConfig.enabled()) {
+            enableDividerRow = addRow();
+            glyphNewMessageRow = addRow(GlyphConfig.onNewMessage.getKey());
+            glyphScreenOffRow = GlyphConfig.onNewMessage() ? addRow(GlyphConfig.screenOffOnly.getKey()) : -1;
+            glyphCallsRow = addRow(GlyphConfig.onCall.getKey());
+            glyphRecordingRow = addRow(GlyphConfig.onRecording.getKey());
+            glyphPreviewRow = addRow("preview", "glyphPreview");
+        } else {
+            enableDividerRow = -1;
+            glyphNewMessageRow = -1;
+            glyphScreenOffRow = -1;
+            glyphCallsRow = -1;
+            glyphRecordingRow = -1;
+            glyphPreviewRow = -1;
+        }
         glyphDividerRow = addRow();
     }
 
@@ -66,7 +74,7 @@ public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
 
     @Override
     public int getSearchGuid() {
-        return 25000;
+        return 31000;
     }
 
     @Override
@@ -101,27 +109,35 @@ public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
             } else {
                 GlyphController.getInstance().shutdown();
             }
-        } else if (position == glyphNewMessageRow) {
+            updateRows();
+            if (listAdapter != null) {
+                listAdapter.notifyDataSetChanged();
+            }
+        } else if (glyphNewMessageRow != -1 && position == glyphNewMessageRow) {
             boolean enabled = GlyphConfig.onNewMessage.toggleConfigBool();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(enabled);
             }
-        } else if (position == glyphCallsRow) {
+            updateRows();
+            if (listAdapter != null) {
+                listAdapter.notifyDataSetChanged();
+            }
+        } else if (glyphCallsRow != -1 && position == glyphCallsRow) {
             boolean enabled = GlyphConfig.onCall.toggleConfigBool();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(enabled);
             }
-        } else if (position == glyphRecordingRow) {
+        } else if (glyphRecordingRow != -1 && position == glyphRecordingRow) {
             boolean enabled = GlyphConfig.onRecording.toggleConfigBool();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(enabled);
             }
-        } else if (position == glyphScreenOffRow) {
+        } else if (glyphScreenOffRow != -1 && position == glyphScreenOffRow) {
             boolean enabled = GlyphConfig.screenOffOnly.toggleConfigBool();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(enabled);
             }
-        } else if (position == glyphPreviewRow) {
+        } else if (glyphPreviewRow != -1 && position == glyphPreviewRow) {
             if (!GlyphController.getInstance().isSupported()) {
                 BulletinFactory.of(this)
                         .createSimpleBulletin(R.raw.info, getString(R.string.OEGlyphUnsupported))
@@ -141,36 +157,29 @@ public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             switch (holder.getItemViewType()) {
-                case TYPE_HEADER: {
-                    HeaderCell cell = (HeaderCell) holder.itemView;
-                    if (position == glyphHeaderRow) {
-                        cell.setText(getString(R.string.OEGlyphTitle));
-                    }
-                    break;
-                }
                 case TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
                     if (position == glyphEnableRow) {
                         cell.setTextAndCheck(getString(R.string.OEGlyphEnable),
-                                GlyphConfig.enabled(), true);
-                    } else if (position == glyphNewMessageRow) {
+                                GlyphConfig.enabled(), false);
+                    } else if (glyphNewMessageRow != -1 && position == glyphNewMessageRow) {
                         cell.setTextAndCheck(getString(R.string.OEGlyphNewMessage),
                                 GlyphConfig.onNewMessage(), true);
-                    } else if (position == glyphCallsRow) {
+                    } else if (glyphScreenOffRow != -1 && position == glyphScreenOffRow) {
+                        cell.setTextAndCheck(getString(R.string.OEGlyphScreenOff),
+                                GlyphConfig.screenOffOnly(), true);
+                    } else if (glyphCallsRow != -1 && position == glyphCallsRow) {
                         cell.setTextAndCheck(getString(R.string.OEGlyphCalls),
                                 GlyphConfig.onCall(), true);
-                    } else if (position == glyphRecordingRow) {
+                    } else if (glyphRecordingRow != -1 && position == glyphRecordingRow) {
                         cell.setTextAndCheck(getString(R.string.OEGlyphRecording),
                                 GlyphConfig.onRecording(), true);
-                    } else if (position == glyphScreenOffRow) {
-                        cell.setTextAndCheck(getString(R.string.OEGlyphScreenOff),
-                                GlyphConfig.screenOffOnly(), false);
                     }
                     break;
                 }
                 case TYPE_TEXT: {
                     TextCell cell = (TextCell) holder.itemView;
-                    if (position == glyphPreviewRow) {
+                    if (glyphPreviewRow != -1 && position == glyphPreviewRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon,
                                 Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(R.string.OEGlyphPreview),
@@ -192,9 +201,9 @@ public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == glyphHeaderRow) {
-                return TYPE_HEADER;
-            } else if (position == glyphPreviewRow) {
+            if (enableDividerRow != -1 && position == enableDividerRow) {
+                return TYPE_SHADOW;
+            } else if (glyphPreviewRow != -1 && position == glyphPreviewRow) {
                 return TYPE_TEXT;
             } else if (position == glyphDividerRow) {
                 return TYPE_INFO_PRIVACY;

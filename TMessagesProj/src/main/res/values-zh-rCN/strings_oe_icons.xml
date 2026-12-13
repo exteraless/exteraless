@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="IconPacks">图标包</string>
-    <string name="IconPacksInfo">使用已安装图标包中的图标替换应用图标。图标包是包含 metadata.json 和图片文件的 .icons 压缩包。</string>
-    <string name="IconPacksHint">点按图标包可启用或禁用，长按可删除。列表中越靠上的图标包优先级越高。</string>
-    <string name="IconPackEnable">启用图标包</string>
-    <string name="IconPackInstalledHeader">已安装的图标包</string>
+    <string name="IconPacksBuiltInHeader">内置图标包</string>
+    <string name="IconPacksBaseCredits">许可协议：Solar Icon Set (CC BY 4.0) 与 Remix Icon (Apache 2.0)。</string>
+    <string name="IconPacksHint">长按图标包可调整顺序、编辑或删除。列表中越靠上的图标包优先级越高。</string>
+    <string name="IconPackEnable">启用自定义图标包</string>
+    <string name="IconPackInstalledHeader">自定义图标包</string>
     <string name="IconPackInstall">安装图标包</string>
     <string name="IconPackInstalledToast">图标包已安装</string>
     <string name="IconPackDelete">删除图标包</string>
@@ -45,4 +46,8 @@
     <string name="IconPackNameCannotBeEmpty">图标包名称不能为空。</string>
     <string name="IconPackRename">重命名</string>
     <string name="IconPackIconsCount">%1$d 个图标</string>
+    <string name="IconPickerAllIcons">全部图标</string>
+    <string name="IconPickerReplacedIcons">已替换图标</string>
+    <string name="IconPickerNotReplacedIcons">未替换图标</string>
+    <string name="IconPickerSaveAndExit">保存并退出</string>
 </resources>

@@ -2252,7 +2252,11 @@ public class ActionBarMenuItem extends FrameLayout {
                 }
             }
         } else if (parentMenu != null) {
-            offsetY = -parentMenu.parentActionBar.getMeasuredHeight() + parentMenu.getTop() + parentMenu.getPaddingTop()/* - (int) parentMenu.parentActionBar.getTranslationY()*/;
+            if (parentMenu.isActionMode && parentMenu.isGlassMode()) {
+                offsetY = additionalYOffset;
+            } else {
+                offsetY = -parentMenu.parentActionBar.getMeasuredHeight() + parentMenu.getTop() + parentMenu.getPaddingTop();
+            }
         } else {
             float scaleY = getScaleY();
             offsetY = -(int) (getMeasuredHeight() * scaleY - (subMenuOpenSide != 2 ? getTranslationY() : 0) / scaleY) + additionalYOffset;

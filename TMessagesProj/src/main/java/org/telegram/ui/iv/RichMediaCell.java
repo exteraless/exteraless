@@ -15,6 +15,9 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.RenderNode;
+import android.graphics.Shader;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -97,6 +100,10 @@ public class RichMediaCell extends RichBlockCell
 
     private final boolean glass = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled();
     private GlassSourceRenderNode blurSource;
+    private RenderNode blurDownsampledNode;
+    private static final int BLUR_DOWNSAMPLE = 6;
+    private boolean blurRecorded;
+    private int blurStateHash;
     private BlurredBackgroundColorProvider blurColors;
     private final ArrayList<ImageView> circleButtons = new ArrayList<>();
     private final HashMap<ImageView, BlurredBackgroundDrawable> circleButtonBg = new HashMap<>();
@@ -152,7 +159,9 @@ public class RichMediaCell extends RichBlockCell
 
         if (glass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             blurSource = new GlassSourceRenderNode(new GlassSourceColor());
-            blurSource.setBlur(dp(24));
+            blurDownsampledNode = new RenderNode("rich-media-blur");
+            final float blurRadius = Math.max(1f, dp(24) / (float) BLUR_DOWNSAMPLE);
+            blurDownsampledNode.setRenderEffect(RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP));
             blurColors = new BlurredBackgroundColorProvider() {
                 @Override public int getShadowColor() { return 0; }
                 @Override public int getBackgroundColor() { return 0x66000000; }
@@ -426,6 +435,22 @@ public class RichMediaCell extends RichBlockCell
             spoilerEffect = null;
         }
         if (settleAnimator != null) { settleAnimator.cancel(); settleAnimator = null; }
+        releaseBlur();
+    }
+
+    private void releaseBlur() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || blurSource == null) return;
+        blurRecorded = false;
+        if (blurDownsampledNode != null) {
+            blurDownsampledNode.discardDisplayList();
+        }
+        if (!blurSource.inRecording()) {
+            blurSource.beginRecording(1, 1);
+            blurSource.endRecording();
+        }
+        for (BlurredBackgroundDrawable bg : circleButtonBg.values()) {
+            bg.invalidateDisplayList();
+        }
     }
 
     private SpoilerEffect2 getSpoilerEffect() {
@@ -697,6 +722,10 @@ public class RichMediaCell extends RichBlockCell
     }
 
     private void drawMedia(Canvas canvas) {
+        drawMedia(canvas, false);
+    }
+
+    private void drawMedia(Canvas canvas, boolean forBlur) {
         final int top = getPaddingTop();
         final int insL = getPaddingLeft();
         final int contentW = Math.max(0, getWidth() - insL - getPaddingRight());
@@ -739,11 +768,11 @@ public class RichMediaCell extends RichBlockCell
             if (!item.hasImage()) {
                 canvas.drawRect(r, backgroundPaint);
             }
-            item.draw(canvas, r);
+            item.draw(canvas, r, !forBlur);
             final MediaUploadState m = item.getMedia();
             if (m != null && m.hasSpoiler && item.hasImage()) {
                 // overlay the blurred copy + particles on top of the just-drawn image to hide it
-                item.drawSpoiler(canvas, r, getSpoilerEffect(), this);
+                item.drawSpoiler(canvas, r, forBlur ? null : getSpoilerEffect(), this);
             }
         }
         canvas.restore();
@@ -754,31 +783,76 @@ public class RichMediaCell extends RichBlockCell
         final int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        if (canvas.isHardwareAccelerated() && !blurSource.inRecording()) {
-            final RecordingCanvas rc = blurSource.beginRecording(w, h);
-            try {
-                drawMedia(rc);
-            } finally {
-                blurSource.endRecording();
+        boolean blurChanged = false;
+        if (canvas.isHardwareAccelerated() && !blurSource.inRecording() && blurDownsampledNode != null) {
+            final int hash = computeBlurStateHash(w, h);
+            if (!blurRecorded || hash != blurStateHash || isBlurContentAnimated()) {
+                blurStateHash = hash;
+                blurRecorded = true;
+                blurChanged = true;
+                final int dw = Math.max(1, (w + BLUR_DOWNSAMPLE - 1) / BLUR_DOWNSAMPLE);
+                final int dh = Math.max(1, (h + BLUR_DOWNSAMPLE - 1) / BLUR_DOWNSAMPLE);
+                blurDownsampledNode.setPosition(0, 0, dw, dh);
+                final RecordingCanvas inner = blurDownsampledNode.beginRecording(dw, dh);
+                try {
+                    inner.scale(1f / BLUR_DOWNSAMPLE, 1f / BLUR_DOWNSAMPLE);
+                    drawMedia(inner, true);
+                } finally {
+                    blurDownsampledNode.endRecording();
+                }
+                final RecordingCanvas rc = blurSource.beginRecording(w, h);
+                try {
+                    rc.scale(BLUR_DOWNSAMPLE, BLUR_DOWNSAMPLE);
+                    rc.drawRenderNode(blurDownsampledNode);
+                } finally {
+                    blurSource.endRecording();
+                }
             }
         }
 
         for (int i = 0; i < circleButtons.size(); i++) {
             final ImageView b = circleButtons.get(i);
             if (b == addButton || b == switchModeButton) continue;
-            drawGlassButton(canvas, b);
+            drawGlassButton(canvas, b, blurChanged);
         }
-        drawGlassButton(canvas, switchModeButton);
-        drawGlassButton(canvas, addButton);
+        drawGlassButton(canvas, switchModeButton, blurChanged);
+        drawGlassButton(canvas, addButton, blurChanged);
     }
 
-    private void drawGlassButton(Canvas canvas, ImageView b) {
+    private boolean isBlurContentAnimated() {
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).isDrawingAnimated()) return true;
+        }
+        return false;
+    }
+
+    private int computeBlurStateHash(int w, int h) {
+        int hash = w;
+        hash = 31 * hash + h;
+        hash = 31 * hash + getPaddingLeft();
+        hash = 31 * hash + getPaddingTop();
+        hash = 31 * hash + imageH;
+        hash = 31 * hash + currentPage;
+        hash = 31 * hash + Float.floatToIntBits(pageOffset);
+        hash = 31 * hash + RichBlockChrome.quoteDepth(currentRow);
+        for (int i = 0; i < items.size(); i++) {
+            hash = 31 * hash + items.get(i).getDrawStateHash();
+        }
+        for (int i = 0; i < itemRects.size(); i++) {
+            hash = 31 * hash + itemRects.get(i).hashCode();
+        }
+        return hash;
+    }
+
+    private void drawGlassButton(Canvas canvas, ImageView b, boolean blurChanged) {
         if (b.getVisibility() != VISIBLE) return;
         final BlurredBackgroundDrawable bg = circleButtonBg.get(b);
         if (bg == null) return;
         bg.setBounds(b.getLeft(), b.getTop(), b.getRight(), b.getBottom());
         bg.setAlpha((int) (b.getAlpha() * 255));
-        bg.invalidateDisplayList();
+        if (blurChanged) {
+            bg.invalidateDisplayList();
+        }
         bg.draw(canvas);
     }
 

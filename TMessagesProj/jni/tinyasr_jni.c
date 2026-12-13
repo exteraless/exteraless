@@ -7,13 +7,22 @@
 #include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 #include "tinyasr.h"
 #include "opusfile.h"
 
 static uint8_t *read_file(JNIEnv *env, jstring path, size_t *len) {
+    if (path == NULL) {
+        return NULL;
+    }
     const char *p = (*env)->GetStringUTFChars(env, path, NULL);
+    if (p == NULL) {
+        return NULL;
+    }
     FILE *f = fopen(p, "rb");
     (*env)->ReleaseStringUTFChars(env, path, p);
     if (f == NULL) {
@@ -30,6 +39,54 @@ static uint8_t *read_file(JNIEnv *env, jstring path, size_t *len) {
     fclose(f);
     *len = (size_t) n;
     return buf;
+}
+
+static uint8_t *map_file(JNIEnv *env, jstring path, size_t *len) {
+    if (path == NULL) {
+        return NULL;
+    }
+    const char *p = (*env)->GetStringUTFChars(env, path, NULL);
+    if (p == NULL) {
+        return NULL;
+    }
+    const int fd = open(p, O_RDONLY | O_CLOEXEC);
+    (*env)->ReleaseStringUTFChars(env, path, p);
+    if (fd < 0) {
+        return NULL;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0 || st.st_size <= 0) {
+        close(fd);
+        return NULL;
+    }
+    void *data = mmap(NULL, (size_t) st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    if (data == MAP_FAILED) {
+        return NULL;
+    }
+    *len = (size_t) st.st_size;
+    return (uint8_t *) data;
+}
+
+static uint8_t *load_file(JNIEnv *env, jstring path, size_t *len, int *mapped) {
+    uint8_t *data = map_file(env, path, len);
+    if (data != NULL) {
+        *mapped = 1;
+        return data;
+    }
+    *mapped = 0;
+    return read_file(env, path, len);
+}
+
+static void release_file(uint8_t *data, size_t len, int mapped) {
+    if (data == NULL) {
+        return;
+    }
+    if (mapped) {
+        munmap(data, len);
+    } else {
+        free(data);
+    }
 }
 
 static double monotonic(void) {
@@ -97,8 +154,9 @@ JNIEXPORT void Java_org_telegram_ui_Dictation_DictationAsr_nativePinFast(JNIEnv 
 /** The recognizer (.tzf) and the VAD (.onnx) files → models, 0 on failure (the reason in the log). */
 JNIEXPORT jlong Java_org_telegram_ui_Dictation_DictationAsr_nativeLoad(JNIEnv *env, jclass clazz, jstring asrPath, jstring vadPath) {
     size_t asr_len = 0, vad_len = 0;
-    uint8_t *asr = read_file(env, asrPath, &asr_len);
-    uint8_t *vad = read_file(env, vadPath, &vad_len);
+    int asr_mapped = 0, vad_mapped = 0;
+    uint8_t *asr = load_file(env, asrPath, &asr_len, &asr_mapped);
+    uint8_t *vad = load_file(env, vadPath, &vad_len, &vad_mapped);
     tinyasr_models *m = NULL;
     char err[256] = {0};
     if (asr != NULL && vad != NULL) {
@@ -111,8 +169,8 @@ JNIEXPORT jlong Java_org_telegram_ui_Dictation_DictationAsr_nativeLoad(JNIEnv *e
             __android_log_print(ANDROID_LOG_DEBUG, "Dictation", "tinyasr: %d thread(s), pinned to %d of %d cores", threads, pin_cores, all_cores);
         }
     }
-    free(asr);
-    free(vad);
+    release_file(asr, asr_len, asr_mapped);
+    release_file(vad, vad_len, vad_mapped);
     return (jlong) (intptr_t) m;
 }
 
@@ -129,12 +187,16 @@ JNIEXPORT jint Java_org_telegram_ui_Dictation_DictationAsr_nativeVersion(JNIEnv 
 JNIEXPORT jobjectArray Java_org_telegram_ui_Dictation_DictationAsr_nativeLangs(JNIEnv *env, jclass clazz, jlong models) {
     const tinyasr_models *m = (const tinyasr_models *) (intptr_t) models;
     const uint32_t n = tinyasr_lang_count(m);
-    jobjectArray out = (*env)->NewObjectArray(env, (jsize) n, (*env)->FindClass(env, "java/lang/String"), NULL);
+    jclass stringClass = (*env)->FindClass(env, "java/lang/String");
+    if (stringClass == NULL) return NULL;
+    jobjectArray out = (*env)->NewObjectArray(env, (jsize) n, stringClass, NULL);
+    (*env)->DeleteLocalRef(env, stringClass);
     if (out == NULL) return NULL;
     for (uint32_t i = 0; i < n; i++) {
         const char *code = tinyasr_lang(m, i);
         if (code == NULL) continue;
         jstring s = (*env)->NewStringUTF(env, code);
+        if (s == NULL) return NULL;
         (*env)->SetObjectArrayElement(env, out, (jsize) i, s);
         (*env)->DeleteLocalRef(env, s);
     }
@@ -143,7 +205,14 @@ JNIEXPORT jobjectArray Java_org_telegram_ui_Dictation_DictationAsr_nativeLangs(J
 
 JNIEXPORT jlong Java_org_telegram_ui_Dictation_DictationAsr_nativeSessionNew(JNIEnv *env, jclass clazz, jlong models, jstring langs, jstring startLang, jint beam, jboolean lowCpu) {
     const char *l = langs != NULL ? (*env)->GetStringUTFChars(env, langs, NULL) : NULL;
+    if (langs != NULL && l == NULL) {
+        return 0;
+    }
     const char *sl = startLang != NULL ? (*env)->GetStringUTFChars(env, startLang, NULL) : NULL;
+    if (startLang != NULL && sl == NULL) {
+        if (l != NULL) (*env)->ReleaseStringUTFChars(env, langs, l);
+        return 0;
+    }
     tinyasr_session *s = tinyasr_session_new((const tinyasr_models *) (intptr_t) models, l, sl, monotonic, (uint32_t) beam, lowCpu ? 1 : 0);
     if (l != NULL) (*env)->ReleaseStringUTFChars(env, langs, l);
     if (sl != NULL) (*env)->ReleaseStringUTFChars(env, startLang, sl);
@@ -152,12 +221,22 @@ JNIEXPORT jlong Java_org_telegram_ui_Dictation_DictationAsr_nativeSessionNew(JNI
 
 /** 16 kHz mono PCM16 little-endian [offset, offset + length) of {@code pcm} → the events, JSON. */
 JNIEXPORT jstring Java_org_telegram_ui_Dictation_DictationAsr_nativeSessionPush(JNIEnv *env, jclass clazz, jlong session, jbyteArray pcm, jint offset, jint length) {
+    if (session == 0 || pcm == NULL || offset < 0 || length < 0) {
+        return NULL;
+    }
+    if ((int64_t) offset + (int64_t) length > (int64_t) (*env)->GetArrayLength(env, pcm)) {
+        return NULL;
+    }
     const size_t n = (size_t) length / 2;
     float *audio = (float *) malloc(n * sizeof(float) + 1);
     if (audio == NULL) {
         return NULL;
     }
     jbyte *bytes = (*env)->GetByteArrayElements(env, pcm, NULL);
+    if (bytes == NULL) {
+        free(audio);
+        return NULL;
+    }
     const uint8_t *p = (const uint8_t *) bytes + offset;
     for (size_t i = 0; i < n; i++) {
         audio[i] = (int16_t) (p[i * 2] | (p[i * 2 + 1] << 8)) / 32768.0f;
@@ -282,9 +361,15 @@ static float *decode_opus(const char *path, size_t *n, int err[3]) {
 /** An .ogg (Opus) file → 16 kHz mono floats, null when it can't be read. */
 JNIEXPORT jfloatArray Java_org_telegram_ui_Dictation_DictationAsr_nativeDecode(JNIEnv *env, jclass clazz, jstring oggPath, jintArray errOut) {
     jint err[3] = {0, 0, 0};
-    const char *p = (*env)->GetStringUTFChars(env, oggPath, NULL);
+    if (errOut != NULL && (*env)->GetArrayLength(env, errOut) < 3) {
+        errOut = NULL;
+    }
+    const char *p = oggPath != NULL ? (*env)->GetStringUTFChars(env, oggPath, NULL) : NULL;
     if (p == NULL) {
         err[0] = 5;
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+        }
         if (errOut != NULL) (*env)->SetIntArrayRegion(env, errOut, 0, 3, err);
         return NULL;
     }
@@ -300,6 +385,9 @@ JNIEXPORT jfloatArray Java_org_telegram_ui_Dictation_DictationAsr_nativeDecode(J
         (*env)->SetFloatArrayRegion(env, out, 0, (jsize) n, pcm);
     } else {
         err[0] = 4;
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+        }
     }
     if (errOut != NULL) (*env)->SetIntArrayRegion(env, errOut, 0, 3, err);
     free(pcm);
@@ -307,12 +395,19 @@ JNIEXPORT jfloatArray Java_org_telegram_ui_Dictation_DictationAsr_nativeDecode(J
 }
 
 JNIEXPORT jlong Java_org_telegram_ui_Dictation_DictationAsr_nativeFileNew(JNIEnv *env, jclass clazz, jlong models, jfloatArray pcm, jstring langs, jint beam) {
+    if (pcm == NULL) {
+        return 0;
+    }
     const jsize n = (*env)->GetArrayLength(env, pcm);
     jfloat *samples = (*env)->GetFloatArrayElements(env, pcm, NULL);
     if (samples == NULL) {
         return 0;
     }
     const char *l = langs != NULL ? (*env)->GetStringUTFChars(env, langs, NULL) : NULL;
+    if (langs != NULL && l == NULL) {
+        (*env)->ReleaseFloatArrayElements(env, pcm, samples, JNI_ABORT);
+        return 0;
+    }
     tinyasr_file *f = tinyasr_file_new((const tinyasr_models *) (intptr_t) models, samples, (size_t) n, l, (uint32_t) beam);
     if (l != NULL) (*env)->ReleaseStringUTFChars(env, langs, l);
     (*env)->ReleaseFloatArrayElements(env, pcm, samples, JNI_ABORT);
@@ -325,7 +420,8 @@ JNIEXPORT jstring Java_org_telegram_ui_Dictation_DictationAsr_nativeFileNext(JNI
 }
 
 JNIEXPORT jstring Java_org_telegram_ui_Dictation_DictationAsr_nativeFileLang(JNIEnv *env, jclass clazz, jlong file) {
-    return (*env)->NewStringUTF(env, tinyasr_file_lang((const tinyasr_file *) (intptr_t) file));
+    const char *lang = tinyasr_file_lang((const tinyasr_file *) (intptr_t) file);
+    return lang != NULL ? (*env)->NewStringUTF(env, lang) : NULL;
 }
 
 JNIEXPORT void Java_org_telegram_ui_Dictation_DictationAsr_nativeFileFree(JNIEnv *env, jclass clazz, jlong file) {

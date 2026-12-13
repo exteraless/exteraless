@@ -329,6 +329,11 @@ public class AyuFilter {
 
         var text = getMessageText(msg, group);
         if (TextUtils.isEmpty(text)) {
+            if (group == null && !msg.translated) {
+                synchronized (dialogCache) {
+                    dialogCache.put(msg.getId(), false);
+                }
+            }
             return false;
         }
 
@@ -469,7 +474,7 @@ public class AyuFilter {
                     LinkedHashSet<Long> set = new LinkedHashSet<>();
                     try {
                         String str = NaConfig.INSTANCE.getRegexFiltersExcludedDialogs().String();
-                        Long[] arr = new Gson().fromJson(str, Long[].class);
+                        Long[] arr = GSON.fromJson(str, Long[].class);
                         if (arr != null) {
                             for (Long id : arr) {
                                 if (id != null && id != 0L) {

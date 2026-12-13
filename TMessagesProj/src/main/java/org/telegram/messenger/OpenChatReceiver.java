@@ -28,21 +28,43 @@ public class OpenChatReceiver extends Activity {
             finish();
             return;
         }
+        Intent intent2 = new Intent(this, LaunchActivity.class);
         try {
             long chatId = intent.getLongExtra("chatId", intent.getIntExtra("chatId", 0));
             long userId = intent.getLongExtra("userId", intent.getIntExtra("userId", 0));
             int encId = intent.getIntExtra("encId", 0);
             if (chatId == 0 && userId == 0 && encId == 0) {
+                finish();
                 return;
+            }
+            intent2.setAction(intent.getAction());
+            if (chatId != 0) {
+                intent2.putExtra("chatId", chatId);
+            }
+            if (userId != 0) {
+                intent2.putExtra("userId", userId);
+            }
+            if (encId != 0) {
+                intent2.putExtra("encId", encId);
+            }
+            long topicId = intent.getLongExtra("topicId", 0);
+            if (topicId != 0) {
+                intent2.putExtra("topicId", topicId);
+            }
+            int account = intent.getIntExtra("currentAccount", -1);
+            if (account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT) {
+                intent2.putExtra("currentAccount", account);
             }
         } catch (Throwable e) {
             FileLog.e(e);
+            finish();
             return;
         }
-        Intent intent2 = new Intent(this, LaunchActivity.class);
-        intent2.setAction(intent.getAction());
-        intent2.putExtras(intent);
-        startActivity(intent2);
+        try {
+            startActivity(intent2);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
         finish();
 
         /*

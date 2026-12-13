@@ -1514,11 +1514,12 @@ public class DownloadController extends BaseController implements NotificationCe
                 downloadingFiles.add(0, parentObject);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                     NativeByteBuffer data = null;
+                    SQLitePreparedStatement state = null;
                     try {
                         data = new NativeByteBuffer(parentObject.messageOwner.getObjectSize());
                         parentObject.messageOwner.serializeToStream(data);
 
-                        SQLitePreparedStatement state = getMessagesStorage().getDatabase().executeFast("REPLACE INTO downloading_documents VALUES(?, ?, ?, ?, ?)");
+                        state = getMessagesStorage().getDatabase().executeFast("REPLACE INTO downloading_documents VALUES(?, ?, ?, ?, ?)");
                         state.bindByteBuffer(1, data);
                         state.bindInteger(2, parentObject.getDocument().dc_id);
                         state.bindLong(3, parentObject.getDocument().id);
@@ -1526,10 +1527,12 @@ public class DownloadController extends BaseController implements NotificationCe
                         state.bindLong(5, System.currentTimeMillis());
 
                         state.step();
-                        state.dispose();
                     } catch (Exception e) {
                         FileLog.e(e);
                     } finally {
+                        if (state != null) {
+                            state.dispose();
+                        }
                         if (data != null) {
                             data.reuse();
                         }
@@ -1658,9 +1661,10 @@ public class DownloadController extends BaseController implements NotificationCe
             ArrayList<MessageObject> downloadingMessages = new ArrayList<>();
             ArrayList<MessageObject> recentlyDownloadedMessages = new ArrayList<>();
             ArrayList<MessageObject> newMessages = new ArrayList<>();
+            SQLiteCursor cursor2 = null;
             try {
                 getMessagesStorage().getDatabase().executeFast("DELETE FROM downloading_documents WHERE state = 1 AND rowid NOT IN (SELECT rowid FROM downloading_documents WHERE state = 1 ORDER BY date DESC LIMIT 100)").stepThis().dispose();
-                SQLiteCursor cursor2 = getMessagesStorage().getDatabase().queryFinalized("SELECT data, state FROM downloading_documents ORDER BY date DESC");
+                cursor2 = getMessagesStorage().getDatabase().queryFinalized("SELECT data, state FROM downloading_documents ORDER BY date DESC");
                 while (cursor2.next()) {
                     NativeByteBuffer data = cursor2.byteBufferValue(0);
                     int state = cursor2.intValue(1);
@@ -1682,9 +1686,12 @@ public class DownloadController extends BaseController implements NotificationCe
                         }
                     }
                 }
-                cursor2.dispose();
             } catch (Exception e) {
                 FileLog.e(e);
+            } finally {
+                if (cursor2 != null) {
+                    cursor2.dispose();
+                }
             }
 
             getFileLoader().checkMediaExistance(downloadingMessages);

@@ -46,7 +46,8 @@ public final class VoskManager {
     private static volatile String downloadingCode;
     private static volatile long downloadedBytes;
     private static volatile long totalBytes;
-    private static AtomicBoolean cancelled = new AtomicBoolean();
+    private static volatile AtomicBoolean cancelled = new AtomicBoolean();
+    private static volatile okhttp3.Call activeCall;
 
     private VoskManager() {
     }
@@ -122,6 +123,10 @@ public final class VoskManager {
 
     public static void cancelDownload() {
         cancelled.set(true);
+        okhttp3.Call call = activeCall;
+        if (call != null) {
+            call.cancel();
+        }
     }
 
     public static void download(VoskModel model) {
@@ -160,67 +165,83 @@ public final class VoskManager {
         deleteRecursive(staging);
         archive.delete();
 
-        OkHttpClient client = HttpClient.INSTANCE.getInstance().newBuilder()
-                .callTimeout(0, java.util.concurrent.TimeUnit.SECONDS)
-                .readTimeout(0, java.util.concurrent.TimeUnit.SECONDS)
-                .build();
-        Request request = new Request.Builder().url(model.url).build();
-        MessageDigest digest = MessageDigest.getInstance("MD5");
-        try (Response response = client.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("http " + response.code());
+        boolean installed = false;
+        try {
+            OkHttpClient client = HttpClient.INSTANCE.getInstance().newBuilder()
+                    .callTimeout(0, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                    .build();
+            Request request = new Request.Builder().url(model.url).build();
+            MessageDigest digest = MessageDigest.getInstance("MD5");
+            okhttp3.Call call = client.newCall(request);
+            activeCall = call;
+            if (cancelFlag.get()) {
+                call.cancel();
             }
-            ResponseBody body = response.body();
-            if (body == null) {
-                throw new IOException("empty body");
-            }
-            long contentLength = body.contentLength();
-            if (contentLength > 0) {
-                totalBytes = contentLength;
-            }
-            byte[] buffer = new byte[BUFFER_SIZE];
-            long done = 0;
-            long lastPublished = 0;
-            try (InputStream input = body.byteStream();
-                 OutputStream output = new FileOutputStream(archive)) {
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    if (cancelFlag.get()) {
-                        throw new InterruptedException("cancelled");
-                    }
-                    output.write(buffer, 0, read);
-                    digest.update(buffer, 0, read);
-                    done += read;
-                    downloadedBytes = done;
-                    if (done - lastPublished > 512 * 1024) {
-                        lastPublished = done;
-                        final long published = done;
-                        final long total = totalBytes;
-                        AndroidUtilities.runOnUIThread(() -> notifyProgress(published, total));
+            try (Response response = call.execute()) {
+                if (!response.isSuccessful()) {
+                    throw new IOException("http " + response.code());
+                }
+                ResponseBody body = response.body();
+                if (body == null) {
+                    throw new IOException("empty body");
+                }
+                long contentLength = body.contentLength();
+                if (contentLength > 0) {
+                    totalBytes = contentLength;
+                }
+                byte[] buffer = new byte[BUFFER_SIZE];
+                long done = 0;
+                long lastPublished = 0;
+                try (InputStream input = body.byteStream();
+                     OutputStream output = new FileOutputStream(archive)) {
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        if (cancelFlag.get()) {
+                            throw new InterruptedException("cancelled");
+                        }
+                        output.write(buffer, 0, read);
+                        digest.update(buffer, 0, read);
+                        done += read;
+                        downloadedBytes = done;
+                        if (done - lastPublished > 512 * 1024) {
+                            lastPublished = done;
+                            final long published = done;
+                            final long total = totalBytes;
+                            AndroidUtilities.runOnUIThread(() -> notifyProgress(published, total));
+                        }
                     }
                 }
+            } finally {
+                activeCall = null;
             }
-        }
 
-        if (!TextUtils.isEmpty(model.md5)) {
-            StringBuilder hash = new StringBuilder();
-            for (byte b : digest.digest()) {
-                hash.append(String.format(Locale.US, "%02x", b));
+            if (!TextUtils.isEmpty(model.md5)) {
+                StringBuilder hash = new StringBuilder();
+                for (byte b : digest.digest()) {
+                    hash.append(String.format(Locale.US, "%02x", b));
+                }
+                if (!model.md5.equalsIgnoreCase(hash.toString())) {
+                    archive.delete();
+                    throw new IOException("checksum mismatch");
+                }
             }
-            if (!model.md5.equalsIgnoreCase(hash.toString())) {
+
+            unzipStripRoot(archive, staging, cancelFlag);
+            archive.delete();
+            deleteRecursive(target);
+            if (!staging.renameTo(target)) {
+                deleteRecursive(staging);
+                throw new IOException("cannot move model");
+            }
+            new File(target, READY_MARKER).createNewFile();
+            installed = true;
+        } finally {
+            if (!installed) {
                 archive.delete();
-                throw new IOException("checksum mismatch");
+                deleteRecursive(staging);
             }
         }
-
-        unzipStripRoot(archive, staging, cancelFlag);
-        archive.delete();
-        deleteRecursive(target);
-        if (!staging.renameTo(target)) {
-            deleteRecursive(staging);
-            throw new IOException("cannot move model");
-        }
-        new File(target, READY_MARKER).createNewFile();
     }
 
     private static void unzipStripRoot(File archive, File target, AtomicBoolean cancelFlag) throws Exception {
@@ -272,11 +293,13 @@ public final class VoskManager {
     }
 
     public static void delete(String code) {
-        VoskTranscriber.releaseModel();
         File dir = getModelDir(code);
-        if (dir != null) {
-            deleteRecursive(dir);
+        if (dir == null) {
+            VoskTranscriber.releaseModel();
+            return;
         }
+        new File(dir, READY_MARKER).delete();
+        VoskTranscriber.afterRelease(() -> deleteRecursive(dir));
     }
 
     private static void deleteRecursive(File file) {

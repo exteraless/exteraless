@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- exteraless: паки иконок -->
-    <string name="IconPacks">Паки иконок</string>
-    <string name="IconPacksBaseCredits">Встроенные наборы: Solar Icon Set от 480 Design (CC BY 4.0, сконвертированы в VectorDrawable) и Remix Icon от Remix-Design (Apache 2.0).</string>
-    <string name="IconPacksInfo">Заменяет иконки приложения на иконки из установленного пака. Пак — это архив .icons с файлом metadata.json и картинками.</string>
-    <string name="IconPacksHint">Нажмите на пак, чтобы включить или выключить его. Удерживайте, чтобы удалить. Паки выше в списке имеют приоритет.</string>
-    <string name="IconPackEnable">Включить паки иконок</string>
-    <string name="IconPackInstalledHeader">Установленные паки</string>
-    <string name="IconPackInstall">Установить пак</string>
-    <string name="IconPackInstalledToast">Пак иконок установлен</string>
-    <string name="IconPackDelete">Удалить пак</string>
-    <string name="IconPackDeleteInfo">Удалить пак %1$s?</string>
+    <string name="IconPacks">Наборы иконок</string>
+    <string name="IconPacksBuiltInHeader">Встроенные наборы</string>
+    <string name="IconPacksBaseCredits">Лицензии: Solar Icon Set (CC BY 4.0) и Remix Icon (Apache 2.0).</string>
+    <string name="IconPacksHint">Удерживайте набор, чтобы изменить приоритет, отредактировать или удалить. При совпадении побеждает верхний.</string>
+    <string name="IconPackEnable">Использовать свои наборы</string>
+    <string name="IconPackInstalledHeader">Пользовательские наборы</string>
+    <string name="IconPackInstall">Установить набор</string>
+    <string name="IconPackInstalledToast">Набор иконок установлен</string>
+    <string name="IconPackDelete">Удалить набор</string>
+    <string name="IconPackDeleteInfo">Удалить набор %1$s?</string>
     <string name="IconPackRestartHint">Перезапустите приложение, чтобы применить везде</string>
 
     <string name="IconPackIconCount_one">%1$d иконка</string>
@@ -31,11 +31,15 @@
     <string name="IconPackErrorUnknown">Не удалось установить пак иконок.</string>
 
     <!-- Точечная замена иконок -->
-    <string name="IconPackCreate">Создать пак иконок</string>
-    <string name="IconPackName">Название пака</string>
+    <string name="IconPackCreate">Создать набор иконок</string>
+    <string name="IconPackName">Название набора</string>
     <string name="IconPackEditIcons">Заменить иконки</string>
     <string name="IconPackEditIconsHint">Откройте любой экран и нажмите плавающую кнопку, чтобы заменить видимые иконки.</string>
     <string name="IconPickerFinish">Готово</string>
+    <string name="IconPickerAllIcons">Все иконки</string>
+    <string name="IconPickerReplacedIcons">Заменённые</string>
+    <string name="IconPickerNotReplacedIcons">Незаменённые</string>
+    <string name="IconPickerSaveAndExit">Сохранить и выйти</string>
     <string name="IconPickerReplaceIcon">Замена иконки</string>
     <string name="IconPickerOriginal">Оригинал</string>
     <string name="IconPickerCurrent">Сейчас</string>

@@ -401,9 +401,16 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
                 applyTextCellGeometry((TextCell) view, null);
             }
         }));
-        items.add(UItem.asCheck(ID_WATCHDOG_WARNINGS, getString(R.string.PluginWatchdogWarnings))
-                .setChecked(!PluginsController.getInstance().getWatchdog().isWarningMuted(pluginId)));
-        items.add(UItem.asShadow(-5, getString(R.string.PluginWatchdogWarningsInfo)));
+        PluginsController controller = PluginsController.getInstance();
+        PluginsWatchdog watchdog = controller.getWatchdog();
+        boolean muted = watchdog != null && watchdog.isWarningMuted(pluginId);
+        if (muted || controller.isDeveloperMode()) {
+            items.add(UItem.asCheck(ID_WATCHDOG_WARNINGS, getString(R.string.PluginWatchdogWarnings))
+                    .setChecked(!muted));
+            items.add(UItem.asShadow(-5, getString(R.string.PluginWatchdogWarningsInfo)));
+        } else {
+            items.add(UItem.asShadow(-5, null));
+        }
     }
 
     private static boolean endsWithShadow(ArrayList<UItem> items) {

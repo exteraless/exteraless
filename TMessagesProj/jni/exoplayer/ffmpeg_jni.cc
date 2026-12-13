@@ -155,6 +155,26 @@ void logError(const char* functionName, int errorNumber);
  */
 void releaseContext(AVCodecContext* context);
 
+struct ResampleState {
+    SwrContext* swr = nullptr;
+    AVSampleFormat inFormat = AV_SAMPLE_FMT_NONE;
+    AVSampleFormat outFormat = AV_SAMPLE_FMT_NONE;
+    int sampleRate = 0;
+    AVChannelLayout inLayout = {};
+    AVChannelLayout outLayout = {};
+};
+
+static void resetResampleState(ResampleState* state) {
+    if (state->swr) {
+        swr_free(&state->swr);
+    }
+    av_channel_layout_uninit(&state->inLayout);
+    av_channel_layout_uninit(&state->outLayout);
+    state->inFormat = AV_SAMPLE_FMT_NONE;
+    state->outFormat = AV_SAMPLE_FMT_NONE;
+    state->sampleRate = 0;
+}
+
 jstring ffmpegGetVersion(JNIEnv* env, jobject thiz) {
     return env->NewStringUTF(LIBAVCODEC_IDENT);
 }
@@ -223,6 +243,15 @@ jint ffmpegDecode(JNIEnv* env,
             static_cast<uint8_t*>(env->GetDirectBufferAddress(inputData));
     uint8_t* outputBuffer =
             static_cast<uint8_t*>(env->GetDirectBufferAddress(outputData));
+    if (!inputBuffer || !outputBuffer) {
+        LOGE("Input and output buffers must be direct.");
+        return -1;
+    }
+    if (env->GetDirectBufferCapacity(inputData) < inputSize ||
+        env->GetDirectBufferCapacity(outputData) < outputSize) {
+        LOGE("Buffer capacity is smaller than the requested size.");
+        return -1;
+    }
 
     AVPacket* packet = av_packet_alloc();
     if (!packet) {
@@ -407,26 +436,45 @@ int decodePacket(AVCodecContext* context,
             return transformError(result);
         }
 
-        AVSampleFormat sampleFormat = context->sample_fmt;
-        int channelCount = context->ch_layout.nb_channels;
-        int sampleRate = context->sample_rate;
+        AVSampleFormat sampleFormat = frame->format >= 0
+                ? static_cast<AVSampleFormat>(frame->format)
+                : context->sample_fmt;
+        const AVChannelLayout* inLayout = frame->ch_layout.nb_channels > 0
+                ? &frame->ch_layout
+                : &context->ch_layout;
+        const AVChannelLayout* outLayout = context->ch_layout.nb_channels > 0
+                ? &context->ch_layout
+                : inLayout;
+        int channelCount = outLayout->nb_channels;
+        int sampleRate = frame->sample_rate > 0 ? frame->sample_rate : context->sample_rate;
         int sampleCount = frame->nb_samples;
 
-        SwrContext* resampleContext =
-                static_cast<SwrContext*>(context->opaque);
-        if (!resampleContext) {
+        ResampleState* state = static_cast<ResampleState*>(context->opaque);
+        if (!state) {
+            state = new ResampleState();
+            context->opaque = state;
+        }
+        if (!state->swr ||
+            state->inFormat != sampleFormat ||
+            state->outFormat != context->request_sample_fmt ||
+            state->sampleRate != sampleRate ||
+            av_channel_layout_compare(&state->inLayout, inLayout) != 0 ||
+            av_channel_layout_compare(&state->outLayout, outLayout) != 0) {
+            resetResampleState(state);
+            SwrContext* resampleContext = NULL;
             result =
                     swr_alloc_set_opts2(&resampleContext,
-                                        &context->ch_layout,
+                                        outLayout,
                                         context->request_sample_fmt,
                                         sampleRate,
-                                        &context->ch_layout,
+                                        inLayout,
                                         sampleFormat,
                                         sampleRate,
                                         0,
                                         NULL);
             if (result < 0) {
                 logError("swr_alloc_set_opts2", result);
+                swr_free(&resampleContext);
                 av_frame_free(&frame);
                 return transformError(result);
             }
@@ -439,13 +487,28 @@ int decodePacket(AVCodecContext* context,
                 return transformError(result);
             }
 
-            context->opaque = resampleContext;
+            if (av_channel_layout_copy(&state->inLayout, inLayout) < 0 ||
+                av_channel_layout_copy(&state->outLayout, outLayout) < 0) {
+                swr_free(&resampleContext);
+                resetResampleState(state);
+                av_frame_free(&frame);
+                return AUDIO_DECODER_ERROR_OTHER;
+            }
+            state->swr = resampleContext;
+            state->inFormat = sampleFormat;
+            state->outFormat = context->request_sample_fmt;
+            state->sampleRate = sampleRate;
         }
+        SwrContext* resampleContext = state->swr;
 
         const int outSampleSize =
                 av_get_bytes_per_sample(context->request_sample_fmt);
         const int outSamples =
                 swr_get_out_samples(resampleContext, sampleCount);
+        if (outSamples < 0 || outSampleSize <= 0 || channelCount <= 0) {
+            av_frame_free(&frame);
+            return AUDIO_DECODER_ERROR_INVALID_DATA;
+        }
         const int bufferOutSize =
                 outSampleSize * channelCount * outSamples;
 
@@ -467,8 +530,8 @@ int decodePacket(AVCodecContext* context,
         result = swr_convert(
                 resampleContext,
                 &outputBuffer,
-                bufferOutSize,
-                const_cast<const uint8_t**>(frame->data),
+                outSamples,
+                const_cast<const uint8_t**>(frame->extended_data),
                 frame->nb_samples);
 
         av_frame_free(&frame);
@@ -485,8 +548,9 @@ int decodePacket(AVCodecContext* context,
             return AUDIO_DECODER_ERROR_INVALID_DATA;
         }
 
-        outputBuffer += bufferOutSize;
-        outSize += bufferOutSize;
+        const int convertedSize = result * outSampleSize * channelCount;
+        outputBuffer += convertedSize;
+        outSize += convertedSize;
     }
 
     return outSize;
@@ -509,10 +573,10 @@ void releaseContext(AVCodecContext* context) {
         return;
     }
 
-    SwrContext* swrContext =
-            static_cast<SwrContext*>(context->opaque);
-    if (swrContext) {
-        swr_free(&swrContext);
+    ResampleState* state = static_cast<ResampleState*>(context->opaque);
+    if (state) {
+        resetResampleState(state);
+        delete state;
         context->opaque = NULL;
     }
 

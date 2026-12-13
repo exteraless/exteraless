@@ -19,10 +19,23 @@ import xyz.nextalone.nagram.NaConfig;
 public class LastSeenHelper {
     private static final int FLUSH_DELAY_MS = 5000;
     private static final int CLEANUP_DAYS = 7;
+    private static final int MAX_FLUSH_FAILURES = 6;
+    private static final int MAX_FLUSH_DELAY_MS = 5 * 60 * 1000;
 
     private static final LongSparseIntArray cache = new LongSparseIntArray();
     private static final LongSparseIntArray pending = new LongSparseIntArray();
     private static volatile boolean flushScheduled;
+    private static int flushFailures;
+
+    public static void clear() {
+        synchronized (cache) {
+            cache.clear();
+        }
+        synchronized (pending) {
+            pending.clear();
+            flushFailures = 0;
+        }
+    }
 
     public static void preload() {
         if (!NaConfig.INSTANCE.getSaveLocalLastSeen().Bool()) {
@@ -34,8 +47,17 @@ public class LastSeenHelper {
             if (dao == null) {
                 return;
             }
-            dao.deleteOlderThan(cutoff);
-            List<LastSeenEntity> all = dao.getAll();
+            List<LastSeenEntity> all;
+            try {
+                dao.deleteOlderThan(cutoff);
+                all = dao.getAll();
+            } catch (Exception e) {
+                FileLog.e(e);
+                return;
+            }
+            if (all == null) {
+                return;
+            }
             synchronized (cache) {
                 for (LastSeenEntity e : all) {
                     int cached = cache.get(e.userId, 0);
@@ -112,13 +134,18 @@ public class LastSeenHelper {
         } catch (Exception e) {
             FileLog.e(e);
         }
-        if (!ok) {
-            requeuePending(toWrite);
-        }
-
+        long delay = FLUSH_DELAY_MS;
         synchronized (pending) {
+            if (ok) {
+                flushFailures = 0;
+            } else if (++flushFailures > MAX_FLUSH_FAILURES) {
+                flushFailures = 0;
+            } else {
+                requeuePending(toWrite);
+                delay = Math.min((long) FLUSH_DELAY_MS << flushFailures, MAX_FLUSH_DELAY_MS);
+            }
             if (pending.size() > 0) {
-                AyuQueues.lastSeenQueue.postRunnable(LastSeenHelper::flushPending, FLUSH_DELAY_MS);
+                AyuQueues.lastSeenQueue.postRunnable(LastSeenHelper::flushPending, delay);
             } else {
                 flushScheduled = false;
             }

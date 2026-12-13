@@ -280,6 +280,10 @@ public final class PlayerActions {
         final int account = messageObject.currentAccount;
         final TLRPC.Document document = messageObject.getDocument();
         if (document == null) {
+            final TLRPC.TL_error error = new TLRPC.TL_error();
+            error.code = 400;
+            error.text = "MEDIA_EMPTY";
+            AndroidUtilities.runOnUIThread(() -> callback.onResult(error));
             return;
         }
         final long documentId = document.id;
@@ -292,7 +296,7 @@ public final class PlayerActions {
         ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> {
             if (err != null && FileRefController.isFileRefError(err.text) && !triedFileRef && messageObject.getId() > 0) {
                 refetch(messageObject, fresh -> {
-                    if (fresh != null) {
+                    if (fresh != null && fresh.getDocument() != null) {
                         saveToProfile(fresh, save, callback, true);
                     } else {
                         AndroidUtilities.runOnUIThread(() -> callback.onResult(err));

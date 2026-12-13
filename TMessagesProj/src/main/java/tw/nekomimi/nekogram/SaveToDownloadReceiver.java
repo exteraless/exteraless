@@ -17,15 +17,16 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
 
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class SaveToDownloadReceiver extends BroadcastReceiver {
     public static final String NOTIFICATION_TAG = "MediaController";
     public static final String ACTION_CANCEL_DOWNLOAD = BuildConfig.APPLICATION_ID + ".CANCEL_SAVE_TO_DOWNLOAD";
     public static final String EXTRA_ID = BuildConfig.APPLICATION_ID + ".NOTIFICATION_ID";
-    private static final HashMap<Integer, Runnable> callbacks = new HashMap<>();
-    private static final HashMap<Integer, NotificationCompat.Builder> builders = new HashMap<>();
-    private static int notificationIdStart = 0;
+    private static final ConcurrentHashMap<Integer, Runnable> callbacks = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Integer, NotificationCompat.Builder> builders = new ConcurrentHashMap<>();
+    private static final AtomicInteger notificationIdStart = new AtomicInteger();
     @SuppressLint("StaticFieldLeak")
     private static NotificationManagerCompat notificationManager;
 
@@ -51,7 +52,7 @@ public class SaveToDownloadReceiver extends BroadcastReceiver {
     }
 
     public static int createNotificationId() {
-        return notificationIdStart++;
+        return notificationIdStart.getAndIncrement();
     }
 
     public static void showNotification(Context context, int notificationId, int count, Runnable callback) {
@@ -69,7 +70,9 @@ public class SaveToDownloadReceiver extends BroadcastReceiver {
                 .setColor(NekoXConfig.getNotificationColor())
                 .setOngoing(true)
                 .addAction(R.drawable.ic_close_white, getString(R.string.Cancel), pendingIntent);
-        callbacks.put(notificationId, callback);
+        if (callback != null) {
+            callbacks.put(notificationId, callback);
+        }
         builders.put(notificationId, builder);
         getNotificationManager().notify(NOTIFICATION_TAG, notificationId, builder.build());
     }

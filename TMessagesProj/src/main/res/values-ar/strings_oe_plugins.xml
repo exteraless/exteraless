@@ -2,11 +2,8 @@
 <resources>
     <string name="OpenExteraPlugins">الإضافات</string>
     <string name="PluginsSafeMode">الوضع الآمن</string>
-    <string name="PluginsSafeModeEnabled">تم تفعيل الوضع الآمن. يسري مفعوله عند التشغيل التالي.</string>
-    <string name="PluginsSafeModeDisabled">تم إيقاف الوضع الآمن. يسري مفعوله عند التشغيل التالي.</string>
     <string name="PluginsSafeModeSummary">عند تفعيل الوضع الآمن، لا تُحمَّل أي إضافات. استخدمه إذا تسببت إضافة في تعطيل التطبيق.</string>
     <string name="PluginsUnsafeMode">الوضع غير الآمن</string>
-    <string name="PluginsUnsafeModeInfo">تعمل الإضافات دون أي قيود</string>
     <string name="PluginsUnsafeModeSummary">لا تُطلب الأذونات ولا تُفرض. تحصل كل إضافة على الرسائل والملفات والشبكة والخطافات والشيفرة الأصلية بغض النظر عن مستواها. فعّله فقط للإضافات التي كتبتها أو تثق بها تمامًا.</string>
     <string name="PluginsUnsafeModeConfirm">هذا يزيل كل الحواجز بين الإضافات وبياناتك. ستتمكن الإضافة من قراءة محادثاتك وإرسال الرسائل باسمك والاستيلاء على ملفاتك وتشغيل شيفرة أصلية دون أي قيود على الإطلاق.\n\nفعّله فقط إذا كنت تفهم ما تقوم بتثبيته.</string>
     <string name="PluginsUnsafeModeEnable">التفعيل على أي حال</string>
@@ -27,7 +24,6 @@
     <string name="PluginsMenuOpenSettings">فتح الإعدادات</string>
     <string name="PluginsMenuReload">إعادة التحميل</string>
     <string name="PluginsMenuCopyId">نسخ المعرّف</string>
-    <string name="PluginsMenuDelete">حذف</string>
     <string name="PluginsDeleteConfirm">حذف الإضافة %1$s؟ لا يمكن التراجع عن ذلك.</string>
     <string name="PluginsNotLoaded">الإضافة غير محمّلة.</string>
     <string name="PluginSettingsTitle">إعدادات الإضافة</string>
@@ -51,7 +47,6 @@
     <string name="PluginsCompatibilityMode">وضع التوافق</string>
     <string name="PluginsCompatibilityModeInfo">يمنع فشل خطافات الإضافات بتعطيل ART Profile Saver.</string>
     <string name="PluginsPythonSdk">Python SDK</string>
-    <string name="PluginsPythonSdkInfo">حزمة SDK مضمّنة في التطبيق، فلا حاجة إلى تنزيل أو تحديث أي شيء.</string>
     <string name="PluginsLinks">الروابط</string>
     <string name="PluginsDocumentation">التوثيق</string>
     <string name="PluginsPoweredBy">مدعوم بواسطة Chaquopy.</string>
@@ -60,10 +55,7 @@
     <string name="EnablePluginsEngine">تفعيل محرك الإضافات</string>
     <string name="RestartRequired">أعد تشغيل التطبيق للتطبيق</string>
     <string name="PluginPermissions">الأذونات</string>
-    <string name="PluginPermissionsHeader">الأذونات</string>
     <string name="PluginPermissionsNothing">لا شيء سوى قوائمها وشاشة إعداداتها.</string>
-    <string name="PluginPermissionsUnenforcedInfo">مصرّح به أيضًا: %1$s، ولا يستطيع التطبيق فرض ذلك بعد.</string>
-    <string name="PluginPermissionsHooksWarning">الخطافات والمكتبات الأصلية تتجاوز المفاتيح أعلاه. امنحها فقط لمؤلفين تثق بهم.</string>
     <string name="PluginPermissionsEnableFirst">فعّل الإضافة حتى يسري الإذن.</string>
     <string name="PluginPermissionsApplied">أُعيد تشغيل الإضافة، والتغيير ساري المفعول.</string>
     <string name="PluginPermissionsGone">لم تعد هذه الإضافة مثبتة.</string>
@@ -87,9 +79,7 @@
     <string name="PluginPermHooksInfo">تعيد كتابة شيفرة التطبيق أثناء تشغيله، فيصبح كل ما سبق ممكنًا.</string>
     <string name="PluginActivityHeader">السلوك</string>
     <string name="PluginActivityLog">سجل التدقيق</string>
-    <string name="PluginActivityLogInfo">يعرض ما تطلبه الإضافة وما تستخدمه فعليًا.</string>
     <string name="PluginActivityProfile">ما لوحظ</string>
-    <string name="PluginActivityProfileInfo">ممنوح ولم يُستخدم قط؟ اسحبه، فلن يتعطل شيء.</string>
     <string name="PluginActivityRecent">الأحدث</string>
     <string name="PluginActivityNothing">لم يُلاحظ شيء بعد.</string>
     <string name="PluginActivityDenied">مرفوض</string>
@@ -106,16 +96,11 @@
     <string name="PluginActivityInfo">يُحفظ السجل في الذاكرة ويُمسح عند إعادة تشغيل التطبيق.</string>
     <string name="PluginLevelHeader">مستوى الوصول</string>
     <string name="PluginLevelIsolated">معزول</string>
-    <string name="PluginLevelIsolatedInfo">قوائمها ونوافذها الحوارية وإعداداتها فقط. لا رسائل ولا ملفات ولا شبكة.</string>
     <string name="PluginLevelGated">محدود</string>
-    <string name="PluginLevelGatedInfo">تمنح الأذونات واحدًا تلو الآخر، والتطبيق يفرضها.</string>
     <string name="PluginLevelTrusted">موثوق</string>
-    <string name="PluginLevelTrustedInfo">يفتح الخطافات، أي إعادة كتابة شيفرة التطبيق. عندها لا يمكن فرض أي شيء مما يلي.</string>
     <string name="PluginLevelIsolatedFooter">هنا تبدأ الإضافات الجديدة. ارفعه فقط إذا احتاجت الإضافة إلى المزيد.</string>
     <string name="PluginLevelGatedFooter">الأذونات أدناه لك أن تمنحها وتسحبها.</string>
     <string name="PluginLevelTrustedFooter">الخطافات مفعّلة: لم يعد بالإمكان فرض المفاتيح أدناه.</string>
-    <string name="PluginPermissionsLegacyInfo">لم تصرّح الإضافة بأي شيء، لذا تُعرض كل الأذونات التي قد تطلبها.</string>
-    <string name="PluginLevelApply">استخدام هذا المستوى</string>
     <string name="PluginActivityDidImport">حمّلت %1$s</string>
     <string name="PluginActivityDidNetwork">الشبكة: %1$s</string>
     <string name="PluginActivityDidFile">ملف: %1$s</string>
@@ -129,22 +114,12 @@
     <string name="PluginDeniedNotice">حاولت %1$s القيام بشيء غير مسموح لها: %2$s</string>
     <string name="PluginDeniedOpen">الأذونات</string>
     <string name="PluginsInstallScanned">حلّلنا شيفرة الإضافة ووجدنا ما قد تستخدمه. حدّد ما يُسمح لها بفعله، ويبقى الباقي محظورًا.</string>
-    <string name="PluginsInstallNothingFound">لم يُعثر في المصدر على شيء سوى قوائمها وإعداداتها.</string>
     <string name="PluginsObfuscated">الشيفرة مموّهة</string>
-    <string name="PluginsInstallObfuscatedChoice">تعذّرت قراءة الشيفرة، لذا تُعرض كل الأذونات. حدّد فقط ما أنت متأكد أن هذه الإضافة تحتاجه.</string>
     <string name="PluginsObfuscatedInfo">جُعلت الأسماء والنصوص غير مقروءة عمدًا، لذا فإن التحليل أعلاه لا يثبت شيئًا: قد تفعل الإضافة أشياء لا يبدو أنها تفعلها. ثبّتها فقط إذا كنت تثق بالمؤلف.</string>
     <string name="PluginsObfuscatedEvidence">العلامات: %1$s</string>
     <string name="PluginsInstallDenied">توقفت الإضافة عند تشغيلها الأول: تحتاج إلى «%1$s» وليس لديها هذا الإذن. حدّد هذا الإذن في شاشة الإضافة وأعد تحميلها.</string>
     <string name="PluginsInstallDeniedGeneric">توقفت الإضافة عند تشغيلها الأول: حاولت القيام بشيء غير مسموح لها. أذوناتها موجودة في شاشة الإضافة.</string>
     <string name="PluginsMenuInfo">حول هذه الإضافة</string>
-    <string name="PluginPermShortMessagesRead">قراءة الرسائل</string>
-    <string name="PluginPermShortMessagesSend">التفاعل مع الرسائل</string>
-    <string name="PluginPermShortNetwork">الوصول إلى الإنترنت</string>
-    <string name="PluginPermShortFiles">التفاعل مع ملفاتك</string>
-    <string name="PluginPermShortIntents">فتح الروابط باسمك</string>
-    <string name="PluginPermShortSettings">تغيير إعدادات التطبيق</string>
-    <string name="PluginPermShortNative">تحميل المكتبات الأصلية</string>
-    <string name="PluginPermShortHooks">الخطافات / إعادة كتابة التطبيق</string>
     <string name="PluginsPermissionFound">وُجد: %1$s</string>
     <string name="PluginsEnableAfterInstallation">التفعيل بعد التثبيت</string>
     <string name="PluginsInstallVersion">الإصدار %1$s</string>
@@ -152,20 +127,9 @@
     <string name="PluginsPinned">مثبّتة في الأعلى</string>
     <string name="PluginsUnpinned">أُلغي التثبيت في الأعلى</string>
     <string name="PluginSlowingDownTitle">الإضافة تبطّئ الواجهة</string>
-    <string name="PluginSlowingDownMessage">تشغل %1$s الخيط الرئيسي لنحو %2$d مللي ثانية كل ثانية، ولهذا يتوقف التطبيق عن الاستجابة للنقرات. تعطيل الإضافة؟</string>
+    <string name="PluginSlowingDownMessage">تبطّئ %1$s الواجهة. تعطيلها؟</string>
     <string name="PluginsViewSource">عرض المصدر</string>
     <string name="PluginsAiReview">فحص بالذكاء الاصطناعي</string>
-    <string name="PluginsAiReviewRole">أنت تراجع شيفرة إضافة خارجية لعميل Telegram. التزم بهذا الشكل في الإجابة. السطر الأول: الحكم بكلمة واحدة، آمن أو مشبوه أو خطير، وجملة واحدة توضح السبب. ثم النتائج، نتيجة في كل بند: سطر واحد قصير لكل منها يوضح ماذا تفعل الشيفرة وأين. مباشرة بعد كل نتيجة ضع الجزء الطويل داخل &lt;details&gt;&lt;summary&gt;عنوان قصير&lt;/summary&gt; الشرح والسطر المقتبس والاستدلال &lt;/details&gt;. اجعل كل ما هو خارج هذه الوسوم قصيرًا بما يكفي ليُقرأ بنظرة واحدة. إذا لم توجد نتائج، فقل ذلك في سطر واحد. لا تُعِد سرد الشيفرة، ولا تقدّم نصائح عامة، ولا تختلق ما ليس في المصدر.</string>
-    <string name="PluginsAiReviewPrompt">راجع إضافة عميل Telegram هذه بحثًا عن أي شيء قد يضر المستخدم: جمع بيانات خفي، أو إرسال رسائل أو ملفات إلى أطراف ثالثة، أو سرقة بيانات الاعتماد، أو شيفرة تُنزَّل أثناء التشغيل.
-
-اكتب الإجابة باللغة %2$s.
-
-الإضافة: %1$s
-
-المصدر:
-```python
-%3$s
-```</string>
     <string name="PluginWatchdogMute">عدم التذكير</string>
     <string name="PluginWatchdogMuted">لن تحذّر %1$s بعد الآن من التباطؤ. يمكنك إعادة التحذيرات في إعدادات الإضافة.</string>
     <string name="PluginWatchdogWarnings">تحذيرات التباطؤ</string>
@@ -174,8 +138,6 @@
     <string name="PluginGrantedRestart">تم منح الإذن لـ %1$s. أعد تشغيل الإضافة إذا لم تلتقطه.</string>
     <string name="PluginGrantedRestartAction">إعادة التشغيل</string>
     <string name="PluginGrantTrustedConfirm">ستحصل %1$s على مستوى الوصول «موثوق»: وبه تستطيع الإضافة تغيير شيفرة التطبيق. منح؟</string>
-    <string name="PluginsAiReviewToolsPrompt">راجع إضافة عميل Telegram هذه بحثًا عن أي شيء قد يضر المستخدم: جمع بيانات خفي، أو إرسال رسائل أو ملفات إلى أطراف ثالثة، أو سرقة بيانات الاعتماد، أو شيفرة تُنزَّل أثناء التشغيل.\n\nاكتب الإجابة باللغة %2$s.\n\nالإضافة: %1$s\n\nالمصدر غير مضمّن هنا، اقرأه بالأدوات. الملفات: %3$s.\nالبيانات المضمّنة (نصوص base64 وملفات ثنائية): %4$s\n\nاقرأ كل ملف حتى نهايته باستخدام read_source، نطاقًا تلو الآخر، وفك كل كتلة مضمّنة باستخدام decode_base64 لترى ما تحتويه فعلًا: شيفرة، DEX، مكتبات أصلية، روابط URL، مفاتيح. ابنِ الحكم فقط على ما قرأته فعلًا، واذكر الأجزاء التي لم تتمكن من فحصها.</string>
-    <string name="PluginsSourceTrusted">مصدر موثوق</string>
     <string name="PluginUnconsentedTitle">أُضيفت إضافة بلا أذونات</string>
     <string name="PluginsUnconsentedTitle">أُضيفت إضافات بلا أذونات</string>
     <string name="PluginsUnconsentedMore">%1$s و%2$d أخرى</string>

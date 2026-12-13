@@ -45,6 +45,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
     private final Matrix matrixTmp = new Matrix();
 
     private Shader gradientShader;
+    private Shader bitmapGradientShader;
     private BitmapShader bitmapShader;
     private Shader composeShader;
     private final Matrix bitmapMatrix = new Matrix();
@@ -88,6 +89,9 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
         this.opacity = opacity;
         maskFadeGradientPaint.setShader(shader = createGradient(Color.BLACK, opacity));
         colorStaticPaint.setShader(null);
+        gradientShader = null;
+        bitmapGradientShader = null;
+        composeShader = null;
 
         matrix.reset();
         matrix.setScale(1, fadeHeight);
@@ -145,6 +149,23 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
             new float[]{0.0f, 0.5f, 0.65f, 0.75f, 0.84f, 0.92f, 0.97f, 1.0f}, Shader.TileMode.CLAMP);
     }
 
+    private void releaseBitmapShaders() {
+        if (lastBitmap == null && bitmapShader == null && composeShader == null && overrideComposeShader == null) {
+            return;
+        }
+        lastBitmap = null;
+        bitmapShader = null;
+        composeShader = null;
+        overrideComposeShader = null;
+        bitmapPaint.setShader(null);
+    }
+
+    @Nullable
+    private static Bitmap getUsableBitmap(@NonNull GlassSourceBitmap source) {
+        final Bitmap bitmap = source.getBitmap();
+        return bitmap != null && !bitmap.isRecycled() ? bitmap : null;
+    }
+
     private void drawOverrideFade(Canvas canvas, Rect bounds) {
         final int height = Math.max(1, bounds.height());
         if (lastOverrideFadeColor != overrideFadeColor || lastOverrideFadeHeight != height || overrideFadeShader == null) {
@@ -161,7 +182,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
 
         final GlassSource source = drawable.getUnwrappedSource();
         if (!ignoreFastWay && source instanceof GlassSourceBitmap && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            final Bitmap bitmap = ((GlassSourceBitmap) source).getBitmap();
+            final Bitmap bitmap = getUsableBitmap((GlassSourceBitmap) source);
             if (bitmap != null) {
                 if (bitmapShader == null || lastBitmap != bitmap) {
                     lastBitmap = bitmap;
@@ -190,6 +211,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
                 return;
             }
         }
+        releaseBitmapShaders();
 
         overrideFadeShader.setLocalMatrix(matrixTmp);
         overrideFadePaint.setAlpha(alpha);
@@ -209,6 +231,9 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
         }
 
         GlassSource source = drawable.getUnwrappedSource();
+        if (!(source instanceof GlassSourceBitmap)) {
+            releaseBitmapShaders();
+        }
         if (!ignoreFastWay && source instanceof GlassSourceColor) {
             // fast way - just draw gradient
 
@@ -237,16 +262,15 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
             // fast way - just draw gradient
 
             final GlassSourceBitmap s = (GlassSourceBitmap) source;
-            final Bitmap bitmap = s.getBitmap();
+            final Bitmap bitmap = getUsableBitmap(s);
             if (bitmap == null) {
+                releaseBitmapShaders();
                 return;
             }
 
-            final int color = Color.BLACK;
             boolean changed = false;
-            if (colorStaticLast != color || gradientShader == null) {
-                gradientShader = createGradient(color, opacity);
-                colorStaticLast = color;
+            if (bitmapGradientShader == null) {
+                bitmapGradientShader = createGradient(Color.BLACK, opacity);
                 changed = true;
             }
 
@@ -260,7 +284,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
             }
 
             if (changed || composeShader == null) {
-                composeShader = new ComposeShader(bitmapShader, gradientShader, PorterDuff.Mode.DST_IN);
+                composeShader = new ComposeShader(bitmapShader, bitmapGradientShader, PorterDuff.Mode.DST_IN);
                 bitmapPaint.setShader(composeShader);
             }
 
@@ -271,7 +295,7 @@ public class BlurredBackgroundWithFadeDrawable extends Drawable implements Theme
 
             matrixTmp.set(matrix);
             matrixTmp.postTranslate(bounds.left, bounds.top + offset);
-            gradientShader.setLocalMatrix(matrixTmp);
+            bitmapGradientShader.setLocalMatrix(matrixTmp);
 
             bitmapMatrix.set(s.getMatrix());
             bitmapMatrix.postTranslate(-drawable.getSourceOffsetX(), -drawable.getSourceOffsetY());

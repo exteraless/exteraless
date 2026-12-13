@@ -1,20 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="PillStackTitle">胶囊栏</string>
+    <string name="OEPillStackTitle">胶囊栏</string>
     <string name="PillStackPillsSettingsInfo">设置要显示哪些胶囊。点按可显示或隐藏，长按拖动可调整顺序。</string>
     <string name="PillStackActivePills">已启用的胶囊</string>
     <string name="PillStackHiddenPills">已隐藏的胶囊</string>
     <string name="PillStackInfiniteScrolling">无限滚动</string>
     <string name="PillStackListEmpty">空</string>
     <string name="PillStackReset">恢复默认</string>
+    <string name="PillStackResetConfirm">将胶囊及排列顺序恢复默认？</string>
     <string name="PillStackResetDone">胶囊排列已重置</string>
     <string name="PillStackWeather">天气</string>
     <string name="PillStackWeatherCurrentLocation">使用当前位置</string>
     <string name="PillStackWeatherLocationNotSet">未选择</string>
-    <string name="PillStackCache">缓存</string>
+    <string name="PillStackRam">内存</string>
+    <string name="PillStackNetSpeed">网速</string>
+    <string name="PillStackDcPing">DC 延迟</string>
+    <string name="PillStackDcPingValue">%1$d 毫秒</string>
+    <string name="PillStackGold">黄金</string>
     <string name="PillStackProxy">代理</string>
     <string name="PillStackProxyPing">%1$d 毫秒</string>
-    <string name="CryptoPillTargetCurrency">目标货币</string>
     <string name="CryptoCurrencyAuto">自动</string>
     <string name="CryptoCurrencyAed">阿联酋迪拉姆</string>
     <string name="CryptoCurrencyByn">白俄罗斯卢布</string>
@@ -40,6 +45,6 @@
     <string name="PillStackRateFrom">从</string>
     <string name="PillStackRateTo">到</string>
     <string name="PillStackAddRate">添加汇率</string>
-    <string name="PillStackRemoveRate">删除此汇率药丸？</string>
+    <string name="PillStackRemoveRate">移除此汇率？</string>
     <string name="PillStackLastSeen">我的状态</string>
 </resources>

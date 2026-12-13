@@ -92,6 +92,7 @@ final class WidgetRemoteEngine extends WidgetEngine {
     private Context context;
     // prewarm() was asked for: a process stays ready while the app is in the foreground; guarded by `lock`.
     private boolean kept, foreground = true;
+    private boolean prewarmAsked, widgetUsed;
     private int nextProcess, spareFailures;
     private long spareRetryAt;
     // Before Android 10 every binding is to the one service: bound again while the system still takes its process
@@ -181,9 +182,11 @@ final class WidgetRemoteEngine extends WidgetEngine {
     void prewarm(Context context) {
         synchronized (lock) {
             if (this.context == null) this.context = context.getApplicationContext();
-            kept = true;
+            prewarmAsked = true;
             foreground = true;
             main.removeCallbacks(trim);
+            if (!widgetUsed) return;
+            kept = true;
             topUp();
         }
     }
@@ -195,6 +198,8 @@ final class WidgetRemoteEngine extends WidgetEngine {
      */
     void expect() {
         synchronized (lock) {
+            widgetUsed = true;
+            if (prewarmAsked && context != null) kept = true;
             if (!kept || !foreground || maxProcesses() <= 1) return;
             long now = SystemClock.elapsedRealtime();
             if (now >= expectUntil) expected = 1;
@@ -243,6 +248,8 @@ final class WidgetRemoteEngine extends WidgetEngine {
         final boolean shared;
         // Null until bound and once closed.
         volatile IWidgetEngine engine;
+        Intent intent;
+        ServiceConnection boost;
         // Its sessions (`creating` of them still being made), whether it ever had one, and whose: the bot's key (0
         // when unknown, or mixed where there is one process for all).
         int live, creating;
@@ -332,7 +339,8 @@ final class WidgetRemoteEngine extends WidgetEngine {
         if (BuildVars.DEBUG_PRIVATE_VERSION && debugNoFilter) intent.putExtra("noFilter", true);
         // BIND_IMPORTANT: the engine runs at the client's scheduling group (top-app while the chat is shown), not
         // in `foreground`, where a weak phone keeps it on its slow cores and a press's claim comes too late.
-        int flags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
+        int flags = Context.BIND_AUTO_CREATE;
+        created.intent = intent;
         boolean bound;
         try {
             if (Build.VERSION.SDK_INT >= 29) {
@@ -483,6 +491,9 @@ final class WidgetRemoteEngine extends WidgetEngine {
         process.used = true;
         process.live++;
         process.creating++;
+        widgetUsed = true;
+        if (prewarmAsked) kept = true;
+        boost(process);
         return process;
     }
 
@@ -519,6 +530,7 @@ final class WidgetRemoteEngine extends WidgetEngine {
     // Guarded by `lock`: one session of `process` ended.
     private void release(EngineProcess process) {
         if (process.closed || --process.live > 0) return;
+        unboost(process);
         // A session that waits for a process (acquire) may have this one, or its place.
         lock.notifyAll();
         main.removeCallbacks(process.idle);
@@ -532,6 +544,49 @@ final class WidgetRemoteEngine extends WidgetEngine {
         }
     }
 
+    private void boost(EngineProcess process) {
+        if (process.boost != null || process.closed || process.intent == null || context == null) return;
+        ServiceConnection connection = new ServiceConnection() {
+            @Override
+            public void onServiceConnected(ComponentName name, IBinder binder) {
+            }
+
+            @Override
+            public void onServiceDisconnected(ComponentName name) {
+            }
+        };
+        int flags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
+        boolean bound;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                bound = context.bindIsolatedService(process.intent, flags, "w" + process.id, DIRECT, connection);
+            } else {
+                bound = context.bindService(process.intent, connection, flags);
+            }
+        } catch (RuntimeException error) {
+            FileLog.e(error);
+            bound = false;
+        }
+        if (bound) {
+            process.boost = connection;
+        } else {
+            try {
+                context.unbindService(connection);
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private void unboost(EngineProcess process) {
+        ServiceConnection connection = process.boost;
+        if (connection == null) return;
+        process.boost = null;
+        try {
+            context.unbindService(connection);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     // Guarded by `lock`: `process` given up; unbound, the system kills an isolated process at once.
     private void close(EngineProcess process) {
         if (process.closed) return;
@@ -541,6 +596,7 @@ final class WidgetRemoteEngine extends WidgetEngine {
         processes.remove(process);
         spares.remove(process);
         main.removeCallbacks(process.idle);
+        unboost(process);
         try {
             context.unbindService(process);
         } catch (RuntimeException ignored) {

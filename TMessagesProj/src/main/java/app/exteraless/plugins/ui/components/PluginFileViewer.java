@@ -31,10 +31,43 @@ public final class PluginFileViewer {
     }
 
     public static boolean canOpen(File file) {
-        if (file == null || !file.isFile() || file.length() > MAX_SIZE) {
+        if (file == null || !file.isFile() || file.length() > MAX_SIZE || file.length() == 0) {
             return false;
         }
-        return readSource(file) != null;
+        return isZip(file) ? hasSourceEntry(file) : looksLikeText(file);
+    }
+
+    private static boolean hasSourceEntry(File file) {
+        try (ZipFile archive = new ZipFile(file)) {
+            Enumeration<? extends ZipEntry> entries = archive.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (!entry.isDirectory() && entry.getName().endsWith(".py") && entry.getSize() <= MAX_SIZE) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean looksLikeText(File file) {
+        try (FileInputStream stream = new FileInputStream(file)) {
+            byte[] head = new byte[4096];
+            int read = stream.read(head);
+            if (read <= 0) {
+                return false;
+            }
+            for (int a = 0; a < read; a++) {
+                if (head[a] == 0) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static boolean open(BaseFragment fragment, File file, String fileName) {
@@ -103,7 +136,12 @@ public final class PluginFileViewer {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 byte[] buffer = new byte[8192];
                 int read;
+                long total = 0;
                 while ((read = stream.read(buffer)) > 0) {
+                    total += read;
+                    if (total > MAX_SIZE) {
+                        return null;
+                    }
                     out.write(buffer, 0, read);
                 }
                 return best.getName() + "\n\n"

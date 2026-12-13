@@ -22,6 +22,8 @@ import org.telegram.ui.Cells.TextCheckCell2;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.BulletinFactory;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 import tw.nekomimi.nekogram.NekoConfig;
@@ -40,6 +42,7 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
     private int sendUploadProgressRow;
     private int sendOfflinePacketAfterOnlineRow;
     private int ghostModeNoticeRow;
+    private int askBeforeOpeningStoryRow;
     private int markReadAfterSendRow;
     private int markReadAfterSendNoticeRow;
 
@@ -47,22 +50,30 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
     private int sendWithoutSoundNoticeRow;
     private int scheduledSendRow;
     private int scheduledSendNoticeRow;
+    private int interfaceHeaderRow;
     private int showGhostInDrawerRow;
     private int showGhostModeStatusRow;
+    private int bottomDividerRow;
     private boolean ghostModeMenuExpanded;
+
+    @Override
+    protected List<CollapsibleGroup> collapsibleGroups() {
+        return Collections.singletonList(
+                new CollapsibleGroup(() -> ghostModeMenuExpanded, expanded -> ghostModeMenuExpanded = expanded));
+    }
 
     @Override
     protected void updateRows() {
         super.updateRows();
 
-        ghostEssentialsHeaderRow = addRow();
-        ghostModeToggleRow = addRow();
+        ghostEssentialsHeaderRow = addRow("ghostEssentialsHeader");
+        ghostModeToggleRow = addRow("GhostMode");
         if (ghostModeMenuExpanded) {
-            sendReadMessagePacketsRow = addRow();
-            sendReadStoriesPacketsRow = addRow();
-            sendOnlinePacketsRow = addRow();
-            sendUploadProgressRow = addRow();
-            sendOfflinePacketAfterOnlineRow = addRow();
+            sendReadMessagePacketsRow = addRow("DontSendReadMessagePackets");
+            sendReadStoriesPacketsRow = addRow("DontReadStoriesPackets");
+            sendOnlinePacketsRow = addRow("DontSendOnlinePackets");
+            sendUploadProgressRow = addRow("DontSendUploadProgress");
+            sendOfflinePacketAfterOnlineRow = addRow("SendOfflinePacketAfterOnline");
             ghostModeNoticeRow = addRow();
         } else {
             sendReadMessagePacketsRow = -1;
@@ -72,14 +83,17 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
             sendOfflinePacketAfterOnlineRow = -1;
             ghostModeNoticeRow = -1;
         }
-        markReadAfterSendRow = addRow();
+        askBeforeOpeningStoryRow = addRow(NaConfig.INSTANCE.getAskBeforeOpeningStory().getKey());
+        markReadAfterSendRow = addRow("MarkReadAfterSend");
         markReadAfterSendNoticeRow = addRow();
-        sendWithoutSoundRow = addRow();
+        sendWithoutSoundRow = addRow("SilentMessageByDefault");
         sendWithoutSoundNoticeRow = addRow();
-        scheduledSendRow = addRow();
+        scheduledSendRow = addRow("GhostScheduledSend");
         scheduledSendNoticeRow = addRow();
-        showGhostInDrawerRow = addRow();
-        showGhostModeStatusRow = addRow();
+        interfaceHeaderRow = addRow("ghostInterfaceHeader");
+        showGhostInDrawerRow = addRow("GhostModeInDrawer");
+        showGhostModeStatusRow = addRow("GhostModeStatusIndicator");
+        bottomDividerRow = addRow();
     }
 
     @Override
@@ -97,11 +111,13 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         var isActive = NekoConfig.isGhostModeActive();
 
         listAdapter.notifyItemChanged(ghostModeToggleRow, PARTIAL);
-        listAdapter.notifyItemChanged(sendReadMessagePacketsRow, !isActive);
-        listAdapter.notifyItemChanged(sendOnlinePacketsRow, !isActive);
-        listAdapter.notifyItemChanged(sendUploadProgressRow, !isActive);
-        listAdapter.notifyItemChanged(sendReadStoriesPacketsRow, !isActive);
-        listAdapter.notifyItemChanged(sendOfflinePacketAfterOnlineRow, isActive);
+        if (sendReadMessagePacketsRow >= 0) {
+            listAdapter.notifyItemChanged(sendReadMessagePacketsRow, !isActive);
+            listAdapter.notifyItemChanged(sendOnlinePacketsRow, !isActive);
+            listAdapter.notifyItemChanged(sendUploadProgressRow, !isActive);
+            listAdapter.notifyItemChanged(sendReadStoriesPacketsRow, !isActive);
+            listAdapter.notifyItemChanged(sendOfflinePacketAfterOnlineRow, isActive);
+        }
 
         NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
     }
@@ -144,6 +160,9 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
             NekoConfig.sendOfflinePacketAfterOnline.toggleConfigBool();
             ((CheckBoxCell) view).setChecked(NekoConfig.sendOfflinePacketAfterOnline.Bool(), true);
             updateGhostViews();
+        } else if (position == askBeforeOpeningStoryRow) {
+            NaConfig.INSTANCE.getAskBeforeOpeningStory().toggleConfigBool();
+            ((TextCheckCell) view).setChecked(NaConfig.INSTANCE.getAskBeforeOpeningStory().Bool());
         } else if (position == markReadAfterSendRow) {
             NekoConfig.markReadAfterSend.toggleConfigBool();
             ((TextCheckCell) view).setChecked(NekoConfig.markReadAfterSend.Bool());
@@ -207,6 +226,26 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public int getSearchGuid() {
+        return 35000;
+    }
+
+    @Override
+    public int getSearchIcon() {
+        return R.drawable.ayu_ghost;
+    }
+
+    @Override
+    public String getSearchPrefix() {
+        return null;
+    }
+
+    @Override
+    protected String getKey() {
+        return "ghost";
+    }
+
+    @Override
     protected BaseListAdapter createAdapter(Context context) {
         return new ListAdapter(context);
     }
@@ -250,17 +289,24 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean payload) {
             switch (holder.getItemViewType()) {
                 case TYPE_SHADOW:
-                    holder.itemView.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
+                    holder.itemView.setBackground(Theme.getThemedDrawable(mContext,
+                            position == bottomDividerRow ? R.drawable.greydivider_bottom : R.drawable.greydivider,
+                            Theme.key_windowBackgroundGrayShadow));
                     break;
                 case TYPE_CHECK:
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                     textCheckCell.setEnabled(true, null);
-                    if (position == markReadAfterSendRow) {
-                        textCheckCell.setTextAndCheck(getString(R.string.MarkReadAfterSend), NekoConfig.markReadAfterSend.Bool(), true);
+                    if (position == askBeforeOpeningStoryRow) {
+                        textCheckCell.setTextAndValueAndCheck(
+                                getString(R.string.AskBeforeOpeningStory),
+                                getString(R.string.AskBeforeOpeningStoryInfo),
+                                NaConfig.INSTANCE.getAskBeforeOpeningStory().Bool(), true, true);
+                    } else if (position == markReadAfterSendRow) {
+                        textCheckCell.setTextAndCheck(getString(R.string.MarkReadAfterSend), NekoConfig.markReadAfterSend.Bool(), false);
                     } else if (position == sendWithoutSoundRow) {
-                        textCheckCell.setTextAndCheck(getString(R.string.SilentMessageByDefault), NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), true);
+                        textCheckCell.setTextAndCheck(getString(R.string.SilentMessageByDefault), NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), false);
                     } else if (position == scheduledSendRow) {
-                        textCheckCell.setTextAndCheck(getString(R.string.GhostScheduledSend), NaConfig.INSTANCE.getGhostScheduledSend().Bool(), true);
+                        textCheckCell.setTextAndCheck(getString(R.string.GhostScheduledSend), NaConfig.INSTANCE.getGhostScheduledSend().Bool(), false);
                     } else if (position == showGhostInDrawerRow) {
                         textCheckCell.setTextAndCheck(getString(R.string.GhostModeInDrawer), NekoConfig.showGhostInDrawer.Bool(), true);
                     } else if (position == showGhostModeStatusRow) {
@@ -271,6 +317,8 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == ghostEssentialsHeaderRow) {
                         headerCell.setText(getString(R.string.GhostEssentialsHeader));
+                    } else if (position == interfaceHeaderRow) {
+                        headerCell.setText(getString(R.string.OEGhostInterfaceHeader));
                     }
                     break;
                 case TYPE_INFO_PRIVACY:
@@ -280,8 +328,6 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
                         cell.setText(getString(R.string.GhostModeNotice));
                     } else if (position == markReadAfterSendNoticeRow) {
                         cell.setText(getString(R.string.MarkReadAfterSendNotice));
-                    } else if (position == sendWithoutSoundNoticeRow) {
-                        cell.setText(getString(R.string.SendWithoutSoundRowNotice));
                     } else if (position == scheduledSendNoticeRow) {
                         cell.setText(getString(R.string.GhostScheduledSendNotice));
                     }
@@ -294,9 +340,9 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
                         checkCell.setTextAndCheck(getString(R.string.GhostMode), isActive, true, true);
                         checkCell.setCollapseArrow(String.format(Locale.US, "%d/5", selectedCount), !ghostModeMenuExpanded, () -> {
                             NekoConfig.toggleGhostMode();
-                            String msg = isActive
-                                    ? getString(R.string.GhostModeDisabled)
-                                    : getString(R.string.GhostModeEnabled);
+                            String msg = NekoConfig.isGhostModeActive()
+                                    ? getString(R.string.GhostModeEnabled)
+                                    : getString(R.string.GhostModeDisabled);
                             BulletinFactory.of(getLastFragment()).createSuccessBulletin(msg).show();
                             updateGhostViews();
                         });
@@ -340,7 +386,7 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
 
                     if (item != null && lockedItem != null) {
                         boolean isLocked = lockedItem.Bool();
-                        checkBoxCell.setText(title, "", checkValue, true, true);
+                        checkBoxCell.setText(title, "", checkValue, position != sendOfflinePacketAfterOnlineRow, true);
                         checkBoxCell.setEnabled(!isLocked);
                     }
                     checkBoxCell.setPad(1);
@@ -350,13 +396,15 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == ghostEssentialsHeaderRow) {
+            if (position == ghostEssentialsHeaderRow || position == interfaceHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == ghostModeNoticeRow || position == markReadAfterSendNoticeRow || position == sendWithoutSoundNoticeRow || position == scheduledSendNoticeRow) {
+            } else if (position == sendWithoutSoundNoticeRow || position == bottomDividerRow) {
+                return TYPE_SHADOW;
+            } else if (position == ghostModeNoticeRow || position == markReadAfterSendNoticeRow || position == scheduledSendNoticeRow) {
                 return TYPE_INFO_PRIVACY;
             } else if (position == ghostModeToggleRow) {
                 return TYPE_CHECK2;
-            } else if (position >= sendReadMessagePacketsRow && position <= sendOfflinePacketAfterOnlineRow) {
+            } else if (sendReadMessagePacketsRow >= 0 && position >= sendReadMessagePacketsRow && position <= sendOfflinePacketAfterOnlineRow) {
                 return TYPE_CHECKBOX2;
             }
             return TYPE_CHECK;

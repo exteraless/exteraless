@@ -43,7 +43,6 @@ import java.io.File;
 import java.io.IOException;
 
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
-import tw.nekomimi.nekogram.settings.NekoExperimentalSettingsActivity;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
 import tw.nekomimi.nekogram.utils.ShareUtil;
 
@@ -51,12 +50,12 @@ public class AyuData {
     private static final String IMPORT_DATABASE = AyuConstants.AYU_DATABASE + "-import";
 
     public static long dbSize, attachmentsSize, totalSize;
-    private static AyuDatabase database;
-    private static EditedMessageDao editedMessageDao;
-    private static DeletedMessageDao deletedMessageDao;
-    private static LastSeenDao lastSeenDao;
-    private static SpyDao spyDao;
-    private static DeletedDialogDao deletedDialogDao;
+    private static volatile AyuDatabase database;
+    private static volatile EditedMessageDao editedMessageDao;
+    private static volatile DeletedMessageDao deletedMessageDao;
+    private static volatile LastSeenDao lastSeenDao;
+    private static volatile SpyDao spyDao;
+    private static volatile DeletedDialogDao deletedDialogDao;
 
     private static final Migration MIGRATION_21_22 = new Migration(21, 22) {
         @Override
@@ -168,7 +167,11 @@ public class AyuData {
         return deletedDialogDao;
     }
 
-    public static synchronized void clean() {
+    public static void clean() {
+        AyuMessagesController.runOnIoQueueSync(AyuData::cleanInner);
+    }
+
+    private static synchronized void cleanInner() {
         if (database != null) {
             try {
                 database.close();
@@ -196,7 +199,7 @@ public class AyuData {
         AlertDialog progressDialog = new AlertDialog(fragment.getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER, fragment.getResourceProvider());
         progressDialog.setCanCancel(false);
         progressDialog.show();
-        Utilities.globalQueue.postRunnable(() -> {
+        AyuMessagesController.getIoQueue().postRunnable(() -> {
             try {
                 File dbFile = ApplicationLoader.applicationContext.getDatabasePath(AyuConstants.AYU_DATABASE);
                 File exportFile = new File(AndroidUtilities.getCacheDir(), AyuConstants.AYU_DATABASE_EXPORT);
@@ -233,7 +236,7 @@ public class AyuData {
         AlertDialog progressDialog = new AlertDialog(fragment.getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER, fragment.getResourceProvider());
         progressDialog.setCanCancel(false);
         progressDialog.show();
-        Utilities.globalQueue.postRunnable(() -> {
+        AyuMessagesController.getIoQueue().postRunnable(() -> {
             try {
                 importDatabase(importFile);
                 AndroidUtilities.runOnUIThread(() -> {
@@ -282,6 +285,7 @@ public class AyuData {
             }
 
             checkpointDatabase();
+            AyuMessagesController.invalidateDeletedIdCache();
             try {
                 database.close();
             } finally {
@@ -328,7 +332,11 @@ public class AyuData {
     }
 
     public static synchronized void checkpointDatabase() throws IOException {
-        try (Cursor cursor = database.getOpenHelper().getWritableDatabase().query("PRAGMA wal_checkpoint(FULL)")) {
+        AyuDatabase current = database;
+        if (current == null) {
+            throw new IOException("Ayu database is closed");
+        }
+        try (Cursor cursor = current.getOpenHelper().getWritableDatabase().query("PRAGMA wal_checkpoint(FULL)")) {
             if (!cursor.moveToFirst() || cursor.getInt(0) != 0) {
                 throw new IOException("Ayu database checkpoint is busy");
             }
@@ -366,10 +374,6 @@ public class AyuData {
             FileLog.e(e);
         }
         return size;
-    }
-
-    public static void loadSizes(NekoExperimentalSettingsActivity bf) {
-        loadSizes(bf::refreshAyuDataSize);
     }
 
     public static void loadSizes(Runnable onLoaded) {

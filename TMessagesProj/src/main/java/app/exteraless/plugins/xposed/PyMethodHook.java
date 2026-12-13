@@ -73,9 +73,12 @@ public class PyMethodHook extends XC_MethodHook {
 
     @Override
     protected void beforeHookedMethod(MethodHookParam param) {
+        if (org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()) {
+            return;
+        }
         if (afterCall != null && param.thisObject instanceof ActionBar.UnreadImageView
                 && param.method != null && "onDraw".equals(param.method.getName())
-                && HookFilter.evaluateAll(afterFilters, param, false)
+                && HookFilter.evaluateAll(pluginId, afterFilters, param, false)
                 && ownsUnreadBadge(param.thisObject)) {
             ActionBar.UnreadImageView view = (ActionBar.UnreadImageView) param.thisObject;
             java.util.IdentityHashMap<MethodHookParam, ActionBar.UnreadImageView> draws = badgeDraws.get();
@@ -86,7 +89,7 @@ public class PyMethodHook extends XC_MethodHook {
             draws.put(param, view);
             view.beginPluginUnreadBadge();
         }
-        if (beforeCall != null && HookFilter.evaluateAll(beforeFilters, param, false)) {
+        if (beforeCall != null && HookFilter.evaluateAll(pluginId, beforeFilters, param, false)) {
             XposedHooks.callPython(pluginId, beforeCall, param, beforeStats);
             HookNumbers.coerce(param);
         }
@@ -95,7 +98,8 @@ public class PyMethodHook extends XC_MethodHook {
     @Override
     protected void afterHookedMethod(MethodHookParam param) {
         try {
-            if (afterCall != null && HookFilter.evaluateAll(afterFilters, param, true)) {
+            if (afterCall != null && !org.telegram.ui.Wallet.WalletPluginFreeze.isFrozen()
+                    && HookFilter.evaluateAll(pluginId, afterFilters, param, true)) {
                 XposedHooks.callPython(pluginId, afterCall, param, afterStats);
                 HookNumbers.coerce(param);
             }

@@ -4,7 +4,6 @@
     <string name="PluginsSafeMode">Tryb awaryjny</string>
     <string name="PluginsSafeModeSummary">Przy włączonym trybie awaryjnym żadne wtyczki nie są ładowane. Użyj go, jeśli wtyczka psuje aplikację.</string>
     <string name="PluginsUnsafeMode">Tryb bez zabezpieczeń</string>
-    <string name="PluginsUnsafeModeInfo">Wtyczki działają bez ograniczeń</string>
     <string name="PluginsUnsafeModeSummary">Uprawnienia nie są pytane ani egzekwowane. Każda wtyczka dostaje wiadomości, pliki, sieć, hooki i kod natywny niezależnie od swojego poziomu. Włączaj tylko dla wtyczek, które sam napisałeś lub którym w pełni ufasz.</string>
     <string name="PluginsUnsafeModeConfirm">To usuwa wszystkie kontrole między wtyczkami a Twoimi danymi. Wtyczka będzie mogła czytać rozmowy, wysyłać wiadomości w Twoim imieniu, zabrać pliki i uruchomić kod natywny bez jakichkolwiek ograniczeń.\n\nWłącz tylko, jeśli rozumiesz, co instalujesz.</string>
     <string name="PluginsUnsafeModeEnable">Włącz mimo to</string>
@@ -25,7 +24,6 @@
     <string name="PluginsMenuOpenSettings">Otwórz ustawienia</string>
     <string name="PluginsMenuReload">Załaduj ponownie</string>
     <string name="PluginsMenuCopyId">Kopiuj ID</string>
-    <string name="PluginsMenuDelete">Usuń</string>
     <string name="PluginsDeleteConfirm">Usunąć wtyczkę %1$s? Tego nie da się cofnąć.</string>
     <string name="PluginsNotLoaded">Wtyczka nie jest załadowana.</string>
     <string name="PluginSettingsTitle">Ustawienia wtyczki</string>
@@ -49,7 +47,6 @@
     <string name="PluginsCompatibilityMode">Tryb zgodności</string>
     <string name="PluginsCompatibilityModeInfo">Zapobiega awariom hooków wtyczek, wyłączając ART Profile Saver.</string>
     <string name="PluginsPythonSdk">Python SDK</string>
-    <string name="PluginsPythonSdkInfo">SDK jest dołączone do aplikacji, więc nie ma czego pobierać ani aktualizować.</string>
     <string name="PluginsLinks">Linki</string>
     <string name="PluginsDocumentation">Dokumentacja</string>
     <string name="PluginsPoweredBy">Napędzane przez Chaquopy.</string>
@@ -58,10 +55,7 @@
     <string name="EnablePluginsEngine">Włącz silnik wtyczek</string>
     <string name="RestartRequired">Uruchom aplikację ponownie, aby zastosować</string>
     <string name="PluginPermissions">Uprawnienia</string>
-    <string name="PluginPermissionsHeader">Uprawnienia</string>
     <string name="PluginPermissionsNothing">Nic poza własnymi menu i ekranem ustawień.</string>
-    <string name="PluginPermissionsUnenforcedInfo">Zadeklarowano również: %1$s — aplikacja nie potrafi tego jeszcze wyegzekwować.</string>
-    <string name="PluginPermissionsHooksWarning">Hooki i biblioteki natywne omijają powyższe przełączniki. Przyznawaj je tylko autorom, którym ufasz.</string>
     <string name="PluginPermissionsEnableFirst">Włącz wtyczkę, aby uprawnienie zaczęło działać.</string>
     <string name="PluginPermissionsApplied">Wtyczka została uruchomiona ponownie, zmiana obowiązuje.</string>
     <string name="PluginPermissionsGone">Ta wtyczka nie jest już zainstalowana.</string>
@@ -85,9 +79,7 @@
     <string name="PluginPermHooksInfo">Przepisuje kod aplikacji w trakcie działania; wszystko powyższe staje się możliwe.</string>
     <string name="PluginActivityHeader">Zachowanie</string>
     <string name="PluginActivityLog">Dziennik audytu</string>
-    <string name="PluginActivityLogInfo">Pokazuje, o co wtyczka prosi i z czego naprawdę korzysta.</string>
     <string name="PluginActivityProfile">Zaobserwowane</string>
-    <string name="PluginActivityProfileInfo">Przyznane, ale nigdy nieużyte? Odbierz — nic się nie zepsuje.</string>
     <string name="PluginActivityRecent">Ostatnie</string>
     <string name="PluginActivityNothing">Nic jeszcze nie zaobserwowano.</string>
     <string name="PluginActivityDenied">odmówiono</string>
@@ -104,16 +96,11 @@
     <string name="PluginActivityInfo">Dziennik żyje w pamięci i znika po ponownym uruchomieniu aplikacji.</string>
     <string name="PluginLevelHeader">Poziom dostępu</string>
     <string name="PluginLevelIsolated">Izolowana</string>
-    <string name="PluginLevelIsolatedInfo">Tylko własne menu, okna dialogowe i ustawienia. Bez wiadomości, plików i sieci.</string>
     <string name="PluginLevelGated">Ograniczona</string>
-    <string name="PluginLevelGatedInfo">Uprawnienia przyznajesz pojedynczo; aplikacja ich pilnuje.</string>
     <string name="PluginLevelTrusted">Zaufana</string>
-    <string name="PluginLevelTrustedInfo">Odblokowuje hooki — przepisywanie kodu aplikacji. Niczego poniżej nie da się wtedy wyegzekwować.</string>
     <string name="PluginLevelIsolatedFooter">Od tego zaczynają nowe wtyczki. Podnoś tylko wtedy, gdy wtyczka potrzebuje więcej.</string>
     <string name="PluginLevelGatedFooter">Uprawnienia poniżej możesz przyznawać i odbierać do woli.</string>
     <string name="PluginLevelTrustedFooter">Hooki są włączone: przełączników poniżej nie da się już wyegzekwować.</string>
-    <string name="PluginPermissionsLegacyInfo">Wtyczka niczego nie zadeklarowała, więc wypisano wszystko, o co mogłaby poprosić.</string>
-    <string name="PluginLevelApply">Użyj tego poziomu</string>
     <string name="PluginActivityDidImport">Załadowano %1$s</string>
     <string name="PluginActivityDidNetwork">Sieć: %1$s</string>
     <string name="PluginActivityDidFile">Plik: %1$s</string>
@@ -127,22 +114,12 @@
     <string name="PluginDeniedNotice">%1$s próbowała zrobić coś, na co nie ma zgody: %2$s</string>
     <string name="PluginDeniedOpen">Uprawnienia</string>
     <string name="PluginsInstallScanned">Przeanalizowaliśmy kod wtyczki i znaleźliśmy to, z czego może skorzystać. Zaznacz, na co jej pozwalasz — reszta pozostanie zablokowana.</string>
-    <string name="PluginsInstallNothingFound">W źródłach nie znaleziono niczego poza własnymi menu i ustawieniami.</string>
     <string name="PluginsObfuscated">Kod jest zaciemniony</string>
-    <string name="PluginsInstallObfuscatedChoice">Kodu nie da się odczytać, więc wypisano wszystkie uprawnienia. Zaznacz tylko to, czego wtyczka na pewno potrzebuje.</string>
     <string name="PluginsObfuscatedInfo">Nazwy i napisy celowo uczyniono nieczytelnymi, więc powyższa analiza niczego nie dowodzi: wtyczka może robić rzeczy, na które wcale nie wygląda. Instaluj ją tylko wtedy, gdy ufasz autorowi.</string>
     <string name="PluginsObfuscatedEvidence">Oznaki: %1$s</string>
     <string name="PluginsInstallDenied">Wtyczka zatrzymała się przy pierwszym uruchomieniu: potrzebuje „%1$s”, a tego nie ma. Zaznacz to uprawnienie na ekranie wtyczki i załaduj ją ponownie.</string>
     <string name="PluginsInstallDeniedGeneric">Wtyczka zatrzymała się przy pierwszym uruchomieniu: próbowała zrobić coś, na co nie ma zgody. Jej uprawnienia znajdziesz na ekranie wtyczki.</string>
     <string name="PluginsMenuInfo">O tej wtyczce</string>
-    <string name="PluginPermShortMessagesRead">Odczyt wiadomości</string>
-    <string name="PluginPermShortMessagesSend">Działania na wiadomościach</string>
-    <string name="PluginPermShortNetwork">Dostęp do internetu</string>
-    <string name="PluginPermShortFiles">Działania na Twoich plikach</string>
-    <string name="PluginPermShortIntents">Otwieranie linków w Twoim imieniu</string>
-    <string name="PluginPermShortSettings">Zmiana ustawień aplikacji</string>
-    <string name="PluginPermShortNative">Ładowanie bibliotek natywnych</string>
-    <string name="PluginPermShortHooks">Hooki / przepisywanie aplikacji</string>
     <string name="PluginsPermissionFound">Znaleziono: %1$s</string>
     <string name="PluginsEnableAfterInstallation">Włącz po instalacji</string>
     <string name="PluginsInstallVersion">Wersja %1$s</string>
@@ -150,20 +127,9 @@
     <string name="PluginsPinned">Przypięto</string>
     <string name="PluginsUnpinned">Odpięto</string>
     <string name="PluginSlowingDownTitle">Wtyczka spowalnia interfejs</string>
-    <string name="PluginSlowingDownMessage">%1$s zajmuje główny wątek na około %2$d ms na sekundę. Przez to aplikacja przestaje reagować na dotknięcia. Wyłączyć wtyczkę?</string>
+    <string name="PluginSlowingDownMessage">%1$s spowalnia interfejs. Wyłączyć ją?</string>
     <string name="PluginsViewSource">Zobacz kod</string>
     <string name="PluginsAiReview">Sprawdzenie AI</string>
-    <string name="PluginsAiReviewRole">Sprawdzasz kod wtyczki innej firmy dla klienta Telegrama. Format odpowiedzi jest ścisły. Pierwsza linia: werdykt jednym słowem — BEZPIECZNE, PODEJRZANE albo NIEBEZPIECZNE — i jedno zdanie dlaczego. Dalej znaleziska, po jednej krótkiej linii na punkt: co robi kod i gdzie. Zaraz po każdym znalezisku dłuższą część schowaj w &lt;details&gt;&lt;summary&gt;krótki tytuł&lt;/summary&gt; wyjaśnienie, cytat linii i uzasadnienie &lt;/details&gt;. Wszystko poza tymi znacznikami ma dać się przeczytać jednym spojrzeniem. Jeśli nic nie ma, napisz to jedną linią. Nie streszczaj kodu, nie dawaj ogólnych rad, nie zmyślaj tego, czego nie ma w źródle.</string>
-    <string name="PluginsAiReviewPrompt">Sprawdź tę wtyczkę klienta Telegrama pod kątem tego, co może zaszkodzić użytkownikowi: ukryte zbieranie danych, wysyłanie wiadomości lub plików na zewnątrz, kradzież kluczy i haseł, pobieranie kodu w trakcie działania.
-
-Odpowiedz w języku: %2$s.
-
-Wtyczka: %1$s
-
-Źródło:
-```python
-%3$s
-```</string>
     <string name="PluginWatchdogMute">Nie przypominaj</string>
     <string name="PluginWatchdogMuted">%1$s nie będzie już ostrzegać o spowolnieniach. Ostrzeżenia można przywrócić w ustawieniach wtyczki.</string>
     <string name="PluginWatchdogWarnings">Ostrzeżenia o spowolnieniach</string>
@@ -172,8 +138,6 @@ Wtyczka: %1$s
     <string name="PluginGrantedRestart">Uprawnienie nadane: %1$s. Jeśli nie zadziała, uruchom wtyczkę ponownie.</string>
     <string name="PluginGrantedRestartAction">Uruchom ponownie</string>
     <string name="PluginGrantTrustedConfirm">%1$s otrzyma poziom dostępu „Zaufana”: z nim wtyczka może zmieniać kod aplikacji. Nadać?</string>
-    <string name="PluginsAiReviewToolsPrompt">Sprawdź tę wtyczkę klienta Telegram pod kątem wszystkiego, co może zaszkodzić użytkownikowi: ukrytego zbierania danych, wysyłania wiadomości lub plików osobom trzecim, kradzieży danych logowania, kodu pobieranego w trakcie działania.\n\nOdpowiedz w języku: %2$s.\n\nWtyczka: %1$s\n\nKodu źródłowego tu nie ma — czytaj go narzędziami. Pliki: %3$s.\nOsadzone dane (ciągi base64 i pliki binarne): %4$s\n\nPrzeczytaj każdy plik do końca przez read_source, zakresami, i zdekoduj każdy osadzony blok przez decode_base64, aby zobaczyć, co naprawdę zawiera: kod, DEX, biblioteki natywne, adresy URL, klucze. Werdykt opieraj tylko na tym, co faktycznie przeczytałeś, i napisz, czego nie udało się sprawdzić.</string>
-    <string name="PluginsSourceTrusted">Zaufane źródło</string>
     <string name="PluginUnconsentedTitle">Wtyczka dodana bez uprawnień</string>
     <string name="PluginsUnconsentedTitle">Wtyczki dodane bez uprawnień</string>
     <string name="PluginsUnconsentedMore">%1$s i %2$d więcej</string>

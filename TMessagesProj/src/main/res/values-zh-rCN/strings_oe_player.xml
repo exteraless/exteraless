@@ -19,7 +19,7 @@
     <string name="OEPlayerFindLyrics">在线搜索</string>
     <string name="OEPlayerLyricsSearching">正在搜索歌词…</string>
     <string name="OEPlayerLyricsNotFound">未找到歌词</string>
-    <string name="OEPlayerLyricsNotFoundText">没有任何提供方返回这首歌的歌词。</string>
+    <string name="OEPlayerLyricsNotFoundText"></string>
     <string name="OEPlayerLyricsError">无法加载歌词</string>
     <string name="OEPlayerLyricsErrorText">请检查网络连接后重试。</string>
     <string name="OEPlayerRetry">重试</string>
@@ -59,10 +59,8 @@
     <string name="OEPlayerShowSource">播放来源</string>
     <string name="OEPlayerBlockProgress">进度条</string>
     <string name="OEPlayerBlockControls">播放控制</string>
-    <string name="OEPlayerLayoutInfo">最后一个模块固定在屏幕底部。</string>
     <string name="OEPlayerShowModes">随机和循环</string>
     <string name="OEPlayerShowWave">波浪进度条</string>
-    <string name="OEPlayerStyleButtons">按钮</string>
     <string name="OEPlayerControlsCompact">紧凑</string>
     <string name="OEPlayerControlsNormal">普通</string>
     <string name="OEPlayerControlsLarge">大</string>

@@ -167,15 +167,52 @@ public final class PluginInstallHelper {
         if (ext == null) {
             return false;
         }
-        File cached = copyToCache(activity, uri, ext);
-        if (cached == null) {
-            AndroidUtilities.runOnUIThread(() -> showError(activity,
-                    LocaleController.getString(R.string.PluginsInstallReadError)));
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            File cached = copyToCache(activity, uri, ext);
+            if (cached == null) {
+                AndroidUtilities.runOnUIThread(() -> showError(activity,
+                        LocaleController.getString(R.string.PluginsInstallReadError)));
+                return;
+            }
+            AndroidUtilities.runOnUIThread(() -> PluginsController.getInstance()
+                    .showInstallDialog(null, cached.getAbsolutePath(), false));
+        });
+        return true;
+    }
+
+    private static final long MAX_INCOMING_BYTES = 32L * 1024 * 1024;
+
+    private static boolean copyLimited(InputStream in, FileOutputStream out) throws java.io.IOException {
+        byte[] buffer = new byte[8192];
+        long total = 0;
+        int read;
+        while ((read = in.read(buffer)) > 0) {
+            total += read;
+            if (total > MAX_INCOMING_BYTES) {
+                return false;
+            }
+            out.write(buffer, 0, read);
+        }
+        return true;
+    }
+
+    private static boolean insideAppData(Context context, File file) {
+        try {
+            String path = file.getCanonicalPath();
+            android.content.pm.ApplicationInfo info = context.getApplicationInfo();
+            for (String dir : new String[]{info.dataDir, info.deviceProtectedDataDir}) {
+                if (dir == null) {
+                    continue;
+                }
+                String root = new File(dir).getCanonicalPath();
+                if (path.equals(root) || path.startsWith(root + File.separator)) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable t) {
             return true;
         }
-        AndroidUtilities.runOnUIThread(() -> PluginsController.getInstance()
-                .showInstallDialog(null, cached.getAbsolutePath(), false));
-        return true;
     }
 
     private static File copyToCache(Activity activity, Uri uri, String ext) {
@@ -206,15 +243,17 @@ public final class PluginInstallHelper {
         // Такой путь читаем напрямую, если он доступен процессу.
         if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
             File direct = new File(uri.getPath());
+            if (insideAppData(activity, direct)) {
+                FileLog.w("PluginInstallHelper: refused app-private path " + direct);
+                return null;
+            }
             if (direct.canRead()) {
+                if (direct.length() > MAX_INCOMING_BYTES) {
+                    return null;
+                }
                 try (InputStream in = new java.io.FileInputStream(direct);
                      FileOutputStream out = new FileOutputStream(target)) {
-                    byte[] buffer = new byte[8192];
-                    int read;
-                    while ((read = in.read(buffer)) > 0) {
-                        out.write(buffer, 0, read);
-                    }
-                    return target;
+                    return copyLimited(in, out) ? target : null;
                 } catch (Throwable t) {
                     FileLog.e("PluginInstallHelper: cannot read " + direct, t);
                     return null;
@@ -226,12 +265,7 @@ public final class PluginInstallHelper {
             if (in == null) {
                 return null;
             }
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) > 0) {
-                out.write(buffer, 0, read);
-            }
-            return target;
+            return copyLimited(in, out) ? target : null;
         } catch (Throwable t) {
             FileLog.e("PluginInstallHelper: cannot read " + uri, t);
             return null;

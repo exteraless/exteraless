@@ -8,12 +8,22 @@ import java.io.InputStream;
 import java.util.Random;
 
 /** Canvas material assembled from packaged lighting masks; no runtime pixel baking. */
-final class WalletCard2DMaterial {
+public final class WalletCard2DMaterial {
     private static volatile boolean prepared;
     private static final java.util.concurrent.atomic.AtomicBoolean preparing = new java.util.concurrent.atomic.AtomicBoolean();
 
     static boolean isPrepared(int icon) {
         return prepared && ICON_CACHE.get(icon) != null;
+    }
+
+    public static void clearCaches() {
+        synchronized (WalletCard2DMaterial.class) {
+            textures = null;
+            faceMasks = null;
+            prepared = false;
+            preparing.set(false);
+        }
+        ICON_CACHE.evictAll();
     }
 
     static void prewarm(Context context) {
@@ -30,7 +40,19 @@ final class WalletCard2DMaterial {
     static final org.telegram.messenger.DispatchQueue ASSET_QUEUE = new org.telegram.messenger.DispatchQueue("walletCardAssets", true, android.os.Process.THREAD_PRIORITY_BACKGROUND);
     private final Runnable invalidate;
 
-    private static Bitmap[] textures;
+    private static volatile Bitmap[] textures;
+    private final Bitmap[] tex;
+    private final Bitmap[][] masks;
+    private static final PorterDuffColorFilter ICON_RECESS_FILTER = new PorterDuffColorFilter(0xff24313c, PorterDuff.Mode.SRC_IN);
+    private final Matrix shaderMatrix = new Matrix();
+    private final float[] shaderValues = new float[9];
+    private final LinearGradient qrStrokeShader = new LinearGradient(-1, 0, 1, 0,
+            new int[]{0x6c101926,0x0fffffff,0xa6ffffff}, new float[]{0,.45f,1}, Shader.TileMode.CLAMP);
+    private final LinearGradient[] rimShaders = new LinearGradient[3];
+    private int rimShaderDark, rimShaderLight;
+    private LinearGradient silverLeft, silverRight;
+    private int silverColor;
+    private int[] lastQrColors;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint screenPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -58,7 +80,7 @@ final class WalletCard2DMaterial {
     private final int[] reflectionTints = new int[2];
     private final Shader[] grooves = new Shader[2];
     private final SweepGradient[] grooveMasks = new SweepGradient[2];
-    private static Bitmap[][] faceMasks;
+    private static volatile Bitmap[][] faceMasks;
     private final boolean[] surfaceGifts = new boolean[2];
     private final int[][] faceColors = new int[2][];
     private final PorterDuffColorFilter[][] faceFilters = new PorterDuffColorFilter[2][8];
@@ -97,27 +119,42 @@ final class WalletCard2DMaterial {
             }
         }
         qr = new RectF(W - rightPadding - 48, 74, W - rightPadding, 110);
-        if (textures == null) {
-            String[] names = {"finish_light", "finish_dark", "groove_along", "groove_across", "qr_brush_light", "qr_brush_dark", "grain"};
-            textures = new Bitmap[names.length];
-            for (int i = 0; i < names.length; i++) {
-                try (InputStream input = context.getAssets().open("wallet_card_2d/" + names[i] + ".webp")) {
-                    textures[i] = BitmapFactory.decodeStream(input);
-                    if (textures[i] != null) textures[i].prepareToDraw();
-                } catch (Exception e) { FileLog.e(e); }
+        Bitmap[] loadedTextures = textures;
+        if (loadedTextures == null) {
+            synchronized (WalletCard2DMaterial.class) {
+                loadedTextures = textures;
+                if (loadedTextures == null) {
+                    String[] names = {"finish_light", "finish_dark", "groove_along", "groove_across", "qr_brush_light", "qr_brush_dark", "grain"};
+                    Bitmap[] decodedTextures = new Bitmap[names.length];
+                    for (int i = 0; i < names.length; i++) {
+                        try (InputStream input = context.getAssets().open("wallet_card_2d/" + names[i] + ".webp")) {
+                            decodedTextures[i] = BitmapFactory.decodeStream(input);
+                            if (decodedTextures[i] != null) decodedTextures[i].prepareToDraw();
+                        } catch (Exception e) { FileLog.e(e); }
+                    }
+                    textures = loadedTextures = decodedTextures;
+                }
             }
         }
+        tex = loadedTextures;
         // Decode only: lighting masks are generated offline and shared by every palette.
-        if (faceMasks == null) {
-            Bitmap[][] decoded = new Bitmap[2][8];
-            for (int group = 0; group < 2; group++) for (int j = 0; j < 8; j++) {
-                try (InputStream input = context.getAssets().open("wallet_card_2d/face_" + group + "_" + j + ".webp")) {
-                    decoded[group][j] = BitmapFactory.decodeStream(input);
-                    if (decoded[group][j] != null) decoded[group][j].prepareToDraw();
-                } catch (Exception e) { FileLog.e(e); }
+        Bitmap[][] loadedMasks = faceMasks;
+        if (loadedMasks == null) {
+            synchronized (WalletCard2DMaterial.class) {
+                loadedMasks = faceMasks;
+                if (loadedMasks == null) {
+                    Bitmap[][] decoded = new Bitmap[2][8];
+                    for (int group = 0; group < 2; group++) for (int j = 0; j < 8; j++) {
+                        try (InputStream input = context.getAssets().open("wallet_card_2d/face_" + group + "_" + j + ".webp")) {
+                            decoded[group][j] = BitmapFactory.decodeStream(input);
+                            if (decoded[group][j] != null) decoded[group][j].prepareToDraw();
+                        } catch (Exception e) { FileLog.e(e); }
+                    }
+                    faceMasks = loadedMasks = decoded;
+                }
             }
-            faceMasks = decoded;
         }
+        masks = loadedMasks;
         int[] colors = new int[STEPS + 1], mask = new int[STEPS + 1];
         for (int i = 0; i <= STEPS; i++) {
             double a = i * Math.PI * 2 / STEPS;
@@ -126,22 +163,22 @@ final class WalletCard2DMaterial {
         }
         reflection = new SweepGradient(W / 2, H / 2, colors, null);
         finishMask = new SweepGradient(W / 2, H / 2, mask, null);
-        if (textures[6] != null) {
-            BitmapShader grain = new BitmapShader(textures[6], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            matrix.setScale(W / textures[6].getWidth(), H / textures[6].getHeight());
+        if (tex[6] != null) {
+            BitmapShader grain = new BitmapShader(tex[6], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            matrix.setScale(W / tex[6].getWidth(), H / tex[6].getHeight());
             grain.setLocalMatrix(matrix);
             grainFinish = new ComposeShader(grain, finishMask, PorterDuff.Mode.DST_IN);
         }
         for (int i = 0; i < 2; i++) {
-            if (textures[i] != null) {
-                BitmapShader finish = new BitmapShader(textures[i], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                matrix.setScale(W / textures[i].getWidth(), H / textures[i].getHeight());
+            if (tex[i] != null) {
+                BitmapShader finish = new BitmapShader(tex[i], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                matrix.setScale(W / tex[i].getWidth(), H / tex[i].getHeight());
                 finish.setLocalMatrix(matrix);
                 finishes[i] = new ComposeShader(finish, finishMask, PorterDuff.Mode.DST_IN);
             }
-            if (textures[2 + i] == null) continue;
-            BitmapShader texture = new BitmapShader(textures[2 + i], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            matrix.setScale(W / textures[2 + i].getWidth(), H / textures[2 + i].getHeight());
+            if (tex[2 + i] == null) continue;
+            BitmapShader texture = new BitmapShader(tex[2 + i], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            matrix.setScale(W / tex[2 + i].getWidth(), H / tex[2 + i].getHeight());
             texture.setLocalMatrix(matrix);
             int[] grooveColors = new int[STEPS + 1];
             for (int j = 0; j <= STEPS; j++) {
@@ -179,9 +216,9 @@ final class WalletCard2DMaterial {
         for (int i = 0; i <= 64; i++) brushStops[i] = alpha(Color.WHITE,
                 .12f + .88f * (float)Math.pow(Math.abs(Math.cos(i * Math.PI * 2 / 64)), 8));
         qrBrushMask = new SweepGradient(qr.centerX(), qr.centerY(), brushStops, null);
-        if (textures[4] != null) {
-            BitmapShader brush = new BitmapShader(textures[4], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            matrix.setScale(qr.width() / textures[4].getWidth(), qr.height() / textures[4].getHeight());
+        if (tex[4] != null) {
+            BitmapShader brush = new BitmapShader(tex[4], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            matrix.setScale(qr.width() / tex[4].getWidth(), qr.height() / tex[4].getHeight());
             matrix.postTranslate(qr.left, qr.top); brush.setLocalMatrix(matrix);
             qrBrush = new ComposeShader(brush, qrBrushMask, PorterDuff.Mode.DST_IN);
         }
@@ -222,7 +259,10 @@ final class WalletCard2DMaterial {
             float v = mix(floor, 1, (float)Math.pow(value / (1 + value), 2.1 / 2.2));
             qrColors[i] = Color.rgb(Math.round(v * .992f * 255), Math.round(v * .996f * 255), Math.round(v * 255));
         }
-        qrGradient = new SweepGradient(qr.centerX(), qr.centerY(), qrColors, null);
+        if (qrGradient == null || lastQrColors == null || !java.util.Arrays.equals(lastQrColors, qrColors)) {
+            qrGradient = new SweepGradient(qr.centerX(), qr.centerY(), qrColors, null);
+            lastQrColors = qrColors.clone();
+        }
         matrix.setRotate((float)Math.toDegrees(shine), qr.centerX(), qr.centerY());
         qrGradient.setLocalMatrix(matrix);
         qrBrushMask.setLocalMatrix(matrix);
@@ -264,7 +304,7 @@ final class WalletCard2DMaterial {
             paint.setShader(null); paint.setColorFilter(null); paint.setColor(faceColors[pass][0]);
             canvas.drawRect(faceTextureBounds, paint);
             for (int j = 0; j < 8; j++) {
-                Bitmap mask = faceMasks[gift ? 1 : 0][j];
+                Bitmap mask = masks[gift ? 1 : 0][j];
                 if (mask == null) continue;
                 paint.setColorFilter(faceFilters[pass][j]);
                 canvas.drawBitmap(mask, null, faceTextureBounds, paint);
@@ -297,13 +337,13 @@ final class WalletCard2DMaterial {
         if (android.os.Build.VERSION.SDK_INT >= 29 && grainFinish != null) {
             // Match both web soft-light passes, rather than whitening/darkening the face.
             paint.setBlendMode(BlendMode.SOFT_LIGHT);
-            bitmap(canvas, textures[6], face, Math.round(255 * .055f * .70f));
+            bitmap(canvas, tex[6], face, Math.round(255 * .055f * .70f));
             paint.setShader(grainFinish); paint.setAlpha(Math.round(255 * .30f * .70f));
             canvas.drawRect(face, paint);
             paint.setShader(null); paint.setAlpha(255); paint.setBlendMode(BlendMode.SRC_OVER);
         } else {
             // Older Canvas backends lack soft-light: keep the signed approximation subtle.
-            bitmap(canvas, textures[0], face, 5); bitmap(canvas, textures[1], face, 5);
+            bitmap(canvas, tex[0], face, 5); bitmap(canvas, tex[1], face, 5);
             for (Shader finish : finishes) if (finish != null) {
                 paint.setShader(finish); paint.setAlpha(25); canvas.drawRect(face, paint);
             }
@@ -402,14 +442,14 @@ final class WalletCard2DMaterial {
     void drawQr(Canvas canvas) {
         int save = canvas.save(); clip.rewind(); clip.addRoundRect(qr, 8, 8, Path.Direction.CW); canvas.clipPath(clip);
         paint.setShader(qrGradient); canvas.drawRect(qr, paint); paint.setShader(null);
-        bitmap(canvas, textures[4], qr, 55); bitmap(canvas, textures[5], qr, 95);
+        bitmap(canvas, tex[4], qr, 55); bitmap(canvas, tex[5], qr, 95);
         if (qrBrush != null) {
             paint.setShader(qrBrush); paint.setAlpha(95); canvas.drawRect(qr, paint);
             paint.setShader(null); paint.setAlpha(255);
         }
         if (iconMask != null) {
             float recess = .35f + .65f * smooth(.05f, .42f, -(float)Math.sin(Math.toRadians(pitch)));
-            paint.setColorFilter(new PorterDuffColorFilter(0xff24313c, PorterDuff.Mode.SRC_IN));
+            paint.setColorFilter(ICON_RECESS_FILTER);
             bitmap(canvas, iconMask, qr, Math.round(255 * (.10f + .495f * recess))); paint.setColorFilter(null);
             float direction = (float)((shine / (Math.PI * 2) % 1 + 1) % 1 * ICON_DIRECTIONS);
             int index = (int)direction; float fraction = direction - index;
@@ -420,8 +460,8 @@ final class WalletCard2DMaterial {
             }
         }
         float ux = (float)Math.cos(shine - .7), uy = (float)Math.sin(shine - .7);
-        stroke.setShader(new LinearGradient(qr.centerX()-ux*24,qr.centerY()-uy*18,qr.centerX()+ux*24,qr.centerY()+uy*18,
-                new int[]{0x6c101926,0x0fffffff,0xa6ffffff},new float[]{0,.45f,1},Shader.TileMode.CLAMP));
+        orient(qrStrokeShader, qr.centerX(), qr.centerY(), ux * 24, uy * 18);
+        stroke.setShader(qrStrokeShader);
         stroke.setStrokeWidth(.7f); inset.set(qr); inset.inset(.35f,.35f); canvas.drawRoundRect(inset,7.65f,7.65f,stroke);
         canvas.restoreToCount(save);
     }
@@ -429,18 +469,47 @@ final class WalletCard2DMaterial {
     void drawRim(Canvas canvas) {
         double a = -Math.PI * .65 + Math.toRadians(yaw * 3.6 - pitch * 3.2);
         float dx=(float)Math.cos(a),dy=(float)Math.sin(a),span=(Math.abs(dx)*W+Math.abs(dy)*H)*.5f;
+        if (rimShaders[0] == null || rimShaderDark != rimDark || rimShaderLight != rimLight) {
+            rimShaderDark = rimDark; rimShaderLight = rimLight;
+            for (int i=0;i<3;i++) {
+                float dark=i==0?.66f:i==1?.80f:.92f, bright=i==0?.40f:i==1?.24f:.10f;
+                int low=Color.rgb(Math.round(Color.red(rimDark)*dark),Math.round(Color.green(rimDark)*dark),Math.round(Color.blue(rimDark)*dark));
+                int mid=ColorUtils.blendARGB(rimDark,rimLight,.45f), high=ColorUtils.blendARGB(rimLight,Color.WHITE,bright);
+                rimShaders[i] = new LinearGradient(-1,0,1,0,new int[]{low,low,mid,high,high},new float[]{0,.32f,.53f,.76f,1},Shader.TileMode.CLAMP);
+            }
+        }
+        stroke.setAlpha(255);
         for (int i=0;i<3;i++) {
-            float dark=i==0?.66f:i==1?.80f:.92f, bright=i==0?.40f:i==1?.24f:.10f;
-            int low=Color.rgb(Math.round(Color.red(rimDark)*dark),Math.round(Color.green(rimDark)*dark),Math.round(Color.blue(rimDark)*dark));
-            int mid=ColorUtils.blendARGB(rimDark,rimLight,.45f), high=ColorUtils.blendARGB(rimLight,Color.WHITE,bright);
-            stroke.setShader(new LinearGradient(W/2-dx*span,H/2-dy*span,W/2+dx*span,H/2+dy*span,new int[]{low,low,mid,high,high},new float[]{0,.32f,.53f,.76f,1},Shader.TileMode.CLAMP));
+            orient(rimShaders[i], W/2, H/2, dx*span, dy*span);
+            stroke.setShader(rimShaders[i]);
             float b=i==0?.30f:i==1?.88f:1.47f; stroke.setStrokeWidth(i==0?.60f:i==1?1:.43f);
             inset.set(b,b,W-b,H-b);canvas.drawRoundRect(inset,R-b,R-b,stroke);
         }
         float right=clamp((float)Math.sin(Math.toRadians(yaw))*1.7f),left=clamp(-(float)Math.sin(Math.toRadians(yaw))*1.7f);
         int silver=ColorUtils.blendARGB(rimLight,Color.WHITE,.38f);
-        stroke.setShader(new LinearGradient(0,H/2,W,H/2,new int[]{alpha(silver,left*.8f),alpha(silver,left*.38f),alpha(silver,0),alpha(silver,0),alpha(silver,right*.38f),alpha(silver,right*.8f)},new float[]{0,.15f,.34f,.66f,.85f,1},Shader.TileMode.CLAMP));
-        stroke.setStrokeWidth(1.05f);inset.set(.95f,.95f,W-.95f,H-.95f);canvas.drawRoundRect(inset,R-.95f,R-.95f,stroke);stroke.setShader(null);
+        if (silverLeft == null || silverColor != silver) {
+            silverColor = silver;
+            silverLeft = new LinearGradient(0,H/2,W,H/2,new int[]{alpha(silver,.8f),alpha(silver,.38f),alpha(silver,0),alpha(silver,0),alpha(silver,0),alpha(silver,0)},new float[]{0,.15f,.34f,.66f,.85f,1},Shader.TileMode.CLAMP);
+            silverRight = new LinearGradient(0,H/2,W,H/2,new int[]{alpha(silver,0),alpha(silver,0),alpha(silver,0),alpha(silver,0),alpha(silver,.38f),alpha(silver,.8f)},new float[]{0,.15f,.34f,.66f,.85f,1},Shader.TileMode.CLAMP);
+        }
+        stroke.setStrokeWidth(1.05f);inset.set(.95f,.95f,W-.95f,H-.95f);
+        if (left > 0) {
+            stroke.setShader(silverLeft); stroke.setAlpha(Math.round(255 * left));
+            canvas.drawRoundRect(inset,R-.95f,R-.95f,stroke);
+        }
+        if (right > 0) {
+            stroke.setShader(silverRight); stroke.setAlpha(Math.round(255 * right));
+            canvas.drawRoundRect(inset,R-.95f,R-.95f,stroke);
+        }
+        stroke.setAlpha(255);stroke.setShader(null);
+    }
+
+    private void orient(Shader shader, float cx, float cy, float ax, float ay) {
+        shaderValues[0] = ax; shaderValues[1] = -ay; shaderValues[2] = cx;
+        shaderValues[3] = ay; shaderValues[4] = ax; shaderValues[5] = cy;
+        shaderValues[6] = 0; shaderValues[7] = 0; shaderValues[8] = 1;
+        shaderMatrix.setValues(shaderValues);
+        shader.setLocalMatrix(shaderMatrix);
     }
 
     void updateDepthProjection(WalletCardProjection projection, int width, int height, boolean backFacing) {

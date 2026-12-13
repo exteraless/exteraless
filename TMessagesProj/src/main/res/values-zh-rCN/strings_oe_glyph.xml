@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="OEGlyphTitle">Nothing Glyph</string>
+    <string name="OEGlyphEnable">启用 Glyph</string>
+    <string name="OEGlyphNewMessage">新消息</string>
+    <string name="OEGlyphCalls">来电</string>
+    <string name="OEGlyphRecording">录制消息</string>
+    <string name="OEGlyphScreenOff">仅在熄屏时触发</string>
+    <string name="OEGlyphPreview">预览</string>
+    <string name="OEGlyphUnsupported">Glyph 灯效仅适用于 Nothing 手机</string>
+    <string name="OEGlyphInfo">已静音的对话不会触发 Glyph 提醒。</string>
+</resources>

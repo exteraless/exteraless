@@ -397,6 +397,14 @@ public class CodeHighlighting {
         SERVICE.prepare();
     }
 
+    public static void clearMemory() {
+        synchronized (RENDERED) {
+            RENDERED.clear();
+            renderedCharacters = 0;
+        }
+        SERVICE.trimMemory();
+    }
+
     public static Set<String> getLanguages() {
         return SERVICE.getLanguages();
     }

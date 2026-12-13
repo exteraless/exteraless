@@ -58,9 +58,11 @@ import org.telegram.tgnet.tl.TL_iv;
 import java.io.File;
 import java.io.FileInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.List;
 
 public class MarkdownParser {
@@ -73,6 +75,7 @@ public class MarkdownParser {
             java.util.regex.Pattern.compile("^(\\d+)[.)]\\s");
 
     private static final int MAX_RICH_TEXT_LEN = 8192;
+    private static final int MAX_RICH_DEPTH = 64;
     private static final int MAX_FILE_SIZE = 64 * 1024;
     /** Размер куска, на которые режется код в Instant View. */
     private static final int PREFORMATTED_CHUNK_SIZE = 8192;
@@ -577,18 +580,23 @@ public class MarkdownParser {
     }
 
     private static TL_iv.RichText pairHtml(TL_iv.RichText rt) {
+        return pairHtml(rt, 0);
+    }
+
+    private static TL_iv.RichText pairHtml(TL_iv.RichText rt, int depth) {
         if (rt == null) return null;
+        if (depth >= MAX_RICH_DEPTH) return plain(flattenToString(rt));
         if (rt instanceof TL_iv.textConcat) {
             final TL_iv.textConcat concat = (TL_iv.textConcat) rt;
             for (int i = 0; i < concat.texts.size(); i++) {
-                concat.texts.set(i, pairHtml(concat.texts.get(i)));
+                concat.texts.set(i, pairHtml(concat.texts.get(i), depth + 1));
             }
             return pairHtmlConcat(concat);
         }
         TL_iv.RichText cursor = rt;
         while (cursor != null && cursor.text != null) {
             if (cursor.text instanceof TL_iv.textConcat) {
-                cursor.text = pairHtml(cursor.text);
+                cursor.text = pairHtml(cursor.text, depth + 1);
                 break;
             }
             cursor = cursor.text;
@@ -684,10 +692,45 @@ public class MarkdownParser {
     }
 
     private static void flattenBlocks(List<HtmlTag.Block> roots, List<HtmlTag> out) {
-        for (HtmlTag.Block t : roots) {
+        final ArrayDeque<Iterator<HtmlTag.Block>> stack = new ArrayDeque<>();
+        stack.push(roots.iterator());
+        while (!stack.isEmpty()) {
+            final Iterator<HtmlTag.Block> it = stack.peek();
+            if (!it.hasNext()) {
+                stack.pop();
+                continue;
+            }
+            final HtmlTag.Block t = it.next();
             out.add(t);
-            flattenBlocks(t.children(), out);
+            final List<HtmlTag.Block> children = t.children();
+            if (children != null && !children.isEmpty()) {
+                stack.push(children.iterator());
+            }
         }
+    }
+
+    private static String flattenToString(TL_iv.RichText root) {
+        final StringBuilder sb = new StringBuilder();
+        final ArrayDeque<TL_iv.RichText> stack = new ArrayDeque<>();
+        if (root != null) stack.push(root);
+        while (!stack.isEmpty()) {
+            final TL_iv.RichText t = stack.pop();
+            if (t instanceof TL_iv.textEmpty) continue;
+            if (t instanceof TL_iv.textPlain) {
+                final String text = ((TL_iv.textPlain) t).text;
+                if (text != null) sb.append(text);
+                continue;
+            }
+            if (t instanceof TL_iv.textConcat) {
+                for (int i = t.texts.size() - 1; i >= 0; i--) {
+                    final TL_iv.RichText child = t.texts.get(i);
+                    if (child != null) stack.push(child);
+                }
+                continue;
+            }
+            if (t.text != null) stack.push(t.text);
+        }
+        return sb.toString();
     }
 
     private static boolean looksLikeHtmlTag(String s) {
@@ -729,17 +772,22 @@ public class MarkdownParser {
     }
 
     private static TL_iv.RichText materializeStyles(TL_iv.RichText rt) {
+        return materializeStyles(rt, 0);
+    }
+
+    private static TL_iv.RichText materializeStyles(TL_iv.RichText rt, int depth) {
         if (rt == null) return null;
+        if (depth >= MAX_RICH_DEPTH) return plain(flattenToString(rt));
         if (rt instanceof TL_iv.textConcat) {
             final TL_iv.textConcat concat = (TL_iv.textConcat) rt;
             for (int i = 0; i < concat.texts.size(); i++) {
-                concat.texts.set(i, materializeStyles(concat.texts.get(i)));
+                concat.texts.set(i, materializeStyles(concat.texts.get(i), depth + 1));
             }
             return concat;
         }
         if (rt instanceof TextStyle) {
             final TextStyle ts = (TextStyle) rt;
-            TL_iv.RichText cur = materializeStyles(ts.text);
+            TL_iv.RichText cur = materializeStyles(ts.text, depth + 1);
             final int f = ts.styleFlags;
             if ((f & org.telegram.ui.ArticleViewer.TEXT_FLAG_MONO)      != 0) cur = wrapStyle(new TL_iv.textFixed(),       cur);
             if ((f & org.telegram.ui.ArticleViewer.TEXT_FLAG_STRIKE)    != 0) cur = wrapStyle(new TL_iv.textStrike(),      cur);
@@ -751,7 +799,7 @@ public class MarkdownParser {
             if ((f & org.telegram.ui.ArticleViewer.TEXT_FLAG_MEDIUM)    != 0) cur = wrapStyle(new TL_iv.textBold(),        cur);
             return cur;
         }
-        if (rt.text != null) rt.text = materializeStyles(rt.text);
+        if (rt.text != null) rt.text = materializeStyles(rt.text, depth + 1);
         return rt;
     }
 
@@ -950,9 +998,20 @@ public class MarkdownParser {
         }
 
         private static void flattenBlockTags(List<HtmlTag.Block> roots, List<HtmlTag.Block> out) {
-            for (HtmlTag.Block t : roots) {
+            final ArrayDeque<Iterator<HtmlTag.Block>> stack = new ArrayDeque<>();
+            stack.push(roots.iterator());
+            while (!stack.isEmpty()) {
+                final Iterator<HtmlTag.Block> it = stack.peek();
+                if (!it.hasNext()) {
+                    stack.pop();
+                    continue;
+                }
+                final HtmlTag.Block t = it.next();
                 out.add(t);
-                flattenBlockTags(t.children(), out);
+                final List<HtmlTag.Block> children = t.children();
+                if (children != null && !children.isEmpty()) {
+                    stack.push(children.iterator());
+                }
             }
         }
 
@@ -988,7 +1047,7 @@ public class MarkdownParser {
         private void wrapScope(Scope scope, List<TL_iv.PageBlock> out, int depth) {
             final String name = scope.tag.name() == null ? "" : scope.tag.name().toLowerCase();
             if (depth >= MAX_SCOPE_DEPTH) {
-                materialize(scope.children, out, depth + 1);
+                collectLeaves(scope.children, out);
                 return;
             }
             switch (name) {
@@ -1028,6 +1087,28 @@ public class MarkdownParser {
             }
         }
 
+        private static void collectLeaves(List<Object> children, List<TL_iv.PageBlock> out) {
+            final ArrayDeque<Iterator<Object>> stack = new ArrayDeque<>();
+            stack.push(children.iterator());
+            while (!stack.isEmpty()) {
+                final Iterator<Object> it = stack.peek();
+                if (!it.hasNext()) {
+                    stack.pop();
+                    continue;
+                }
+                final Object c = it.next();
+                if (c instanceof Item) {
+                    final TL_iv.PageBlock b = ((Item) c).block;
+                    if (b != null) out.add(b);
+                } else if (c instanceof Scope) {
+                    final Scope child = (Scope) c;
+                    if (!"summary".equalsIgnoreCase(child.tag.name())) {
+                        stack.push(child.children.iterator());
+                    }
+                }
+            }
+        }
+
         private TL_iv.RichText scopeToRichText(Scope scope) {
             final StringBuilder sb = new StringBuilder();
             collectText(scope.children, sb);
@@ -1036,7 +1117,15 @@ public class MarkdownParser {
         }
 
         private void collectText(List<Object> children, StringBuilder sb) {
-            for (Object c : children) {
+            final ArrayDeque<Iterator<Object>> stack = new ArrayDeque<>();
+            stack.push(children.iterator());
+            while (!stack.isEmpty()) {
+                final Iterator<Object> iterator = stack.peek();
+                if (!iterator.hasNext()) {
+                    stack.pop();
+                    continue;
+                }
+                final Object c = iterator.next();
                 if (c instanceof Item) {
                     final TL_iv.PageBlock b = ((Item) c).block;
                     if (b instanceof TL_iv.pageBlockParagraph) {
@@ -1050,7 +1139,7 @@ public class MarkdownParser {
                         sb.append(richTextToString(((TL_iv.pageBlockSubheader) b).text));
                     }
                 } else if (c instanceof Scope) {
-                    collectText(((Scope) c).children, sb);
+                    stack.push(((Scope) c).children.iterator());
                 }
             }
         }

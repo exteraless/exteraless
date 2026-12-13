@@ -106,6 +106,9 @@ public final class OpenAICompatClient {
             if (message == null) {
                 return null;
             }
+            if (message.isNull("content")) {
+                return null;
+            }
             return message.optString("content", null);
         } catch (Exception ignore) {
             return null;

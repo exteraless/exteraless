@@ -23,6 +23,7 @@ import com.radolyn.ayugram.database.entities.DeletedMessageFull;
 import com.radolyn.ayugram.database.entities.DeletedMessageReaction;
 import com.radolyn.ayugram.database.entities.EditedMessage;
 import com.radolyn.ayugram.proprietary.AyuMessageUtils;
+import com.radolyn.ayugram.utils.LastSeenHelper;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DispatchQueue;
@@ -38,6 +39,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 
 import tw.nekomimi.nekogram.utils.FileUtil;
 
@@ -47,9 +50,11 @@ public class AyuMessagesController {
     public static final DispatchQueue ayuIoQueue = new DispatchQueue("ayuIoQueue");
     private static final int DELETED_BATCH_SIZE = 100;
     private static final int EXISTING_IDS_CHUNK_SIZE = 500;
-    private static AyuMessagesController instance;
-    private EditedMessageDao editedMessageDao;
-    private DeletedMessageDao deletedMessageDao;
+    private static final int DELETED_ID_CACHE_LIMIT = 4096;
+    private static final ConcurrentHashMap<String, Boolean> deletedIdCache = new ConcurrentHashMap<>();
+    private static volatile AyuMessagesController instance;
+    private volatile EditedMessageDao editedMessageDao;
+    private volatile DeletedMessageDao deletedMessageDao;
 
     private AyuMessagesController() {
         initializeAttachmentsFolder();
@@ -106,10 +111,61 @@ public class AyuMessagesController {
     }
 
     public static AyuMessagesController getInstance() {
-        if (instance == null) {
-            instance = new AyuMessagesController();
+        AyuMessagesController local = instance;
+        if (local == null) {
+            synchronized (AyuMessagesController.class) {
+                local = instance;
+                if (local == null) {
+                    instance = local = new AyuMessagesController();
+                }
+            }
         }
-        return instance;
+        return local;
+    }
+
+    public static DispatchQueue getIoQueue() {
+        return ayuIoQueue;
+    }
+
+    public static void runOnIoQueueSync(Runnable runnable) {
+        if (Thread.currentThread() == ayuIoQueue) {
+            runnable.run();
+            return;
+        }
+        CountDownLatch latch = new CountDownLatch(1);
+        RuntimeException[] error = new RuntimeException[1];
+        ayuIoQueue.postRunnable(() -> {
+            try {
+                runnable.run();
+            } catch (RuntimeException e) {
+                error[0] = e;
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (error[0] != null) {
+            throw error[0];
+        }
+    }
+
+    private static String deletedIdKey(long userId, long dialogId, int messageId) {
+        return userId + "_" + dialogId + "_" + messageId;
+    }
+
+    private static void cacheDeletedId(long userId, long dialogId, int messageId, boolean deleted) {
+        if (deletedIdCache.size() >= DELETED_ID_CACHE_LIMIT) {
+            deletedIdCache.clear();
+        }
+        deletedIdCache.put(deletedIdKey(userId, dialogId, messageId), deleted);
+    }
+
+    public static void invalidateDeletedIdCache() {
+        deletedIdCache.clear();
     }
 
     public void onMessageEdited(AyuSavePreferences prefs, TLRPC.Message newMessage) {
@@ -347,6 +403,8 @@ public class AyuMessagesController {
             return;
         }
 
+        cacheDeletedId(prefs.getUserId(), prefs.getDialogId(), prefs.getMessageId(), true);
+
         var msg = prefs.getMessage();
         if (msg != null && msg.reactions != null) {
             processDeletedReactions(fakeMsgId, msg.reactions);
@@ -402,6 +460,8 @@ public class AyuMessagesController {
         if (fakeMsgId == null) {
             return;
         }
+
+        cacheDeletedId(prefs.getUserId(), prefs.getDialogId(), prefs.getMessageId(), true);
 
         if (msg != null && msg.reactions != null) {
             processDeletedReactions(fakeMsgId, msg.reactions);
@@ -470,21 +530,45 @@ public class AyuMessagesController {
         if (groupedIds == null || groupedIds.isEmpty()) {
             return new ArrayList<>();
         }
-        return deletedMessageDao.getMessagesGroupedIn(userId, dialogId, groupedIds);
+        if (groupedIds.size() <= EXISTING_IDS_CHUNK_SIZE) {
+            return deletedMessageDao.getMessagesGroupedIn(userId, dialogId, groupedIds);
+        }
+        ArrayList<DeletedMessageFull> result = new ArrayList<>();
+        for (int start = 0; start < groupedIds.size(); start += EXISTING_IDS_CHUNK_SIZE) {
+            List<Long> chunk = new ArrayList<>(groupedIds.subList(start, Math.min(groupedIds.size(), start + EXISTING_IDS_CHUNK_SIZE)));
+            result.addAll(deletedMessageDao.getMessagesGroupedIn(userId, dialogId, chunk));
+        }
+        return result;
     }
 
     public List<Integer> getExistingMessageIds(long userId, long dialogId, List<Integer> messageIds) {
         if (messageIds == null || messageIds.isEmpty()) {
             return new ArrayList<>();
         }
-        return deletedMessageDao.getExistingMessageIds(userId, dialogId, messageIds);
+        if (messageIds.size() <= EXISTING_IDS_CHUNK_SIZE) {
+            return deletedMessageDao.getExistingMessageIds(userId, dialogId, messageIds);
+        }
+        ArrayList<Integer> result = new ArrayList<>();
+        for (int start = 0; start < messageIds.size(); start += EXISTING_IDS_CHUNK_SIZE) {
+            List<Integer> chunk = new ArrayList<>(messageIds.subList(start, Math.min(messageIds.size(), start + EXISTING_IDS_CHUNK_SIZE)));
+            result.addAll(deletedMessageDao.getExistingMessageIds(userId, dialogId, chunk));
+        }
+        return result;
     }
 
     public List<DeletedMessageFull> getMessagesByIds(long userId, long dialogId, List<Integer> messageIds) {
         if (messageIds == null || messageIds.isEmpty()) {
             return new ArrayList<>();
         }
-        return deletedMessageDao.getMessagesByIds(userId, dialogId, messageIds);
+        if (messageIds.size() <= EXISTING_IDS_CHUNK_SIZE) {
+            return deletedMessageDao.getMessagesByIds(userId, dialogId, messageIds);
+        }
+        ArrayList<DeletedMessageFull> result = new ArrayList<>();
+        for (int start = 0; start < messageIds.size(); start += EXISTING_IDS_CHUNK_SIZE) {
+            List<Integer> chunk = new ArrayList<>(messageIds.subList(start, Math.min(messageIds.size(), start + EXISTING_IDS_CHUNK_SIZE)));
+            result.addAll(deletedMessageDao.getMessagesByIds(userId, dialogId, chunk));
+        }
+        return result;
     }
 
     public void delete(long userId, long dialogId, int messageId) {
@@ -507,6 +591,7 @@ public class AyuMessagesController {
         fakeIds.add(msg.message.fakeId);
         deletedMessageDao.deleteReactions(fakeIds);
         deletedMessageDao.delete(userId, dialogId, messageId);
+        deletedIdCache.remove(deletedIdKey(userId, dialogId, messageId));
 
         LinkedHashSet<String> paths = new LinkedHashSet<>();
         collectPaths(paths, msg.message);
@@ -529,18 +614,26 @@ public class AyuMessagesController {
 
     private void deleteMessagesInner(long userId, long dialogId, List<Integer> messageIds) {
         LinkedHashSet<String> paths = new LinkedHashSet<>();
-        List<DeletedMessageFull> messages = deletedMessageDao.getMessagesByIds(userId, dialogId, messageIds);
-        for (DeletedMessageFull msg : messages) {
-            collectPaths(paths, msg.message);
-        }
-        List<EditedMessage> revisions = editedMessageDao.getRevisionsByMessageIds(userId, dialogId, messageIds);
-        for (EditedMessage revision : revisions) {
-            collectPaths(paths, revision);
-        }
+        for (int start = 0; start < messageIds.size(); start += EXISTING_IDS_CHUNK_SIZE) {
+            List<Integer> chunk = new ArrayList<>(messageIds.subList(start, Math.min(messageIds.size(), start + EXISTING_IDS_CHUNK_SIZE)));
+            List<DeletedMessageFull> messages = deletedMessageDao.getMessagesByIds(userId, dialogId, chunk);
+            for (DeletedMessageFull msg : messages) {
+                collectPaths(paths, msg.message);
+            }
+            List<EditedMessage> revisions = editedMessageDao.getRevisionsByMessageIds(userId, dialogId, chunk);
+            for (EditedMessage revision : revisions) {
+                collectPaths(paths, revision);
+            }
 
-        deletedMessageDao.deleteReactionsByMessageIds(userId, dialogId, messageIds);
-        deletedMessageDao.deleteMessages(userId, dialogId, messageIds);
-        editedMessageDao.deleteByDialogIdAndMessageIds(userId, dialogId, messageIds);
+            deletedMessageDao.deleteReactionsByMessageIds(userId, dialogId, chunk);
+            deletedMessageDao.deleteMessages(userId, dialogId, chunk);
+            editedMessageDao.deleteByDialogIdAndMessageIds(userId, dialogId, chunk);
+            for (Integer id : chunk) {
+                if (id != null) {
+                    deletedIdCache.remove(deletedIdKey(userId, dialogId, id));
+                }
+            }
+        }
 
         deleteUnreferencedFiles(paths);
     }
@@ -612,6 +705,15 @@ public class AyuMessagesController {
         deletedMessageDao.deleteReactionsByDialog(userId, dialogId);
         deletedMessageDao.delete(userId, dialogId);
         editedMessageDao.delete(userId, dialogId);
+        var deletedDialogDao = AyuData.getDeletedDialogDao();
+        if (deletedDialogDao != null) {
+            try {
+                deletedDialogDao.delete(userId, dialogId);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+        invalidateDeletedIdCache();
     }
 
     private static void collectPaths(Set<String> paths, AyuMessageBase message) {
@@ -659,7 +761,23 @@ public class AyuMessagesController {
         if (userId == 0 || dialogId == 0 || messageId == 0) {
             return false;
         }
-        return AyuMessagesController.getInstance().getMessage(userId, dialogId, messageId) != null;
+        String key = deletedIdKey(userId, dialogId, messageId);
+        Boolean cached = deletedIdCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        ArrayList<Integer> ids = new ArrayList<>(1);
+        ids.add(messageId);
+        List<Integer> found;
+        try {
+            found = deletedMessageDao.getExistingMessageIds(userId, dialogId, ids);
+        } catch (Exception e) {
+            FileLog.e("isAyuDeletedMessageId", e);
+            return false;
+        }
+        boolean deleted = found != null && !found.isEmpty();
+        cacheDeletedId(userId, dialogId, messageId, deleted);
+        return deleted;
     }
 
     public int getDeletedCount(long userId, long dialogId) {
@@ -679,10 +797,17 @@ public class AyuMessagesController {
     }
 
     public void clean() {
+        runOnIoQueueSync(this::cleanInner);
+    }
+
+    private void cleanInner() {
         AyuData.clean();
         AyuData.create();
 
         refreshDaos();
+        invalidateDeletedIdCache();
+        LastSeenHelper.clear();
+        AyuDeletedDialogs.resetRestored();
 
         cleanAttachmentsFolder();
 

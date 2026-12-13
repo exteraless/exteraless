@@ -536,6 +536,7 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
         }
         PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
         watchdog.notePluginEnter(pluginId);
+        String previous = PluginRuntime.enter(pluginId);
         try {
             String json = loader.callAttr("get_settings_json", pluginId).toJava(String.class);
             if (json != null) {
@@ -546,6 +547,7 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
             FileLog.e("PluginsEngine: getSettingsJson failed for " + pluginId, t);
             return null;
         } finally {
+            PluginRuntime.exit(previous);
             watchdog.notePluginExit(pluginId);
         }
     }
@@ -563,6 +565,7 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
         }
         PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
         watchdog.notePluginEnter(pluginId);
+        String previous = PluginRuntime.enter(pluginId);
         try {
             PyObject result = loader.callAttr("get_custom_setting_view", pluginId, viewId, context);
             Object content = result == null ? null : result.toJava(Object.class);
@@ -585,6 +588,7 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
             FileLog.e("PluginsEngine: getSettingsCustomContent failed for " + pluginId, t);
             return null;
         } finally {
+            PluginRuntime.exit(previous);
             watchdog.notePluginExit(pluginId);
         }
     }
@@ -624,6 +628,7 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
         }
         PluginsWatchdog watchdog = PluginsController.getInstance().getWatchdog();
         watchdog.notePluginEnter(pluginId);
+        String previous = PluginRuntime.enter(pluginId);
         try {
             if (longClick) {
                 factory.onLongClick(plugin, item, view);
@@ -633,6 +638,7 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
         } catch (Throwable t) {
             FileLog.e("PluginsEngine: custom setting click failed for " + pluginId, t);
         } finally {
+            PluginRuntime.exit(previous);
             watchdog.notePluginExit(pluginId);
         }
         return true;

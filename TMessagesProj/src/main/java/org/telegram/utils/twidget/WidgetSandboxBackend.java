@@ -458,8 +458,10 @@ final class WidgetSandboxBackend implements WidgetSandboxPainter.Resources, Widg
         }
         recordTimes[nextRecord] = now;
         nextRecord = (nextRecord + 1) % recordTimes.length;
-        owner.lastList = encodedList;
-        owner.lastComposition = encodedComposition;
+        if (org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) {
+            owner.lastList = encodedList;
+            owner.lastComposition = encodedComposition;
+        }
         Trace.beginSection("WidgetSandbox:Record");
         long started = System.nanoTime();
         double clockOffset = nativeClock - started / 1e9;

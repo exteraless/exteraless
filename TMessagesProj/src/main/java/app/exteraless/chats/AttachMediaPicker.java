@@ -93,15 +93,20 @@ public final class AttachMediaPicker {
         }
         Utilities.globalQueue.postRunnable(() -> {
             final ArrayList<MediaController.PhotoEntry> entries = new ArrayList<>();
+            boolean hasVideo = false;
             for (Uri uri : uris) {
                 try {
                     final MediaController.PhotoEntry entry = buildEntry(uri);
                     if (entry != null) {
                         entries.add(entry);
+                        hasVideo |= entry.isVideo;
                     }
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
+            }
+            if (hasVideo) {
+                SharedConfig.saveConfig();
             }
             AndroidUtilities.runOnUIThread(() -> presentEntries(fragment, entries));
         });
@@ -145,7 +150,7 @@ public final class AttachMediaPicker {
             height = options.outHeight;
         } catch (Exception ignore) {
         }
-        final MediaController.PhotoEntry entry = new MediaController.PhotoEntry(0, ChatAttachAlertPhotoLayout.lastImageId--, 0L, path, orientation.first, false, width, height, 0L).setOrientation(orientation);
+        final MediaController.PhotoEntry entry = new MediaController.PhotoEntry(0, 0, 0L, path, orientation.first, false, width, height, 0L).setOrientation(orientation);
         entry.canDeleteAfter = true;
         return entry;
     }
@@ -173,25 +178,46 @@ public final class AttachMediaPicker {
         }
         final Bitmap bitmap = SendMessagesHelper.createVideoThumbnail(path, MediaStore.Video.Thumbnails.MINI_KIND);
         if (bitmap == null) {
+            new File(path).delete();
             return null;
         }
-        final String fileName = Integer.MIN_VALUE + "_" + SharedConfig.getLastLocalId() + ".jpg";
-        final File cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName);
-        try (FileOutputStream stream = new FileOutputStream(cacheFile)) {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 55, stream);
-        } catch (Throwable e) {
-            FileLog.e(e);
+        final File cacheFile;
+        final int width;
+        final int height;
+        try {
+            width = bitmap.getWidth();
+            height = bitmap.getHeight();
+            final String fileName = Integer.MIN_VALUE + "_" + SharedConfig.getLastLocalId() + ".jpg";
+            cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName);
+            try (FileOutputStream stream = new FileOutputStream(cacheFile)) {
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 55, stream);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        } finally {
+            bitmap.recycle();
         }
-        SharedConfig.saveConfig();
-        final MediaController.PhotoEntry entry = new MediaController.PhotoEntry(0, ChatAttachAlertPhotoLayout.lastImageId--, 0L, path, 0, true, bitmap.getWidth(), bitmap.getHeight(), 0L);
+        final MediaController.PhotoEntry entry = new MediaController.PhotoEntry(0, 0, 0L, path, 0, true, width, height, 0L);
         entry.duration = duration;
         entry.thumbPath = cacheFile.getAbsolutePath();
         entry.canDeleteAfter = true;
         return entry;
     }
 
+    private static void deleteEntryFiles(List<MediaController.PhotoEntry> entries) {
+        for (MediaController.PhotoEntry entry : entries) {
+            if (entry.path != null) {
+                new File(entry.path).delete();
+            }
+            if (entry.thumbPath != null) {
+                new File(entry.thumbPath).delete();
+            }
+        }
+    }
+
     private static void presentEntries(ChatActivity fragment, List<MediaController.PhotoEntry> entries) {
         if (fragment.getParentActivity() == null) {
+            deleteEntryFiles(entries);
             return;
         }
         if (entries.isEmpty()) {
@@ -201,15 +227,20 @@ public final class AttachMediaPicker {
         fragment.createChatAttachView();
         final ChatAttachAlert alert = fragment.chatAttachAlert;
         if (alert == null) {
+            deleteEntryFiles(entries);
             return;
         }
         final ChatAttachAlertPhotoLayout layout = alert.getPhotoLayout();
         List<MediaController.PhotoEntry> trimmed = entries;
         if (alert.maxSelectedPhotos >= 0 && alert.maxSelectedPhotos < entries.size()) {
             trimmed = entries.subList(0, alert.maxSelectedPhotos);
+            deleteEntryFiles(entries.subList(alert.maxSelectedPhotos, entries.size()));
         }
         if (trimmed.isEmpty()) {
             return;
+        }
+        for (MediaController.PhotoEntry entry : trimmed) {
+            entry.imageId = ChatAttachAlertPhotoLayout.lastImageId--;
         }
         ChatAttachAlertPhotoLayout.mediaFromExternalCamera = true;
         ChatAttachAlertPhotoLayout.openIndex = ChatAttachAlertPhotoLayout.cameraPhotos.size();

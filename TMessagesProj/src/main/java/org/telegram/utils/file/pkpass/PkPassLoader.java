@@ -82,6 +82,10 @@ public class PkPassLoader {
         return cache.get(documentId);
     }
 
+    public static void clearMemory() {
+        cache.evictAll();
+    }
+
     public static boolean isFailed(long documentId) {
         return failed.containsKey(documentId);
     }

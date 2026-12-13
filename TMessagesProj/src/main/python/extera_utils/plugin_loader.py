@@ -171,7 +171,7 @@ def owner_of_function(fn) -> Optional[str]:
         owner = _resolve_owner(path)
     except Exception:
         owner = None
-    _path_owner_cache[path] = owner
+    _cache_path_owner(path, owner)
     return owner
 
 
@@ -328,6 +328,13 @@ if _OUT_OF_SYNC:  # набор разошёлся с metadata_parser/PluginPermi
 # плагин переписать не может.
 _owner_files: Dict[str, str] = {}
 _path_owner_cache: Dict[str, Optional[str]] = {}
+_PATH_OWNER_CACHE_LIMIT = 4096
+
+
+def _cache_path_owner(path: str, owner: Optional[str]) -> None:
+    if len(_path_owner_cache) >= _PATH_OWNER_CACHE_LIMIT:
+        _path_owner_cache.clear()
+    _path_owner_cache[path] = owner
 
 # Каталоги Elyx: <plugins_dir>/.elyx_extracted/<id>/<sha>/ и
 # <plugins_dir>/elyx_local_libs/<id>/<wheel>/ (elyx_runtime/archive.py:38,39).
@@ -456,6 +463,7 @@ _JAVA_CLASS_RULES = {
     "dalvik.system.PathClassLoader": "hooks",
     "dalvik.system.InMemoryDexClassLoader": "hooks",
     "dalvik.system.BaseDexClassLoader": "hooks",
+    "org.mvel2.": "hooks",
     "java.net.DatagramSocket": PERM_NETWORK,
     "java.net.MulticastSocket": PERM_NETWORK,
     "java.net.ServerSocket": PERM_NETWORK,
@@ -812,6 +820,22 @@ def _register_owner(path: str, plugin_id: str) -> None:
     _drop_owner_cache(full, True)
 
 
+def _evict_owned_modules(plugin_id: str) -> None:
+    owned = {path for path, owner in list(_owner_files.items()) if owner == plugin_id}
+    if not owned:
+        return
+    for key, module in list(sys.modules.items()):
+        path = getattr(module, "__file__", None)
+        if not isinstance(path, str) or not path:
+            continue
+        try:
+            full = os.path.normcase(os.path.abspath(path))
+        except Exception:
+            continue
+        if full in owned:
+            sys.modules.pop(key, None)
+
+
 def _forget_owner(path: str) -> None:
     full = os.path.normcase(os.path.abspath(path))
     _owner_files.pop(full, None)
@@ -913,7 +937,7 @@ def _owner_of_frame(frame) -> Optional[str]:
             owner = _resolve_owner(path)
         except Exception:
             owner = None
-        _path_owner_cache[path] = owner
+        _cache_path_owner(path, owner)
     if owner is None and _adopted_code:
         return _adopted_owner(frame.f_code)
     return owner
@@ -998,6 +1022,30 @@ _RANKED_PERMISSIONS = ("hooks", "native", "files", "network", "messages.send",
                        "messages.read", "settings")
 
 
+_TRUST_SCORE_TTL = 1.0
+_trust_score_cache: Dict[str, tuple] = {}
+
+
+def invalidate_permission_cache(plugin_id: Optional[str] = None) -> None:
+    if plugin_id is None:
+        _trust_score_cache.clear()
+    else:
+        _trust_score_cache.pop(plugin_id, None)
+
+
+def _trust_score(java, owner: str) -> int:
+    now = time.monotonic()
+    cached = _trust_score_cache.get(owner)
+    if cached is not None and now - cached[1] < _TRUST_SCORE_TTL:
+        return cached[0]
+    try:
+        score = sum(1 for perm in _RANKED_PERMISSIONS if java.hasPermission(owner, perm))
+    except Exception:
+        return 0
+    _trust_score_cache[owner] = (score, now)
+    return score
+
+
 def _least_trusted(owners):
     java = _permissions()
     if java is None:
@@ -1005,10 +1053,7 @@ def _least_trusted(owners):
     best = owners[0]
     best_score = None
     for owner in owners:
-        try:
-            score = sum(1 for perm in _RANKED_PERMISSIONS if java.hasPermission(owner, perm))
-        except Exception:
-            score = 0
+        score = _trust_score(java, owner)
         if best_score is None or score < best_score:
             best, best_score = owner, score
     return best
@@ -3143,6 +3188,11 @@ def _unload_record(plugin_id: str, quiet: bool, clock=None):
             name = getattr(record, "module_name", None)
             if name:
                 sys.modules.pop(name, None)
+                prefix = name + "."
+                for module_name in [key for key in list(sys.modules) if key.startswith(prefix)]:
+                    sys.modules.pop(module_name, None)
+        _evict_owned_modules(plugin_id)
+        invalidate_permission_cache(plugin_id)
         if getattr(record, "path", None):
             _forget_owner(record.path)
         if clock is not None:

@@ -211,26 +211,30 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
         section.setText(getString(R.string.PluginPermissions));
         content.addView(section, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 28, 4, 0));
 
-        TextView note = new TextView(context);
-        note.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        note.setTextColor(colors.onSurfaceVariant);
-        note.setText(getString(plugin == null || TextUtils.isEmpty(plugin.id)
-                ? R.string.PluginsInstallUnknownConfirm
-                : obfuscated
-                    ? R.string.PluginsInstallObfuscatedChoice
-                    : permissions.isEmpty()
-                        ? R.string.PluginsInstallNothingFound
-                        : R.string.PluginsInstallScanned));
-        content.addView(note, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 4, 4, 0));
+        boolean devMode = PluginsController.getInstance().isDeveloperMode();
+        boolean unknown = plugin == null || TextUtils.isEmpty(plugin.id);
+        if (unknown || !obfuscated) {
+            TextView note = new TextView(context);
+            note.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            note.setTextColor(colors.onSurfaceVariant);
+            note.setText(getString(unknown
+                    ? R.string.PluginsInstallUnknownConfirm
+                    : PluginPermissions.isUnsafeMode()
+                        ? R.string.PluginsUnsafeModeActive
+                        : permissions.isEmpty()
+                            ? R.string.PluginPermissionsNothing
+                            : R.string.PluginsInstallScanned));
+            content.addView(note, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 4, 4, 0));
+        }
 
         if (obfuscated) {
-            content.addView(createMd3Warning(context, PluginCapabilityScan.obfuscationEvidence(capabilities)),
+            content.addView(createMd3Warning(context, PluginCapabilityScan.obfuscationEvidence(capabilities), devMode),
                     LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 0));
         }
 
         PluginCapabilityScan.DexInfo dex = PluginCapabilityScan.dexInfo(capabilities);
-        if (dex != null) {
-            content.addView(createDexCard(context, dex),
+        if (dex != null && (dex.loaded || devMode)) {
+            content.addView(createDexCard(context, dex, devMode),
                     LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 0));
         }
 
@@ -242,7 +246,7 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
             for (String permission : permissions) {
                 PluginPermissionCell cell = new PluginPermissionCell(context, PluginPermissionCell.TYPE_SWITCH);
                 cell.set(permission,
-                        PluginPermissionsActivity.shortTitleOf(permission),
+                        PluginPermissionsActivity.titleOf(permission),
                         PluginPermissionsActivity.infoOf(permission),
                         PluginCapabilityScan.evidenceOf(capabilities, permission),
                         false);
@@ -381,7 +385,7 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
         return chip;
     }
 
-    private View createMd3Warning(Context context, List<String> evidence) {
+    private View createMd3Warning(Context context, List<String> evidence, boolean devMode) {
         final int error = Theme.getColor(Theme.key_text_RedBold);
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -401,7 +405,7 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
         info.setText(getString(R.string.PluginsObfuscatedInfo));
         box.addView(info, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
 
-        if (evidence != null && !evidence.isEmpty()) {
+        if (devMode && evidence != null && !evidence.isEmpty()) {
             TextView signs = new TextView(context);
             signs.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             signs.setTextColor(colors.onSurfaceVariant);
@@ -411,7 +415,7 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
         return box;
     }
 
-    private View createDexCard(Context context, PluginCapabilityScan.DexInfo dex) {
+    private View createDexCard(Context context, PluginCapabilityScan.DexInfo dex, boolean devMode) {
         final int accent = dex.loaded ? Theme.getColor(Theme.key_text_RedBold) : colors.onSurfaceVariant;
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -434,7 +438,7 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
                 AndroidUtilities.formatFileSize(dex.size)));
         box.addView(info, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
 
-        if (!dex.classes.isEmpty()) {
+        if (devMode && !dex.classes.isEmpty()) {
             String names = TextUtils.join(", ", dex.classes);
             if (dex.moreClasses > 0) {
                 names += " +" + dex.moreClasses;
@@ -465,7 +469,7 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
     public static android.view.View createObfuscationWarning(Context context, List<String> evidence) {
         return createWarningBox(context, getString(R.string.PluginsObfuscated),
                 getString(R.string.PluginsObfuscatedInfo),
-                evidence == null || evidence.isEmpty() ? null
+                !PluginsController.getInstance().isDeveloperMode() || evidence == null || evidence.isEmpty() ? null
                         : LocaleController.formatString(R.string.PluginsObfuscatedEvidence,
                                 TextUtils.join(", ", evidence)));
     }

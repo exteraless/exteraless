@@ -79,6 +79,7 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
     private int heldLoadIndex;
     private int uiActiveClients;
     private int resumedUiClients;
+    private boolean trimmedWhileHidden;
 
     private boolean hasChannels;
     private boolean hasIncludedChannels;
@@ -182,7 +183,7 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
         if (controller == null) {
             return;
         }
-        controller.clear();
+        controller.clear(false);
         controller.loader.invalidateChannelCache();
         controller.hasChannels = false;
         controller.hasIncludedChannels = false;
@@ -738,10 +739,15 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
     }
 
     public void clear() {
+        clear(true);
+    }
+
+    private void clear(boolean flushPendingReads) {
         sessionGeneration++;
         configGeneration = FeedConfig.getInstance(currentAccount).getGeneration();
-        unreadTracker.clear();
+        unreadTracker.clear(flushPendingReads);
         store.clear();
+        trimmedWhileHidden = false;
         loading = false;
         loadingNewer = false;
         olderPagingBoundsDirty = false;
@@ -1065,7 +1071,25 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
             resumedUiClients++;
         } else if (resumedUiClients > 0) {
             resumedUiClients--;
+            if (resumedUiClients == 0) {
+                trimForHiddenUi();
+            }
         }
+    }
+
+    public void trimForHiddenUi() {
+        if (resumedUiClients > 0 || store.isEmpty()) {
+            return;
+        }
+        if (store.trim(getInactiveCacheCap() * 2)) {
+            trimmedWhileHidden = true;
+        }
+    }
+
+    public boolean consumeHiddenTrim() {
+        boolean trimmed = trimmedWhileHidden;
+        trimmedWhileHidden = false;
+        return trimmed;
     }
 
     public void trimForInactiveCache() {

@@ -322,9 +322,13 @@ def owner_mark(fn, owner=None):
     if owner is None and not isinstance(fn, ManagedCallback):
         scope = _current.get()
         owner = scope.plugin_id if scope is not None else None
-    if owner is None or not needs_owner_mark(fn):
+    if owner is None:
         return nullcontext()
-    mark = getattr(sys.modules.get("extera_utils.plugin_loader"), "_thread_mark", None)
+    loader = sys.modules.get("extera_utils.plugin_loader")
+    if needs_owner_mark(fn):
+        mark = getattr(loader, "_thread_mark", None)
+    else:
+        mark = getattr(loader, "java_runtime_mark", None)
     return nullcontext() if mark is None else mark(owner)
 
 

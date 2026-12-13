@@ -2,6 +2,7 @@ package tw.nekomimi.nekogram.utils
 
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.ui.ActionBar.AlertDialog
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -31,23 +32,24 @@ fun <T : Any, R> receiveLazy(initializer: T.() -> R) = LazyReceiver(initializer)
 
 class LazyReceiver<T : Any, R>(val initializer: T.() -> R) {
 
-    private val isInitialized = HashMap<T, Unit>()
-    private val cache = HashMap<T, R>()
+    private class Box<V>(val value: V)
+
+    private val cache = ConcurrentHashMap<T, Box<R>>()
 
     @Suppress("UNCHECKED_CAST")
     operator fun getValue(thisRef: Any, property: KProperty<*>): R {
 
-        if (isInitialized[thisRef] != null) return cache[thisRef] as R
+        val key = thisRef as T
+
+        cache[key]?.let { return it.value }
 
         synchronized(this) {
 
-            if (isInitialized[thisRef] != null) return cache[thisRef] as R
+            cache[key]?.let { return it.value }
 
-            return initializer(thisRef as T).apply {
+            return initializer(key).apply {
 
-                cache[thisRef] = this
-
-                isInitialized[thisRef] = Unit
+                cache[key] = Box(this)
 
             }
 

@@ -155,10 +155,32 @@ public:
     std::string secret_ref;
     we::SecretAccessReason secret_reason = we::SecretAccessReason::kSignTransfer;
     std::function<void(const we::SendSnapshot &)> on_state;
+    std::mutex state_mutex;
+
+    void set_secret(const SensitiveString *value, we::SecretAccessReason reason) {
+        std::lock_guard<std::mutex> lock(state_mutex);
+        secret = value;
+        secret_reason = reason;
+    }
+
+    void clear_secret() {
+        std::lock_guard<std::mutex> lock(state_mutex);
+        secret = nullptr;
+    }
+
+    void set_on_state(std::function<void(const we::SendSnapshot &)> value) {
+        std::lock_guard<std::mutex> lock(state_mutex);
+        on_state = std::move(value);
+    }
 
     void report_state() {
-        if (on_state) {
-            if (auto value = client.lock()) on_state(value->snapshot().send);
+        std::function<void(const we::SendSnapshot &)> callback;
+        {
+            std::lock_guard<std::mutex> lock(state_mutex);
+            callback = on_state;
+        }
+        if (callback) {
+            if (auto value = client.lock()) callback(value->snapshot().send);
         }
     }
 
@@ -229,6 +251,7 @@ public:
 
     std::vector<uint8_t> read_protected_secret(const we::ProtectedSecretRead &request) override {
         report_state();
+        std::lock_guard<std::mutex> lock(state_mutex);
         if (!secret || request.secret_ref.value != secret_ref || request.reason != secret_reason)
             throw secret_unavailable();
         return {secret->value.begin(), secret->value.end()};
@@ -415,57 +438,85 @@ class SecretScope {
 public:
     SecretScope(const Client &client, const SensitiveString &phrase, we::SecretAccessReason reason)
         : hosts_(client.hosts) {
-        hosts_->secret = &phrase;
-        hosts_->secret_reason = reason;
+        hosts_->set_secret(&phrase, reason);
     }
     ~SecretScope() {
-        hosts_->secret = nullptr;
-        hosts_->secret_reason = we::SecretAccessReason::kSignTransfer;
+        hosts_->set_secret(nullptr, we::SecretAccessReason::kSignTransfer);
     }
 };
 
+class CallbackRef {
+public:
+    CallbackRef(JavaVM *vm, jobject ref) : vm_(vm), ref_(ref) {}
+    CallbackRef(const CallbackRef &) = delete;
+    CallbackRef &operator=(const CallbackRef &) = delete;
+    ~CallbackRef() {
+        try {
+            JavaEnv java(vm_);
+            java.env->DeleteGlobalRef(ref_);
+        } catch (...) { }
+    }
+    jobject get() const { return ref_; }
+private:
+    JavaVM *vm_;
+    jobject ref_;
+};
+
 class SendScope {
-    JNIEnv *env_;
     std::shared_ptr<WalletHosts> hosts_;
-    jobject callback_ = nullptr;
+    std::shared_ptr<CallbackRef> callback_;
 public:
     SendScope(JNIEnv *env, const Client &client, const SensitiveString &phrase,
               jobject callback, const std::string &operation_id,
               we::SecretAccessReason reason = we::SecretAccessReason::kSignTransfer)
-        : env_(env), hosts_(client.hosts) {
+        : hosts_(client.hosts) {
         JavaVM *vm = nullptr;
         env->GetJavaVM(&vm);
         auto cls = env->GetObjectClass(callback);
         auto state = env->GetMethodID(cls, "state", "(ILjava/lang/String;Ljava/lang/String;)V");
         env->DeleteLocalRef(cls);
         if (!state) throw std::runtime_error("Could not resolve send callback");
-        callback_ = env->NewGlobalRef(callback);
-        if (!callback_) throw std::bad_alloc();
+        jobject global = env->NewGlobalRef(callback);
+        if (!global) throw std::bad_alloc();
         try {
-            hosts_->on_state = [vm, ref = callback_, state, operation_id](const we::SendSnapshot &snapshot) {
-                if (!snapshot.operation_id || *snapshot.operation_id != operation_id) return;
-                JavaEnv java(vm);
-                auto error = snapshot.error_message ? java.env->NewStringUTF(snapshot.error_message->c_str()) : nullptr;
-                auto transaction_hash = snapshot.resolution && snapshot.resolution->transaction_hash
-                    ? java.env->NewStringUTF(snapshot.resolution->transaction_hash->c_str()) : nullptr;
-                if (!java.env->ExceptionCheck())
-                    java.env->CallVoidMethod(ref, state, static_cast<jint>(snapshot.phase), error, transaction_hash);
-                // UI delivery cannot change whether a signed transfer was submitted.
-                if (java.env->ExceptionCheck()) java.env->ExceptionClear();
-            };
+            callback_ = std::make_shared<CallbackRef>(vm, global);
         } catch (...) {
-            env->DeleteGlobalRef(callback_);
+            env->DeleteGlobalRef(global);
             throw;
         }
-        hosts_->secret = &phrase;
-        hosts_->secret_reason = reason;
+        hosts_->set_on_state([vm, ref = callback_, state, operation_id](const we::SendSnapshot &snapshot) {
+            if (!snapshot.operation_id || *snapshot.operation_id != operation_id) return;
+            JavaEnv java(vm);
+            JNIEnv *jenv = java.env;
+            jstring error = nullptr;
+            if (snapshot.error_message) {
+                error = jenv->NewStringUTF(snapshot.error_message->c_str());
+                if (jenv->ExceptionCheck()) {
+                    jenv->ExceptionClear();
+                    return;
+                }
+            }
+            jstring transaction_hash = nullptr;
+            if (snapshot.resolution && snapshot.resolution->transaction_hash) {
+                transaction_hash = jenv->NewStringUTF(snapshot.resolution->transaction_hash->c_str());
+                if (jenv->ExceptionCheck()) {
+                    jenv->ExceptionClear();
+                    if (error) jenv->DeleteLocalRef(error);
+                    return;
+                }
+            }
+            jenv->CallVoidMethod(ref->get(), state, static_cast<jint>(snapshot.phase), error, transaction_hash);
+            // UI delivery cannot change whether a signed transfer was submitted.
+            if (jenv->ExceptionCheck()) jenv->ExceptionClear();
+            if (error) jenv->DeleteLocalRef(error);
+            if (transaction_hash) jenv->DeleteLocalRef(transaction_hash);
+        });
+        hosts_->set_secret(&phrase, reason);
     }
     ~SendScope() {
-        hosts_->secret = nullptr;
-        hosts_->secret_reason = we::SecretAccessReason::kSignTransfer;
+        hosts_->set_secret(nullptr, we::SecretAccessReason::kSignTransfer);
         try { hosts_->report_state(); } catch (...) { }
-        hosts_->on_state = nullptr;
-        env_->DeleteGlobalRef(callback_);
+        hosts_->set_on_state(nullptr);
     }
 };
 
@@ -1287,7 +1338,7 @@ Java_org_telegram_ui_Wallet_WalletEngine2_nativeRotateKey(
             throw std::runtime_error("Key rotation expiration exceeds the supported range");
         auto prepared = client.wallet->prepare_key_rotation({
             snapshot.account->sync_utime + validity_seconds, we::KeyRotationMessageKind::kExternal});
-        client.hosts->secret = nullptr;
+        client.hosts->clear_secret();
 
         {
             SensitiveString replacement(0);

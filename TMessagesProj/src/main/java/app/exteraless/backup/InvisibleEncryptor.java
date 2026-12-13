@@ -4,7 +4,9 @@ import android.text.TextUtils;
 
 import org.telegram.messenger.FileLog;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /**
  * Обёртка бэкапа настроек в невидимые символы Unicode.
@@ -52,10 +54,31 @@ public final class InvisibleEncryptor {
 
     public static String decode(String text) {
         try {
-            String[] parts = text.replaceFirst("^" + PREFIX, "").split(SEPARATOR);
-            byte[] bytes = new byte[parts.length];
-            for (int i = 0; i < parts.length; i++) {
-                bytes[i] = (byte) toNum(parts[i]);
+            int length = text.length();
+            int start = text.startsWith(PREFIX) ? PREFIX.length() : 0;
+            char separator = SEPARATOR.charAt(0);
+            ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(16, (length - start) / 3));
+            int value = 0;
+            for (int i = start; i < length; i++) {
+                char c = text.charAt(i);
+                if (c == separator) {
+                    out.write(value);
+                    value = 0;
+                } else {
+                    value = value * BASE + ALPHABET.indexOf(c);
+                }
+            }
+            if (start < length) {
+                out.write(value);
+            }
+            int end = length;
+            while (end > start && text.charAt(end - 1) == separator) {
+                end--;
+            }
+            byte[] bytes = out.toByteArray();
+            if (end < length) {
+                int trailing = length - end;
+                bytes = Arrays.copyOf(bytes, Math.max(0, bytes.length - trailing));
             }
             return new String(bytes, StandardCharsets.UTF_8);
         } catch (Exception e) {
@@ -65,20 +88,21 @@ public final class InvisibleEncryptor {
     }
 
     public static boolean isEncrypted(String text) {
-        if (TextUtils.isEmpty(text)) {
+        if (TextUtils.isEmpty(text) || !text.startsWith(PREFIX)) {
             return false;
         }
-        return text.matches(PATTERN);
+        char separator = SEPARATOR.charAt(0);
+        for (int i = PREFIX.length(), length = text.length(); i < length; i++) {
+            char c = text.charAt(i);
+            if (c != separator && ALPHABET.indexOf(c) < 0 && !isRegexWhitespace(c)) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    private static int toNum(String text) {
-        int value = 0;
-        for (int i = 0; i < text.length(); i++) {
-            int position = text.length() - i;
-            int digit = ALPHABET.indexOf(text.substring(position - 1, position));
-            value += (int) (digit * Math.pow(BASE, i));
-        }
-        return value;
+    private static boolean isRegexWhitespace(char c) {
+        return Character.isWhitespace(c) || Character.isSpaceChar(c);
     }
 
     private static String toStr(int value) {

@@ -1282,7 +1282,7 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
     }
 
     public void showAspectRatioDialog() {
-        if (state == null) {
+        if (state == null || !freeform) {
             return;
         }
         /*if (areaView.getLockAspectRatio() > 0) {

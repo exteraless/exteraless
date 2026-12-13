@@ -2,6 +2,7 @@ package app.exteraless.ai.network;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Base64;
 
@@ -44,8 +45,7 @@ public class Client {
     private static final int STREAM_SYMBOLS_LIMIT = 16384;
     private static final int MAX_IMAGE_BYTES = 4 * 1024 * 1024;
     private static final int MAX_IMAGE_SIDE = 2048;
-    private static final int MAX_HISTORY_MESSAGES = 32;
-    private static final int MAX_HISTORY_SYMBOLS = 24000;
+    private static final long MAX_SSE_LINE_BYTES = 1024 * 1024;
     private static final int MAX_TOOL_ROUNDS = 24;
     private static final String[] REASONING_FIELDS = {"reasoning_content", "reasoning", "reasoning_details", "thinking"};
 
@@ -55,9 +55,13 @@ public class Client {
     private final Service serviceOverride;
     private final Role roleOverride;
     private final ToolHandler toolHandler;
-    private final java.util.Set<String> cancelled = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean generating = new AtomicBoolean();
-    private final ConcurrentHashMap<String, Call> activeCalls = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, RequestState> requests = new ConcurrentHashMap<>();
+
+    private static final class RequestState {
+        volatile boolean cancelled;
+        volatile Call call;
+    }
 
     public static class Builder {
 
@@ -118,11 +122,11 @@ public class Client {
         return effort == Service.REASONING_HIGH ? "high" : "medium";
     }
 
-    public void listModels(Utilities.Callback2<List<String>, String> callback) {
+    public Call listModels(Utilities.Callback2<List<String>, String> callback) {
         final Service service = service();
         if (service == null || TextUtils.isEmpty(service.getUrl())) {
             AndroidUtilities.runOnUIThread(() -> callback.run(null, "service is not configured"));
-            return;
+            return null;
         }
         String base = Service.normalizeUrl(service.getUrl());
         String url = base + (base.endsWith("/") ? "models" : "/models");
@@ -135,9 +139,10 @@ public class Client {
             built = request.build();
         } catch (Exception e) {
             AndroidUtilities.runOnUIThread(() -> callback.run(null, "invalid url: " + url));
-            return;
+            return null;
         }
-        httpClient.newCall(built).enqueue(new Callback() {
+        Call modelsCall = httpClient.newCall(built);
+        modelsCall.enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
                 AndroidUtilities.runOnUIThread(() -> callback.run(null, e.getMessage()));
@@ -170,6 +175,7 @@ public class Client {
                 }
             }
         });
+        return modelsCall;
     }
 
     public boolean isGenerating() {
@@ -177,24 +183,30 @@ public class Client {
     }
 
     public void cancel(String requestId) {
-        if (requestId != null) {
-            cancelled.add(requestId);
+        RequestState state = requestId == null ? null : requests.remove(requestId);
+        if (state != null) {
+            state.cancelled = true;
+            Call call = state.call;
+            if (call != null) {
+                call.cancel();
+            }
         }
-        Call call = requestId == null ? null : activeCalls.remove(requestId);
-        if (call != null) {
-            call.cancel();
-        }
-        if (activeCalls.isEmpty()) {
+        if (requests.isEmpty()) {
             generating.set(false);
         }
     }
 
     public void cancelAll() {
-        for (Call call : activeCalls.values()) {
-            call.cancel();
+        for (String requestId : new ArrayList<>(requests.keySet())) {
+            cancel(requestId);
         }
-        activeCalls.clear();
         generating.set(false);
+    }
+
+    private RequestState register(String requestId) {
+        RequestState state = new RequestState();
+        RequestState existing = requests.putIfAbsent(requestId, state);
+        return existing != null ? existing : state;
     }
 
     private Service service() {
@@ -226,11 +238,16 @@ public class Client {
 
     public String getResponse(String prompt, boolean useHistory, boolean streaming, String imagePath, GenerationCallback callback) {
         final String requestId = UUID.randomUUID().toString();
+        final RequestState state = register(requestId);
         Utilities.globalQueue.postRunnable(() -> {
+            if (state.cancelled) {
+                finish(requestId);
+                return;
+            }
             final ImagePayload image = loadImage(imagePath);
             final ArrayList<Message> messages = useHistory ? trimHistory(AiConfig.getConversationHistory()) : new ArrayList<>();
             messages.add(image == null ? new Message("user", prompt) : new Message("user", prompt, image.data, image.mimeType));
-            generate(requestId, messages, streaming, useHistory ? new HistoryCallback(prompt, callback) : callback);
+            generate(requestId, state, messages, streaming, useHistory ? new HistoryCallback(prompt, callback) : callback);
         });
         return requestId;
     }
@@ -244,14 +261,18 @@ public class Client {
     }
 
     public void generate(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
-        if (toolHandler != null) {
-            generateWithTools(requestId, messages, streaming, callback);
-            return;
-        }
-        generatePlain(requestId, messages, streaming, callback);
+        generate(requestId, register(requestId), messages, streaming, callback);
     }
 
-    private void generatePlain(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
+    private void generate(String requestId, RequestState state, List<Message> messages, boolean streaming, GenerationCallback callback) {
+        if (toolHandler != null) {
+            generateWithTools(requestId, state, messages, streaming, callback);
+            return;
+        }
+        generatePlain(requestId, state, messages, streaming, callback);
+    }
+
+    private void generatePlain(String requestId, RequestState state, List<Message> messages, boolean streaming, GenerationCallback callback) {
         final Service service = service();
         if (service == null || TextUtils.isEmpty(service.getUrl())
                 || TextUtils.isEmpty(service.getModel())) {
@@ -262,6 +283,24 @@ public class Client {
             notifyError(requestId, callback, 0, "api key is not set");
             return;
         }
+        if (state.cancelled) {
+            finish(requestId);
+            return;
+        }
+        generating.set(true);
+        final ArrayList<Message> payload = new ArrayList<>(messages);
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            Utilities.globalQueue.postRunnable(() -> startPlain(requestId, state, service, payload, streaming, callback));
+        } else {
+            startPlain(requestId, state, service, payload, streaming, callback);
+        }
+    }
+
+    private void startPlain(String requestId, RequestState state, Service service, List<Message> messages, boolean streaming, GenerationCallback callback) {
+        if (state.cancelled) {
+            finish(requestId);
+            return;
+        }
         final Request request;
         try {
             request = buildRequest(service, messages, streaming);
@@ -269,9 +308,13 @@ public class Client {
             notifyError(requestId, callback, 0, e.getMessage());
             return;
         }
-        generating.set(true);
         Call call = httpClient.newCall(request);
-        activeCalls.put(requestId, call);
+        state.call = call;
+        if (state.cancelled) {
+            call.cancel();
+            finish(requestId);
+            return;
+        }
         call.enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -356,7 +399,7 @@ public class Client {
                 .build();
     }
 
-    private void generateWithTools(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
+    private void generateWithTools(String requestId, RequestState state, List<Message> messages, boolean streaming, GenerationCallback callback) {
         final Service service = service();
         if (service == null || TextUtils.isEmpty(service.getUrl())
                 || TextUtils.isEmpty(service.getModel())) {
@@ -367,19 +410,22 @@ public class Client {
             notifyError(requestId, callback, 0, "api key is not set");
             return;
         }
-        cancelled.remove(requestId);
+        if (state.cancelled) {
+            finish(requestId);
+            return;
+        }
         generating.set(true);
         final ArrayList<Message> copy = new ArrayList<>(messages);
-        new Thread(() -> runTools(requestId, service, copy, streaming, callback), "ai-tools").start();
+        new Thread(() -> runTools(requestId, state, service, copy, streaming, callback), "ai-tools").start();
     }
 
-    private void runTools(String requestId, Service service, List<Message> messages, boolean streaming,
+    private void runTools(String requestId, RequestState state, Service service, List<Message> messages, boolean streaming,
                           GenerationCallback callback) {
         boolean thinkingReported = false;
         try {
             JSONArray payload = basePayload(messages);
             for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
-                if (cancelled.remove(requestId)) {
+                if (state.cancelled) {
                     finish(requestId);
                     return;
                 }
@@ -387,7 +433,12 @@ public class Client {
                 body.put("tools", toolHandler.definitions());
                 body.put("tool_choice", round == MAX_TOOL_ROUNDS - 1 ? "none" : "auto");
                 Call call = httpClient.newCall(request(service, body));
-                activeCalls.put(requestId, call);
+                state.call = call;
+                if (state.cancelled) {
+                    call.cancel();
+                    finish(requestId);
+                    return;
+                }
                 JSONObject message;
                 try (Response response = call.execute()) {
                     ResponseBody responseBody = response.body();
@@ -398,8 +449,8 @@ public class Client {
                             List<Message> fallback = toolHandler.fallback();
                             if (fallback != null && !fallback.isEmpty()) {
                                 FileLog.e("AiClient: tools rejected (" + code + ", " + detail + "), falling back");
-                                activeCalls.remove(requestId);
-                                generatePlain(requestId, fallback, streaming, callback);
+                                state.call = null;
+                                generatePlain(requestId, state, fallback, streaming, callback);
                                 return;
                             }
                         }
@@ -478,7 +529,7 @@ public class Client {
             }
             notifyError(requestId, callback, 0, "too many tool calls");
         } catch (Exception e) {
-            if (cancelled.remove(requestId)) {
+            if (state.cancelled) {
                 finish(requestId);
             } else {
                 notifyError(requestId, callback, 0, e.getMessage());
@@ -513,7 +564,7 @@ public class Client {
         boolean reasoningReported = false;
         BufferedSource source = body.source();
         while (!source.exhausted()) {
-            String line = source.readUtf8LineStrict();
+            String line = readLine(source);
             if (line == null || !line.startsWith("data:")) {
                 continue;
             }
@@ -560,6 +611,23 @@ public class Client {
             notifyChunk(callback, tail);
         }
         notifyResponse(requestId, callback, full.toString());
+    }
+
+    private static String readLine(BufferedSource source) throws IOException {
+        long newline = source.indexOf((byte) '\n', 0, MAX_SSE_LINE_BYTES);
+        String line;
+        if (newline != -1) {
+            line = source.readUtf8(newline);
+            source.skip(1);
+        } else if (source.request(MAX_SSE_LINE_BYTES)) {
+            throw new IOException("stream line is too long");
+        } else {
+            line = source.readUtf8();
+        }
+        if (line.endsWith("\r")) {
+            line = line.substring(0, line.length() - 1);
+        }
+        return line;
     }
 
     private void readSingle(String requestId, ResponseBody body, GenerationCallback callback)
@@ -732,23 +800,7 @@ public class Client {
     }
 
     private static ArrayList<Message> trimHistory(List<Message> history) {
-        final ArrayList<Message> out = new ArrayList<>();
-        int length = 0;
-        for (int i = history.size() - 1; i >= 0 && out.size() < MAX_HISTORY_MESSAGES; i--) {
-            final Message message = history.get(i);
-            if (message == null || TextUtils.isEmpty(message.role()) || TextUtils.isEmpty(message.content())) {
-                continue;
-            }
-            length += message.content().length();
-            if (length > MAX_HISTORY_SYMBOLS && !out.isEmpty()) {
-                break;
-            }
-            out.add(0, new Message(message.role(), message.content()));
-        }
-        while (!out.isEmpty() && "assistant".equals(out.get(0).role())) {
-            out.remove(0);
-        }
-        return out;
+        return AiConfig.trimHistory(history);
     }
 
     private static final class ImagePayload {
@@ -803,9 +855,8 @@ public class Client {
     }
 
     private void finish(String requestId) {
-        activeCalls.remove(requestId);
-        cancelled.remove(requestId);
-        if (activeCalls.isEmpty()) {
+        requests.remove(requestId);
+        if (requests.isEmpty()) {
             generating.set(false);
         }
     }

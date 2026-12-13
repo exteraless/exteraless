@@ -11,6 +11,7 @@ package org.telegram.messenger;
 import android.annotation.TargetApi;
 import android.app.ActivityManager;
 import android.content.BroadcastReceiver;
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -123,7 +124,7 @@ public class ImageLoader {
     private LruCache<BitmapDrawable> lottieMemCache;
     ArrayList<AnimatedFileDrawable> cachedAnimatedFileDrawables = new ArrayList<>();
     private HashMap<String, CacheImage> imageLoadingByUrl = new HashMap<>();
-    private HashMap<String, CacheImage> imageLoadingByUrlPframe = new HashMap<>();
+    private ConcurrentHashMap<String, CacheImage> imageLoadingByUrlPframe = new ConcurrentHashMap<>();
     public ConcurrentHashMap<String, CacheImage> imageLoadingByKeys = new ConcurrentHashMap<>();
     public HashSet<String> imageLoadingKeys = new HashSet<>();
     private SparseArray<CacheImage> imageLoadingByTag = new SparseArray<>();
@@ -454,7 +455,7 @@ public class ImageLoader {
 
         @Override
         protected void onCancelled() {
-            runHttpFileLoadTasks(this, 2);
+            runHttpFileLoadTasks(this, 3);
         }
     }
 
@@ -2145,6 +2146,10 @@ public class ImageLoader {
 
     private static volatile ImageLoader Instance = null;
 
+    public static ImageLoader peekInstance() {
+        return Instance;
+    }
+
     public static ImageLoader getInstance() {
         ImageLoader localInstance = Instance;
         if (localInstance == null) {
@@ -2892,6 +2897,13 @@ public class ImageLoader {
         smallImagesMemCache.evictAll();
         memCache.evictAll();
         lottieMemCache.evictAll();
+        wallpaperMemCache.evictAll();
+    }
+
+    public void trimMemory(int level) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND || level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            clearMemory();
+        }
     }
 
     private void removeFromWaitingForThumb(int TAG, ImageReceiver imageReceiver) {
@@ -4047,10 +4059,19 @@ public class ImageLoader {
                         AndroidUtilities.runOnUIThread(runnable, 1000);
                     } else {
                         httpFileLoadTasksByKeys.remove(oldTask.url);
+                        Utilities.stageQueue.postRunnable(() -> fileProgresses.remove(oldTask.url));
                         NotificationCenter.getInstance(oldTask.currentAccount).postNotificationName(NotificationCenter.httpFileDidFailedLoad, oldTask.url, 0);
+                    }
+                } else if (reason == 3) {
+                    HttpFileTask current = httpFileLoadTasksByKeys.get(oldTask.url);
+                    if (current == null || current == oldTask) {
+                        httpFileLoadTasksByKeys.remove(oldTask.url);
+                        Utilities.stageQueue.postRunnable(() -> fileProgresses.remove(oldTask.url));
+                        oldTask.tempFile.delete();
                     }
                 } else if (reason == 2) {
                     httpFileLoadTasksByKeys.remove(oldTask.url);
+                    Utilities.stageQueue.postRunnable(() -> fileProgresses.remove(oldTask.url));
                     File file = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), Utilities.MD5(oldTask.url) + "." + oldTask.ext);
                     String result = oldTask.tempFile.renameTo(file) ? file.toString() : oldTask.tempFile.toString();
                     NotificationCenter.getInstance(oldTask.currentAccount).postNotificationName(NotificationCenter.httpFileDidLoad, oldTask.url, result);

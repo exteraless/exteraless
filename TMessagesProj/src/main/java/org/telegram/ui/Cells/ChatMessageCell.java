@@ -6124,6 +6124,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateOutboundsRunnable);
+        if (transcriptionAnimatedDrawable != null) {
+            transcriptionAnimatedDrawable.reset();
+        }
     }
 
     private NotificationCenter.ObserversGroup observersGroup;
@@ -6335,9 +6338,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                 }
                 updateAnimatedEmojis();
+                if (botKeyboard != null) {
+                    botKeyboard.attachButtons(botButtons);
+                }
             } else {
                 radialProgress.onDetachedFromWindow();
                 videoRadialProgress.onDetachedFromWindow();
+                if (botKeyboard != null) {
+                    botKeyboard.detachButtons(botButtons);
+                }
                 if (poll != null && poll.recentVotersDrawable != null) {
                     poll.recentVotersDrawable.detach();
                 }
@@ -10507,10 +10516,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 backgroundWidth = getWideChannelPostBackgroundWidth(messageObject, mediaBackground);
             }
 
-            for (BotButton botButton : botButtons) {
-                if (botButton.animatedEmojiDrawable != null) {
-                    botButton.animatedEmojiDrawable.clear();
-                }
+            if (botKeyboard != null) {
+                botKeyboard.detachButtons(botButtons);
             }
             botButtons.clear();
             if (messageIdChanged && botKeyboard != null) {
@@ -19065,6 +19072,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private Drawable compactSideCommentDrawable;
+    private PorterDuffColorFilter compactSideCommentFilter;
+    private int compactSideCommentFilterColor;
+    private PorterDuffColorFilter compactCommentRowFilter;
+    private int compactCommentRowFilterColor;
+    private static final int[] COMPACT_PRESSED_STATE = new int[]{android.R.attr.state_pressed, android.R.attr.state_enabled};
 
     public void drawCommentButton(Canvas canvas, float alpha) {
         if (drawSideButton != 3) {
@@ -19102,7 +19114,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (compactSideCommentDrawable == null) {
                 compactSideCommentDrawable = commentStickerDrawable.getConstantState().newDrawable().mutate();
             }
-            compactSideCommentDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_compact_sideButtonIcon), PorterDuff.Mode.SRC_IN));
+            final int sideIconColor = getThemedColor(Theme.key_chat_compact_sideButtonIcon);
+            if (compactSideCommentFilter == null || compactSideCommentFilterColor != sideIconColor) {
+                compactSideCommentFilter = new PorterDuffColorFilter(compactSideCommentFilterColor = sideIconColor, PorterDuff.Mode.SRC_IN);
+            }
+            compactSideCommentDrawable.setColorFilter(compactSideCommentFilter);
             commentStickerDrawable = compactSideCommentDrawable;
         }
         setDrawableBounds(commentStickerDrawable, sideStartX + dp(4), sideStartY + dp(4));
@@ -21698,7 +21714,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else if (row.selectorColor != selectorColor) {
             Theme.setSelectorDrawableColor(row.selector, row.selectorColor = selectorColor, true);
         }
-        final int[] state = commentButtonPressed ? new int[]{android.R.attr.state_pressed, android.R.attr.state_enabled} : StateSet.NOTHING;
+        final int[] state = commentButtonPressed ? COMPACT_PRESSED_STATE : StateSet.NOTHING;
         if (!Arrays.equals(row.selector.getState(), state)) {
             row.selector.setState(state);
         }
@@ -21706,8 +21722,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         row.selector.draw(canvas);
         drawCompactLoading(canvas, row, color, delegate != null && delegate.shouldDrawThreadProgress(this, false));
 
+        if (compactCommentRowFilter == null || compactCommentRowFilterColor != color) {
+            compactCommentRowFilter = new PorterDuffColorFilter(compactCommentRowFilterColor = color, PorterDuff.Mode.SRC_IN);
+        }
         final Drawable icon = Theme.chat_commentDrawable;
-        icon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        icon.setColorFilter(compactCommentRowFilter);
         icon.setBounds((int) x, (int) y, (int) x + size, (int) y + size);
         icon.setAlpha(currentMessageObject.isSent() ? 255 : 127);
         icon.draw(canvas);
@@ -21742,7 +21761,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             cx += getCompactHeaderLineWidth(compactCommentLayout);
         }
         final Drawable arrow = Theme.chat_commentArrowDrawable;
-        arrow.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        arrow.setColorFilter(compactCommentRowFilter);
         arrow.setAlpha(currentMessageObject.isSent() ? 255 : 127);
         // the arrow glyph has transparent padding, pull it towards the text
         arrow.setBounds((int) (cx - dp(COMPACT_COMMENT_ARROW_INSET)), (int) y, (int) (cx - dp(COMPACT_COMMENT_ARROW_INSET) + size), (int) y + size);

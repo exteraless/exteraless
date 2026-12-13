@@ -22,11 +22,11 @@ import javax.crypto.Cipher;
 public class FingerprintController {
     private final static String KEY_ALIAS = "tmessages_passcode";
 
-    private static KeyStore keyStore;
+    private static volatile KeyStore keyStore;
     private static KeyPairGenerator keyPairGenerator;
     private static Boolean hasChangedFingerprints;
 
-    private static KeyStore getKeyStore() {
+    private static synchronized KeyStore getKeyStore() {
         if (keyStore != null) {
             return keyStore;
         }
@@ -57,10 +57,12 @@ public class FingerprintController {
     private static void generateNewKey(boolean notifyCheckFingerprint) {
         KeyPairGenerator generator = getKeyPairGenerator();
         if (generator != null) {
+            Locale realLocale = Locale.getDefault();
+            boolean localeChanged = false;
             try {
-                Locale realLocale = Locale.getDefault();
                 // A workaround for AndroidKeyStore bug in RTL languages
                 setLocale(Locale.ENGLISH);
+                localeChanged = true;
 
                 generator.initialize(new KeyGenParameterSpec.Builder(KEY_ALIAS,
                         KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
@@ -69,7 +71,6 @@ public class FingerprintController {
                         .setUserAuthenticationRequired(true)
                         .build());
                 generator.generateKeyPair();
-                setLocale(realLocale);
 
                 AndroidUtilities.runOnUIThread(() -> NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didGenerateFingerprintKeyPair, notifyCheckFingerprint));
             } catch (InvalidAlgorithmParameterException e) {
@@ -79,6 +80,10 @@ public class FingerprintController {
                     // Keystore is somehow broken?
                 } else {
                     FileLog.e(e);
+                }
+            } finally {
+                if (localeChanged) {
+                    setLocale(realLocale);
                 }
             }
         }

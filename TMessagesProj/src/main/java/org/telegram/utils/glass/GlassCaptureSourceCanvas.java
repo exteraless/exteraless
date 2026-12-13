@@ -60,7 +60,7 @@ public class GlassCaptureSourceCanvas {
 
     private View rootView;
 
-    private final RenderNode debugRenderNode = new RenderNode("debug");
+    private @Nullable RenderNode debugRenderNode;
     private final Source blurredSource = new SourceImpl(SourceIndex.BLURRED);
     private final Source glassSource = new SourceImpl(SourceIndex.GLASS);
     private final Source frostedGlassSource = new SourceImpl(SourceIndex.FROSTED_GLASS);
@@ -79,7 +79,12 @@ public class GlassCaptureSourceCanvas {
     }
 
     public void setPositions(GlassPositionsArray positionsArray) {
+        final int oldPositionsCount = positionsCount;
         positionsCount = positionsArray.size();
+
+        for (int a = positionsCount; a < oldPositionsCount && a < positions.size(); a++) {
+            positions.get(a).discardDisplayLists();
+        }
 
         while (positionsCount > positions.size()) {
             positions.add(new Position(positions.size()));
@@ -182,6 +187,10 @@ public class GlassCaptureSourceCanvas {
             position.capture(capture, frostedFilteredRequested, rootView.getWidth(), rootView.getHeight());
         }
 
+        final RenderNode debugRenderNode = this.debugRenderNode;
+        if (debugRenderNode == null) {
+            return;
+        }
         debugRenderNode.setPosition(0, 0, rootView.getWidth(), rootView.getHeight());
         final RecordingCanvas recordingCanvas = debugRenderNode.beginRecording();
         for (int a = 0; a < positionsCount; a++) {
@@ -336,7 +345,19 @@ public class GlassCaptureSourceCanvas {
 
 
     public View createDebugView(Context context) {
+        if (debugRenderNode == null) {
+            debugRenderNode = new RenderNode("debug");
+        }
         return new GlassCaptureDebugView(context, debugRenderNode);
+    }
+
+    public void discardDisplayLists() {
+        for (int a = 0, N = positions.size(); a < N; a++) {
+            positions.get(a).discardDisplayLists();
+        }
+        if (debugRenderNode != null) {
+            debugRenderNode.discardDisplayList();
+        }
     }
 
     private static class Position {
@@ -461,6 +482,14 @@ public class GlassCaptureSourceCanvas {
 
         public void set(RectF position) {
             originalPosition.set(position);
+        }
+
+        public void discardDisplayLists() {
+            renderNode.discardDisplayList();
+            renderNodeGlass.discardDisplayList();
+            renderNodeGlassFrosted.discardDisplayList();
+            renderNodeFiltered.discardDisplayList();
+            renderNodeFrostedFiltered.discardDisplayList();
         }
 
         public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {

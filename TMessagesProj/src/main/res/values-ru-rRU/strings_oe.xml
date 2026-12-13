@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OpenExteraInfo">Настройте клиент под себя</string>
+    <string name="OpenExteraInfo">Тонкая настройка Telegram</string>
 
 
-    <string name="OpenExteraChats">Чаты</string>
+    <string name="OpenExteraChats">Чаты и медиа</string>
     <string name="AddCommaAfterMention">Запятая после упоминания</string>
 
 
     <string name="OpenExteraCategories">Категории</string>
-    <string name="OpenExteraGeneral">Основные</string>
-    <string name="OpenExteraAppearance">Внешний вид</string>
-    <string name="OpenExteraOther">Ещё</string>
+    <string name="OpenExteraGeneral">Общие</string>
+    <string name="OpenExteraAppearance">Оформление</string>
+    <string name="OpenExteraPrivacy">Приватность и AyuMoments</string>
+    <string name="OpenExteraAiAndTranslate">ИИ и перевод</string>
+    <string name="OpenExteraOther">Данные и диагностика</string>
 
     <string name="OpenExteraLinks">Ссылки</string>
     <string name="OpenExteraSource">Исходный код</string>
@@ -24,12 +26,6 @@
     <string name="QrWifiUnknownNetwork">В коде нет имени сети</string>
     <string name="QrLoginHint">Этот код входит в аккаунт. Используйте Настройки → Устройства → Подключить устройство: тот экран проверяет код и защищает аккаунт.</string>
     <string name="QrLoginConfirm">Этот код входит в ваш аккаунт с нового устройства. Разрешайте, только если входите сами на своём устройстве.</string>
-    <string name="AppIconExteraless" translatable="false">exteraless</string>
-    <string name="AppIconBlueprint" translatable="false">Draft</string>
-    <string name="AppIconRed" translatable="false">Red</string>
-    <string name="AppIconNya" translatable="false">Nya</string>
-    <string name="AppIconAyu" translatable="false">Ayu</string>
-    <string name="AppIconQuack" translatable="false">Quack</string>
     <string name="OpenExteraPreferences">Настройки exteraless</string>
     <string name="OEDownloadEmojiPacks">Загружать наборы эмодзи</string>
     <string name="OEChooseSubtitles">Выбрать субтитры</string>
@@ -65,4 +61,5 @@
     <string name="OEProfileJoinDateUnknown">Дата вступления недоступна</string>
     <string name="AppIconsSelect">Выбрать</string>
     <string name="AppIconsKeep">Оставить эту</string>
+    <string name="EditAndForward">Изменить и переслать</string>
 </resources>

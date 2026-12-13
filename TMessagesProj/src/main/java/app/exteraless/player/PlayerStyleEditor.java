@@ -156,22 +156,19 @@ public class PlayerStyleEditor extends LinearLayout {
                 () -> PlayerStyle.actionsIsland() ? 1 : 0, value -> AppearanceConfig.playerActionsStyle.setConfigInt(value));
         layoutBlockCards();
 
-        section = sections[1];
-        addInfo(R.string.OEPlayerLayoutInfo);
-
         section = sections[2];
         miniPreview = PlayerMiniView.preview(context);
         section.addView(miniPreview, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, PlayerMiniView.HEIGHT_DP + 16));
         addInfo(R.string.OEPlayerMiniMoveHint);
-        addInfo(R.string.OEPlayerStyleCover);
+        addHeader(R.string.OEPlayerStyleCover);
         addSegmented(new String[]{
                 getString(R.string.OEPlayerMiniCoverRounded), getString(R.string.OEPlayerMiniCoverRound), getString(R.string.OEPlayerMiniCoverHidden)
         }, PlayerStyle::miniCover, value -> AppearanceConfig.playerMiniCover.setConfigInt(value));
-        addInfo(R.string.OEPlayerMiniShape);
+        addHeader(R.string.OEPlayerMiniShape);
         addSegmented(new String[]{
                 getString(R.string.OEPlayerMiniShapeRounded), getString(R.string.OEPlayerMiniShapePill), getString(R.string.OEPlayerMiniShapeSquare)
         }, PlayerStyle::miniShape, value -> AppearanceConfig.playerMiniShape.setConfigInt(value));
-        addInfo(R.string.OEPlayerMiniProgress);
+        addHeader(R.string.OEPlayerMiniProgress);
         addSegmented(new String[]{
                 getString(R.string.OEPlayerMiniProgressRing), getString(R.string.OEPlayerMiniProgressLine),
                 getString(R.string.OEPlayerMiniProgressBorder), getString(R.string.OEPlayerMiniProgressNone)
@@ -180,7 +177,7 @@ public class PlayerStyleEditor extends LinearLayout {
             return value == PlayerStyle.MINI_PROGRESS_BORDER ? 2 : value == PlayerStyle.MINI_PROGRESS_NONE ? 3 : value;
         }, value -> AppearanceConfig.playerMiniProgress.setConfigInt(
                 value == 2 ? PlayerStyle.MINI_PROGRESS_BORDER : value == 3 ? PlayerStyle.MINI_PROGRESS_NONE : value));
-        addInfo(R.string.OEPlayerMiniColors);
+        addHeader(R.string.OEPlayerMiniColors);
         addSegmented(new String[]{getString(R.string.OEPlayerColorsCover), getString(R.string.OEPlayerColorsTheme)},
                 () -> PlayerStyle.miniThemeColors() ? 1 : 0, value -> AppearanceConfig.playerMiniColors.setConfigInt(value));
         ChipGroup miniChips = addChips();

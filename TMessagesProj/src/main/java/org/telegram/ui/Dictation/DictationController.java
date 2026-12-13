@@ -1661,7 +1661,36 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
 
     public void onDestroy() {
         DictationAsr.removeListener(downloadsChanged);
+        if (glowConfigListening) {
+            glowConfigListening = false;
+            DictationGlowConfig.removeListener(glowConfigListener);
+        }
         finishAll();
+        if (textAnimator != null) {
+            final EditText et = host.getEditText();
+            if (et != null) et.removeTextChangedListener(watcher);
+        }
+        if (hideAnimator != null) {
+            hideAnimator.removeAllUpdateListeners();
+            hideAnimator.cancel();
+            hideAnimator = null;
+        }
+        if (emojiAnimator != null) {
+            emojiAnimator.removeAllUpdateListeners();
+            emojiAnimator.cancel();
+            emojiAnimator = null;
+        }
+        if (reserveAnimator != null) {
+            reserveAnimator.removeAllListeners();
+            reserveAnimator.removeAllUpdateListeners();
+            reserveAnimator.cancel();
+            reserveAnimator = null;
+        }
+        AndroidUtilities.cancelRunOnUIThread(listeningHint);
+        AndroidUtilities.cancelRunOnUIThread(quietChecker);
+        AndroidUtilities.cancelRunOnUIThread(handOff);
+        AndroidUtilities.cancelRunOnUIThread(exitStep2);
+        AndroidUtilities.cancelRunOnUIThread(exitStep3);
         if (textAnimator != null) textAnimator.clear();
         if (container != null) container.dictationDrawer = null;
         AndroidUtilities.removeFromParent(controls);

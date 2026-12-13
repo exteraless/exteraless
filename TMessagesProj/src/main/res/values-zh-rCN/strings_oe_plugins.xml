@@ -4,7 +4,6 @@
     <string name="PluginsSafeMode">安全模式</string>
     <string name="PluginsSafeModeSummary">开启安全模式后不会加载任何插件。当某个插件导致应用异常时可以使用。</string>
     <string name="PluginsUnsafeMode">不安全模式</string>
-    <string name="PluginsUnsafeModeInfo">插件不受任何限制</string>
     <string name="PluginsUnsafeModeSummary">不再询问也不再校验权限。无论等级如何，任何插件都能获得消息、文件、网络、钩子和原生代码。只对自己编写或完全信任的插件开启。</string>
     <string name="PluginsUnsafeModeConfirm">这会移除插件与你的数据之间的全部检查。插件将能读取聊天记录、以你的名义发送消息、取走文件并执行原生代码，不受任何限制。\n\n只有在清楚自己安装的是什么时才开启。</string>
     <string name="PluginsUnsafeModeEnable">仍然开启</string>
@@ -25,7 +24,6 @@
     <string name="PluginsMenuOpenSettings">打开设置</string>
     <string name="PluginsMenuReload">重新加载</string>
     <string name="PluginsMenuCopyId">复制 ID</string>
-    <string name="PluginsMenuDelete">删除</string>
     <string name="PluginsDeleteConfirm">要删除插件 %1$s 吗？此操作无法撤销。</string>
     <string name="PluginsNotLoaded">插件未加载。</string>
     <string name="PluginSettingsTitle">插件设置</string>
@@ -49,7 +47,6 @@
     <string name="PluginsCompatibilityMode">兼容模式</string>
     <string name="PluginsCompatibilityModeInfo">通过关闭 ART Profile Saver 来避免插件挂钩失败。</string>
     <string name="PluginsPythonSdk">Python SDK</string>
-    <string name="PluginsPythonSdkInfo">SDK 已随应用一同打包，无需下载或更新。</string>
     <string name="PluginsLinks">链接</string>
     <string name="PluginsDocumentation">文档</string>
     <string name="PluginsPoweredBy">由 Chaquopy 提供支持。</string>
@@ -58,10 +55,7 @@
     <string name="EnablePluginsEngine">启用插件引擎</string>
     <string name="RestartRequired">重启应用后生效</string>
     <string name="PluginPermissions">权限</string>
-    <string name="PluginPermissionsHeader">权限</string>
     <string name="PluginPermissionsNothing">除了自己的菜单和设置界面，什么都做不了。</string>
-    <string name="PluginPermissionsUnenforcedInfo">还声明了：%1$s —— 应用目前还无法对其加以限制。</string>
-    <string name="PluginPermissionsHooksWarning">挂钩和原生库会绕过上面的开关。只把它们授予你信任的作者。</string>
     <string name="PluginPermissionsEnableFirst">启用插件后权限才会生效。</string>
     <string name="PluginPermissionsApplied">插件已重启，更改已生效。</string>
     <string name="PluginPermissionsGone">该插件已不再安装。</string>
@@ -85,9 +79,7 @@
     <string name="PluginPermHooksInfo">在运行时改写应用的代码；上面的一切都会变得可能。</string>
     <string name="PluginActivityHeader">行为</string>
     <string name="PluginActivityLog">审计日志</string>
-    <string name="PluginActivityLogInfo">显示插件申请了什么，以及它实际用了什么。</string>
     <string name="PluginActivityProfile">已观察到</string>
-    <string name="PluginActivityProfileInfo">授予了却从未用过？收回即可，什么都不会坏。</string>
     <string name="PluginActivityRecent">最近</string>
     <string name="PluginActivityNothing">尚未观察到任何行为。</string>
     <string name="PluginActivityDenied">已拒绝</string>
@@ -104,16 +96,11 @@
     <string name="PluginActivityInfo">日志保存在内存中，应用重启后会被清空。</string>
     <string name="PluginLevelHeader">访问级别</string>
     <string name="PluginLevelIsolated">隔离</string>
-    <string name="PluginLevelIsolatedInfo">只有自己的菜单、对话框和设置。没有消息、文件和网络。</string>
     <string name="PluginLevelGated">受限</string>
-    <string name="PluginLevelGatedInfo">由你逐项授予权限，应用负责强制执行。</string>
     <string name="PluginLevelTrusted">受信任</string>
-    <string name="PluginLevelTrustedInfo">解锁挂钩 —— 改写应用的代码。届时下面的一切都无法强制执行。</string>
     <string name="PluginLevelIsolatedFooter">新插件的起点。只有插件确实需要更多时才提升级别。</string>
     <string name="PluginLevelGatedFooter">下面的权限由你随时授予或收回。</string>
     <string name="PluginLevelTrustedFooter">挂钩已开启：下面的开关不再具有约束力。</string>
-    <string name="PluginPermissionsLegacyInfo">该插件没有声明任何权限，因此这里列出了它可能申请的一切。</string>
-    <string name="PluginLevelApply">使用此级别</string>
     <string name="PluginActivityDidImport">已加载 %1$s</string>
     <string name="PluginActivityDidNetwork">网络：%1$s</string>
     <string name="PluginActivityDidFile">文件：%1$s</string>
@@ -127,22 +114,12 @@
     <string name="PluginDeniedNotice">%1$s 试图执行未获授权的操作：%2$s</string>
     <string name="PluginDeniedOpen">权限</string>
     <string name="PluginsInstallScanned">我们分析了插件的代码，找出了它可能会用到的能力。勾选允许它做的事，其余仍会被拦截。</string>
-    <string name="PluginsInstallNothingFound">在源码中没有发现自有菜单和设置之外的任何行为。</string>
     <string name="PluginsObfuscated">代码已被混淆</string>
-    <string name="PluginsInstallObfuscatedChoice">代码无法阅读，因此列出了全部权限。只勾选你确信这个插件需要的。</string>
     <string name="PluginsObfuscatedInfo">名称和字符串被刻意改成不可读的样子，因此上面的分析什么也证明不了：插件能做的事可能与它看起来的完全不同。只有在你信任作者时才安装。</string>
     <string name="PluginsObfuscatedEvidence">迹象：%1$s</string>
     <string name="PluginsInstallDenied">插件在首次运行时停下了：它需要「%1$s」，却没有拿到。请在插件界面勾选该权限并重新加载。</string>
     <string name="PluginsInstallDeniedGeneric">插件在首次运行时停下了：它试图执行未获授权的操作。它的权限在插件界面上。</string>
     <string name="PluginsMenuInfo">关于此插件</string>
-    <string name="PluginPermShortMessagesRead">读取消息</string>
-    <string name="PluginPermShortMessagesSend">操作消息</string>
-    <string name="PluginPermShortNetwork">访问互联网</string>
-    <string name="PluginPermShortFiles">操作你的文件</string>
-    <string name="PluginPermShortIntents">以你的身份打开链接</string>
-    <string name="PluginPermShortSettings">更改应用设置</string>
-    <string name="PluginPermShortNative">加载原生库</string>
-    <string name="PluginPermShortHooks">挂钩／改写应用</string>
     <string name="PluginsPermissionFound">发现：%1$s</string>
     <string name="PluginsEnableAfterInstallation">安装后启用</string>
     <string name="PluginsInstallVersion">版本 %1$s</string>
@@ -150,20 +127,9 @@
     <string name="PluginsPinned">已置顶</string>
     <string name="PluginsUnpinned">已取消置顶</string>
     <string name="PluginSlowingDownTitle">插件正在拖慢界面</string>
-    <string name="PluginSlowingDownMessage">%1$s 每秒占用主线程约 %2$d 毫秒，导致应用无法响应触摸。是否禁用该插件？</string>
+    <string name="PluginSlowingDownMessage">%1$s 正在拖慢界面。是否禁用？</string>
     <string name="PluginsViewSource">查看源码</string>
     <string name="PluginsAiReview">AI 检查</string>
-    <string name="PluginsAiReviewRole">你在审查第三方 Telegram 客户端插件的代码。回答格式固定。第一行：用一个词给出结论——安全、可疑或危险——并用一句话说明原因。然后逐条列出发现，每条只用一行短句：代码做了什么，在哪里。每条发现之后，把详细内容放进 &lt;details&gt;&lt;summary&gt;简短标题&lt;/summary&gt; 解释、引用的代码行和推理 &lt;/details&gt;。标签之外的内容都要一眼能读完。如果没有发现，用一行说明。不要复述代码，不要给泛泛的建议，不要编造源码中没有的内容。</string>
-    <string name="PluginsAiReviewPrompt">请检查这个 Telegram 客户端插件中可能危害用户的地方：隐蔽的数据收集、把消息或文件发往第三方、窃取密钥和密码、运行时下载代码。
-
-请用 %2$s 回答。
-
-插件：%1$s
-
-源码：
-```python
-%3$s
-```</string>
     <string name="PluginWatchdogMute">不再提醒</string>
     <string name="PluginWatchdogMuted">%1$s 将不再提示卡顿。可以在插件设置中恢复提示。</string>
     <string name="PluginWatchdogWarnings">卡顿提示</string>
@@ -172,8 +138,6 @@
     <string name="PluginGrantedRestart">已授予 %1$s 权限。若未生效，请重启插件。</string>
     <string name="PluginGrantedRestartAction">重启</string>
     <string name="PluginGrantTrustedConfirm">%1$s 将获得「受信任」访问级别：插件因此可以修改应用代码。是否授予？</string>
-    <string name="PluginsAiReviewToolsPrompt">检查这个 Telegram 客户端插件是否有任何可能伤害用户的行为：隐藏的数据收集、向第三方发送消息或文件、窃取凭据、运行时下载代码。\n\n用%2$s回答。\n\n插件：%1$s\n\n这里没有附上源代码——请用工具读取。文件：%3$s。\n内嵌数据（base64 字符串和二进制文件）：%4$s\n\n用 read_source 按范围把每个文件读到结尾，并用 decode_base64 解码每个内嵌数据块，查看其真实内容：代码、DEX、原生库、URL、密钥。只根据实际读到的内容给出结论，并说明哪些部分无法检查。</string>
-    <string name="PluginsSourceTrusted">可信来源</string>
     <string name="PluginUnconsentedTitle">已添加未授权的插件</string>
     <string name="PluginsUnconsentedTitle">已添加未授权的插件</string>
     <string name="PluginsUnconsentedMore">%1$s 及另外 %2$d 个</string>
@@ -194,4 +158,26 @@
     <string name="PluginsImportInvalid">此文件不是插件备份</string>
     <string name="PluginsRetryHooks">重新启用钩子</string>
     <string name="PluginsHooksBrokenInfo">应用在启动钩子引擎时连续崩溃了两次，因此插件钩子已被关闭。点按即可重试，重启应用后生效。</string>
+    <string name="PluginsNoSettings">此插件没有设置项。</string>
+    <string name="PluginsInstalledOpenSettings">设置</string>
+    <string name="PluginsNewBadge">新</string>
+    <string name="PluginsSort">排序</string>
+    <string name="PluginsSortByName">按名称</string>
+    <string name="PluginsSortByInstallDate">按安装日期</string>
+    <string name="PluginsSortBySize">按大小</string>
+    <string name="PluginsSortByAuthor">按作者</string>
+    <string name="PluginsSortByStatus">按状态</string>
+    <string name="PluginsDexTitle">内嵌 Java 代码 (DEX)</string>
+    <string name="PluginsDexLoaded">加载了内嵌 DEX 代码（%1$s），其调用列于下方。</string>
+    <string name="PluginsDexUnused">未使用的内嵌 DEX（%1$s）。</string>
+    <string name="PluginsDexClasses">类：%1$s</string>
+    <string name="PluginVersionValue">版本 %1$s</string>
+    <string name="PluginRequired">所需插件</string>
+    <string name="PluginRequiredMissing">未安装</string>
+    <string name="PluginRequiredVersion">需要版本 %1$s</string>
+    <string name="PluginRequiredDisabled">已安装，但未启用</string>
+    <string name="PluginRequiredOutdated">当前版本 %1$s，需要 %2$s</string>
+    <string name="PluginRequiredDownload">下载</string>
+    <string name="PluginRequiredUpdate">更新</string>
+    <string name="PluginRequiredInstalled">已安装</string>
 </resources>

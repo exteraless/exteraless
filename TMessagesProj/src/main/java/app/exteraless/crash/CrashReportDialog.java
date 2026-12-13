@@ -10,9 +10,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.lang.ref.WeakReference;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
@@ -24,6 +27,8 @@ import app.exteraless.plugins.PluginsWatchdog;
 public final class CrashReportDialog {
 
     private static boolean shown;
+    private static boolean checked;
+    private static String pendingReport;
 
     private CrashReportDialog() {
     }
@@ -32,12 +37,36 @@ public final class CrashReportDialog {
         if (shown || activity == null || activity.isFinishing()) {
             return;
         }
-        final String report = CrashLog.take();
-        if (TextUtils.isEmpty(report)) {
+        final String pending = pendingReport;
+        if (pending != null) {
+            pendingReport = null;
+            shown = true;
+            AndroidUtilities.runOnUIThread(() -> show(activity, pending), 400);
             return;
         }
-        shown = true;
-        AndroidUtilities.runOnUIThread(() -> show(activity, report), 400);
+        if (checked) {
+            return;
+        }
+        checked = true;
+        final WeakReference<Activity> activityRef = new WeakReference<>(activity);
+        Utilities.globalQueue.postRunnable(() -> {
+            final String report = CrashLog.take();
+            if (TextUtils.isEmpty(report)) {
+                return;
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (shown) {
+                    return;
+                }
+                final Activity target = activityRef.get();
+                if (target == null || target.isFinishing()) {
+                    pendingReport = report;
+                    return;
+                }
+                shown = true;
+                show(target, report);
+            }, 400);
+        });
     }
 
     private static void show(Activity activity, String report) {

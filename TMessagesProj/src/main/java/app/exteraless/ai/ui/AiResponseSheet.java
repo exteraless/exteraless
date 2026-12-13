@@ -7,6 +7,7 @@ import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Typeface;
+import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -57,6 +58,9 @@ public class AiResponseSheet extends BottomSheet {
     private static final Pattern SUMMARY = Pattern.compile(
             "(?is)^\\s*<summary[^>]*>(.*?)</summary>");
     private static final Pattern PARTIAL_TAG = Pattern.compile("<[a-zA-Z/][^>]*$");
+    private static final Pattern DETAILS_TAG = Pattern.compile("(?is)</?details[^>]*>");
+    private static final Pattern SUMMARY_TAG = Pattern.compile("(?is)</?summary[^>]*>");
+    private static final long ANSWER_RENDER_PERIOD = 70;
 
     private final String requestId = UUID.randomUUID().toString();
     private final Client client;
@@ -88,7 +92,14 @@ public class AiResponseSheet extends BottomSheet {
     private final Runnable cursorTick = this::blinkCursor;
     private boolean cursorVisible = true;
     private boolean finished;
+    private boolean dismissed;
     private boolean failed;
+    private long answerRendered;
+    private boolean answerRenderPending;
+    private final Runnable answerRender = () -> {
+        answerRenderPending = false;
+        renderAnswer();
+    };
     private final boolean useHistory;
 
     public static void show(Context context, Theme.ResourcesProvider resourcesProvider,
@@ -348,10 +359,31 @@ public class AiResponseSheet extends BottomSheet {
             return;
         }
         cursorVisible = !cursorVisible;
-        if (answer.length() > 0) {
-            answerView.setText(display() + (cursorVisible ? CURSOR : ""));
+        if (answer.length() > 0 && !answerRenderPending) {
+            renderAnswer();
         }
         AndroidUtilities.runOnUIThread(cursorTick, CURSOR_PERIOD);
+    }
+
+    private void scheduleAnswerRender() {
+        if (answerRenderPending) {
+            return;
+        }
+        long delay = ANSWER_RENDER_PERIOD - (SystemClock.elapsedRealtime() - answerRendered);
+        if (delay <= 0) {
+            renderAnswer();
+        } else {
+            answerRenderPending = true;
+            AndroidUtilities.runOnUIThread(answerRender, delay);
+        }
+    }
+
+    private void renderAnswer() {
+        if (finished) {
+            return;
+        }
+        answerRendered = SystemClock.elapsedRealtime();
+        answerView.setText(display() + (cursorVisible ? CURSOR : ""));
     }
 
     private void onPrimaryClick() {
@@ -367,35 +399,59 @@ public class AiResponseSheet extends BottomSheet {
     }
 
     private void start() {
-        ArrayList<Message> messages = useHistory && AiConfig.getSaveHistory()
-                ? AiConfig.getConversationHistory() : new ArrayList<>();
-        messages.add(new Message("user", prompt));
+        final boolean withHistory = useHistory && AiConfig.getSaveHistory();
+        Utilities.globalQueue.postRunnable(() -> {
+            ArrayList<Message> messages = withHistory
+                    ? AiConfig.getConversationHistory() : new ArrayList<>();
+            messages.add(new Message("user", prompt));
+            AndroidUtilities.runOnUIThread(() -> {
+                if (finished || dismissed) {
+                    return;
+                }
+                generate(messages);
+            });
+        });
+    }
+
+    private void generate(ArrayList<Message> messages) {
         client.generate(requestId, messages, new GenerationCallback() {
             @Override
             public void onChunk(String chunk) {
+                if (finished) {
+                    return;
+                }
                 collapseReasoning();
                 answer.append(chunk);
                 cursorVisible = true;
                 loadingView.setVisibility(View.GONE);
-                answerView.setText(display() + CURSOR);
+                scheduleAnswerRender();
             }
 
             @Override
             public void onReasoning(String chunk) {
+                if (finished) {
+                    return;
+                }
                 appendReasoning(chunk);
                 showReasoningTail();
             }
 
             @Override
             public void onResponse(String response) {
+                if (finished) {
+                    return;
+                }
                 if (answer.length() == 0 && !TextUtils.isEmpty(response)) {
                     answer.append(response);
                 }
                 if (useHistory && AiConfig.getSaveHistory()) {
-                    ArrayList<Message> history = AiConfig.getConversationHistory();
-                    history.add(new Message("user", prompt));
-                    history.add(new Message("assistant", answer.toString()));
-                    AiConfig.saveConversationHistory(history);
+                    final String answerText = answer.toString();
+                    Utilities.globalQueue.postRunnable(() -> {
+                        ArrayList<Message> history = AiConfig.getConversationHistory();
+                        history.add(new Message("user", prompt));
+                        history.add(new Message("assistant", answerText));
+                        AiConfig.saveConversationHistory(history);
+                    });
                 }
                 statusView.setText(AiController.getSelected().getShortModel(), true);
                 finish();
@@ -406,6 +462,9 @@ public class AiResponseSheet extends BottomSheet {
 
             @Override
             public void onError(int code, String message) {
+                if (finished) {
+                    return;
+                }
                 failed = true;
                 loadingView.setVisibility(View.GONE);
                 answerView.setTextColor(getThemedColor(Theme.key_text_RedRegular));
@@ -422,8 +481,8 @@ public class AiResponseSheet extends BottomSheet {
     private CharSequence display() {
         String text = answer.toString();
         text = DETAILS.matcher(text).replaceAll("$1");
-        text = text.replaceAll("(?is)</?details[^>]*>", "")
-                .replaceAll("(?is)</?summary[^>]*>", "");
+        text = DETAILS_TAG.matcher(text).replaceAll("");
+        text = SUMMARY_TAG.matcher(text).replaceAll("");
         text = PARTIAL_TAG.matcher(text).replaceAll("");
         return text;
     }
@@ -454,8 +513,8 @@ public class AiResponseSheet extends BottomSheet {
             reasoningBlock.setVisibility(View.VISIBLE);
         }
         reasoning.append(chunk);
-        reasoningText.setText(reasoning.toString());
         if (reasoningExpanded) {
+            reasoningText.setText(reasoning.toString());
             reasoningScroll.post(() -> {
                 if (reasoningScroll.getChildCount() > 0) {
                     int offset = reasoningScroll.getChildAt(0).getHeight()
@@ -487,6 +546,7 @@ public class AiResponseSheet extends BottomSheet {
         reasoningChevron.animate().rotation(reasoningExpanded ? 180 : 0)
                 .setDuration(180).start();
         if (reasoningExpanded) {
+            reasoningText.setText(reasoning.toString());
             reasoningScroll.post(() -> {
                 if (reasoningScroll.getChildCount() > 0) {
                     int offset = reasoningScroll.getChildAt(0).getHeight()
@@ -502,6 +562,8 @@ public class AiResponseSheet extends BottomSheet {
         collapseReasoning();
         loadingView.setVisibility(View.GONE);
         AndroidUtilities.cancelRunOnUIThread(cursorTick);
+        AndroidUtilities.cancelRunOnUIThread(answerRender);
+        answerRenderPending = false;
         if (!failed && answer.length() > 0) {
             int position = scrollView.getScrollY();
             buildAnswer(answer.toString());
@@ -655,7 +717,9 @@ public class AiResponseSheet extends BottomSheet {
 
     @Override
     public void dismiss() {
+        dismissed = true;
         AndroidUtilities.cancelRunOnUIThread(cursorTick);
+        AndroidUtilities.cancelRunOnUIThread(answerRender);
         client.cancel(requestId);
         super.dismiss();
     }

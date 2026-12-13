@@ -55,6 +55,7 @@ import app.exteraless.ai.data.Service;
 import app.exteraless.ai.network.Client;
 import app.exteraless.ai.network.GenerationCallback;
 import app.exteraless.ai.network.ModelsCatalog;
+import app.exteraless.plugins.PluginsController;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 
@@ -127,7 +128,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
 
         serviceHeaderRow = addRow("serviceHeader");
         providerRow = addRow("provider");
-        urlRow = addRow("url");
+        urlRow = Provider.matching(service().getUrl()) == null ? addRow("url") : -1;
         modelRow = addRow("model");
         keyRow = addRow("key");
         getKeyRow = keyUrl() == null ? -1 : addRow("getKey");
@@ -141,7 +142,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         temperatureRow = addRow("temperature");
         streamingRow = addRow("streaming");
         saveHistoryRow = addRow("saveHistory");
-        disableToolsRow = addRow("disableTools");
+        disableToolsRow = PluginsController.getInstance().isDeveloperMode() ? addRow("disableTools") : -1;
         clearHistoryRow = addRow("clearHistory");
         generationDividerRow = addRow();
 
@@ -192,7 +193,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     protected void onItemClick(View view, int position, float x, float y) {
         if (position == providerRow) {
             showProviderSelector();
-        } else if (position == urlRow) {
+        } else if (urlRow != -1 && position == urlRow) {
             showInput(getString(R.string.OEAiUrl), service().getUrl(),
                     InputType.TYPE_TEXT_VARIATION_URI, value -> {
                         Service service = service();
@@ -232,7 +233,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         } else if (position == saveHistoryRow) {
             AiConfig.setSaveHistory(!AiConfig.getSaveHistory());
             ((TextCheckCell) view).setChecked(AiConfig.getSaveHistory());
-        } else if (position == disableToolsRow) {
+        } else if (disableToolsRow != -1 && position == disableToolsRow) {
             AiConfig.setDisableTools(!AiConfig.getDisableTools());
             ((TextCheckCell) view).setChecked(AiConfig.getDisableTools());
         } else if (position == replaceEditorRow) {
@@ -242,9 +243,29 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             AiConfig.setReplaceTelegramSummaries(!AiConfig.getReplaceTelegramSummaries(currentAccount));
             ((TextCheckCell) view).setChecked(AiConfig.getReplaceTelegramSummaries(currentAccount));
         } else if (position == clearHistoryRow) {
+            showClearHistoryDialog();
+        }
+    }
+
+    private void showClearHistoryDialog() {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
+        builder.setTitle(getString(R.string.OEAiClearHistory));
+        builder.setMessage(getString(R.string.OEAiClearHistoryInfo));
+        builder.setPositiveButton(getString(R.string.Clear), (dialog, which) -> {
             AiConfig.clearConversationHistory();
             BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete,
                     getString(R.string.OEAiHistoryCleared)).show();
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        AlertDialog dialog = builder.create();
+        showDialog(dialog);
+        View button = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (button instanceof TextView) {
+            ((TextView) button).setTextColor(getThemedColor(Theme.key_text_RedBold));
         }
     }
 
@@ -570,7 +591,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         String selected = AiController.getSelectedRole().getName();
         for (Role role : AiController.getAllRoles()) {
             boolean current = TextUtils.equals(role.getName(), selected);
-            list.addView(optionRow(context, role.getName(), role.getPrompt(), null, current,
+            list.addView(optionRow(context, roleTitle(role), roleSubtitle(role), null, current,
                     v -> {
                         dialog.dismiss();
                         AiConfig.setSelectedAiRole(role);
@@ -588,6 +609,42 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                 }, null), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
 
         showDialog(dialog);
+    }
+
+    private String roleTitle(Role role) {
+        if (role == null) {
+            return "";
+        }
+        if (role.isSuggestion()) {
+            if ("Assistant".equals(role.getName())) {
+                return getString(R.string.OEAiRoleAssistant);
+            }
+            if ("Summarizer".equals(role.getName())) {
+                return getString(R.string.OEAiRoleSummarizer);
+            }
+            if ("Proofreader".equals(role.getName())) {
+                return getString(R.string.OEAiRoleProofreader);
+            }
+        }
+        return role.getName();
+    }
+
+    private String roleSubtitle(Role role) {
+        if (role == null) {
+            return null;
+        }
+        if (role.isSuggestion()) {
+            if ("Assistant".equals(role.getName())) {
+                return getString(R.string.OEAiRoleAssistantInfo);
+            }
+            if ("Summarizer".equals(role.getName())) {
+                return getString(R.string.OEAiRoleSummarizerInfo);
+            }
+            if ("Proofreader".equals(role.getName())) {
+                return getString(R.string.OEAiRoleProofreaderInfo);
+            }
+        }
+        return role.getPrompt();
     }
 
     private void showRoleEditor() {
@@ -851,9 +908,9 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                     } else if (position == saveHistoryRow) {
                         cell.setTextAndCheck(getString(R.string.OEAiSaveHistory),
                                 AiConfig.getSaveHistory(), true);
-                    } else if (position == disableToolsRow) {
-                        cell.setTextAndValueAndCheck(getString(R.string.OEAiDisableTools),
-                                getString(R.string.OEAiDisableToolsInfo), AiConfig.getDisableTools(), true, true);
+                    } else if (disableToolsRow != -1 && position == disableToolsRow) {
+                        cell.setTextAndCheck(getString(R.string.OEAiDisableTools),
+                                AiConfig.getDisableTools(), true);
                     } else if (position == replaceEditorRow) {
                         cell.setTextAndValueAndCheck(getString(R.string.OEAiReplaceEditor),
                                 getString(R.string.OEAiReplaceEditorInfo), AiConfig.getReplaceTelegramEditor(currentAccount), true, true);
@@ -897,7 +954,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                         cell.setDrawLoading(testRequestId != null, 20, true);
                     } else if (position == roleRow) {
                         cell.setTextAndValue(getString(R.string.OEAiRole),
-                                AiController.getSelectedRole().getName(), true);
+                                roleTitle(AiController.getSelectedRole()), true);
                     } else if (position == clearHistoryRow) {
                         cell.setText(getString(R.string.OEAiClearHistory), false);
                         cell.setTextColor(getThemedColor(Theme.key_text_RedRegular));
@@ -909,8 +966,6 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                     boolean bottom = position == telegramDividerRow;
                     if (position == serviceDividerRow) {
                         cell.setText(getString(R.string.OEAiServiceInfo));
-                    } else if (position == generationDividerRow) {
-                        cell.setText(getString(R.string.OEAiGenerationInfo));
                     } else if (position == telegramDividerRow) {
                         cell.setText(getString(R.string.OEAiTelegramInfo));
                     }
@@ -927,13 +982,17 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             if (position == serviceHeaderRow || position == generationHeaderRow || position == telegramHeaderRow) {
                 return TYPE_HEADER;
             }
-            if (position == serviceDividerRow || position == generationDividerRow || position == telegramDividerRow) {
+            if (position == generationDividerRow) {
+                return TYPE_SHADOW;
+            }
+            if (position == serviceDividerRow || position == telegramDividerRow) {
                 return TYPE_INFO_PRIVACY;
             }
             if (position == temperatureRow) {
                 return TYPE_TEMPERATURE;
             }
-            if (position == streamingRow || position == saveHistoryRow || position == disableToolsRow
+            if (position == streamingRow || position == saveHistoryRow
+                    || (disableToolsRow != -1 && position == disableToolsRow)
                     || position == replaceEditorRow || position == replaceSummariesRow) {
                 return TYPE_CHECK;
             }

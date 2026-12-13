@@ -896,11 +896,12 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 final float left = leftGradientAlpha.set(canScrollHorizontally(-1));
                 final float right = rightGradientAlpha.set(canScrollHorizontally(1));
+                int layerSave = -1;
                 if (left > 0 || right > 0) {
-                    canvas.saveLayerAlpha(getScrollX(), 0, getScrollX() + getWidth(), getHeight(), 0xFF, Canvas.ALL_SAVE_FLAG);
+                    layerSave = canvas.saveLayerAlpha(getScrollX(), 0, getScrollX() + getWidth(), getHeight(), 0xFF, Canvas.ALL_SAVE_FLAG);
                 }
                 super.dispatchDraw(canvas);
-                if (left > 0 || right > 0) {
+                if (layerSave != -1) {
                     canvas.save();
                     if (left > 0) {
                         AndroidUtilities.rectTmp.set(getScrollX(), 0, getScrollX() + dp(48), getHeight());
@@ -910,7 +911,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
                         AndroidUtilities.rectTmp.set(getScrollX() + getWidth() - dp(48), 0, getScrollX() + getWidth(), getHeight());
                         clip.draw(canvas, AndroidUtilities.rectTmp, GradientClip.RIGHT, right);
                     }
-                    canvas.restore();
+                    canvas.restoreToCount(layerSave);
                 }
             }
         };

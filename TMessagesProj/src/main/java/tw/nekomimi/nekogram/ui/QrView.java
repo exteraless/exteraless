@@ -161,6 +161,16 @@ public class QrView extends View {
 
     public void clear() {
         link = hadLink = null;
+        recycleContentBitmaps();
+    }
+
+    private void recycleContentBitmaps() {
+        if (contentBitmap != null) {
+            contentBitmap.recycle();
+        }
+        if (oldContentBitmap != null && oldContentBitmap != contentBitmap) {
+            oldContentBitmap.recycle();
+        }
         contentBitmap = oldContentBitmap = null;
     }
 
@@ -248,5 +258,7 @@ public class QrView extends View {
             qrLogo.recycle();
             qrLogo = null;
         }
+        hadLink = null;
+        recycleContentBitmaps();
     }
 }

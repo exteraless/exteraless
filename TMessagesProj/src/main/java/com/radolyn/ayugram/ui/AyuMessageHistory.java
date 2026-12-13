@@ -494,9 +494,9 @@ public class AyuMessageHistory extends NekoDelegateFragment {
             final int pos = position;
             cell.setOnClickListener(v1 -> {
                 if (option == OPTION_DELETE) {
-                    EditedMessage edited = filteredMessages.get(pos);
-                    Utilities.globalQueue.postRunnable(() -> AyuMessagesController.getInstance().deleteRevision(edited.fakeId));
                     if (pos >= 0 && pos < filteredMessages.size()) {
+                        EditedMessage edited = filteredMessages.get(pos);
+                        AyuMessagesController.getInstance().deleteRevision(edited.fakeId);
                         filteredMessages.remove(pos);
                         int allIndex = messages.indexOf(edited);
                         if (allIndex >= 0) {
@@ -947,7 +947,8 @@ public class AyuMessageHistory extends NekoDelegateFragment {
                 TLRPC.TL_documentAttributeVideo videoAttr = new TLRPC.TL_documentAttributeVideo();
                 videoAttr.supports_streaming = true;
                 // extract video dimensions and duration from file
-                try (MediaMetadataRetriever retriever = new MediaMetadataRetriever()) {
+                MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                try {
                     retriever.setDataSource(filePath);
                     String width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
                     String height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
@@ -963,6 +964,11 @@ public class AyuMessageHistory extends NekoDelegateFragment {
                     }
                 } catch (Exception e) {
                     FileLog.e(e);
+                } finally {
+                    try {
+                        retriever.release();
+                    } catch (Throwable ignore) {
+                    }
                 }
                 mediaDocument.document.attributes.add(videoAttr);
             }

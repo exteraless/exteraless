@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -14,6 +15,7 @@ import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
@@ -32,7 +34,10 @@ public class RichMediaItem {
     private final ImageReceiver imageReceiver;
     private final ImageReceiver blurImageReceiver;
     private Bitmap blurSource;
+    private boolean blurPending;
+    private int blurGeneration;
     private static ColorMatrixColorFilter fancyBlurFilter;
+    private static Paint blurFallbackPaint;
     private final RadialProgress2 radialProgress;
 
     private MediaUploadState media;
@@ -115,6 +120,54 @@ public class RichMediaItem {
         imageReceiver.onDetachedFromWindow();
         blurImageReceiver.onDetachedFromWindow();
         blurSource = null;
+        blurPending = false;
+        blurGeneration++;
+    }
+
+    public static boolean blurAsync(Bitmap bitmap, Utilities.Callback<Bitmap> done) {
+        if (bitmap == null || bitmap.isRecycled() || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) {
+            return false;
+        }
+        final int w = dp(20);
+        final int h = Math.max(1, (int) (w * (float) bitmap.getHeight() / bitmap.getWidth()));
+        final Bitmap scaled;
+        try {
+            scaled = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            final Canvas canvas = new Canvas(scaled);
+            canvas.scale((float) w / bitmap.getWidth(), (float) h / bitmap.getHeight());
+            canvas.drawBitmap(bitmap, 0, 0, null);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return false;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                Utilities.stackBlurBitmap(scaled, Math.max(10, Math.max(w, h) / 150));
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            AndroidUtilities.runOnUIThread(() -> done.run(scaled));
+        });
+        return true;
+    }
+
+    public static ColorMatrixColorFilter getFancyBlurFilter() {
+        if (fancyBlurFilter == null) {
+            final ColorMatrix cm = new ColorMatrix();
+            AndroidUtilities.multiplyBrightnessColorMatrix(cm, .9f);
+            AndroidUtilities.adjustSaturationColorMatrix(cm, +.6f);
+            fancyBlurFilter = new ColorMatrixColorFilter(cm);
+        }
+        return fancyBlurFilter;
+    }
+
+    public static void drawBlurFallback(Canvas canvas, float left, float top, float right, float bottom, float alpha) {
+        if (blurFallbackPaint == null) {
+            blurFallbackPaint = new Paint();
+            blurFallbackPaint.setColor(0xFF262626);
+        }
+        blurFallbackPaint.setAlpha((int) (0xFF * Math.max(0f, Math.min(1f, alpha))));
+        canvas.drawRect(left, top, right, bottom, blurFallbackPaint);
     }
 
     private boolean ensureBlur() {
@@ -122,16 +175,16 @@ public class RichMediaItem {
         final Bitmap bitmap = imageReceiver.getBitmap();
         if (bitmap == null || bitmap.isRecycled()) return false;
         final boolean animatedReady = blurImageReceiver.getBitmap() != null && imageReceiver.getAnimation() != null;
-        if (!animatedReady && (bitmap != blurSource || blurImageReceiver.getBitmap() == null)) {
-            blurSource = bitmap;
-            blurImageReceiver.setImageBitmap(Utilities.stackBlurBitmapMax(bitmap, false));
-            if (fancyBlurFilter == null) {
-                final ColorMatrix cm = new ColorMatrix();
-                AndroidUtilities.multiplyBrightnessColorMatrix(cm, .9f);
-                AndroidUtilities.adjustSaturationColorMatrix(cm, +.6f);
-                fancyBlurFilter = new ColorMatrixColorFilter(cm);
-            }
-            blurImageReceiver.setColorFilter(fancyBlurFilter);
+        if (!animatedReady && !blurPending && (bitmap != blurSource || blurImageReceiver.getBitmap() == null)) {
+            final int generation = ++blurGeneration;
+            blurPending = blurAsync(bitmap, blurred -> {
+                if (generation != blurGeneration) return;
+                blurPending = false;
+                blurSource = bitmap;
+                blurImageReceiver.setImageBitmap(blurred);
+                blurImageReceiver.setColorFilter(getFancyBlurFilter());
+                parent.invalidate();
+            });
         }
         return blurImageReceiver.getBitmap() != null;
     }
@@ -144,6 +197,10 @@ public class RichMediaItem {
     }
 
     public void draw(Canvas canvas, RectF bounds) {
+        draw(canvas, bounds, true);
+    }
+
+    public void draw(Canvas canvas, RectF bounds, boolean withProgress) {
         final int x = Math.round(bounds.left);
         final int y = Math.round(bounds.top);
         final int w = Math.round(bounds.width());
@@ -154,7 +211,23 @@ public class RichMediaItem {
             imageReceiver.draw(canvas);
         }
 
-        drawProgress(canvas, bounds);
+        if (withProgress) {
+            drawProgress(canvas, bounds);
+        }
+    }
+
+    public boolean isDrawingAnimated() {
+        return imageReceiver.getAnimation() != null
+            || imageReceiver.getLottieAnimation() != null
+            || hasImage() && imageReceiver.getCurrentAlpha() < 1f;
+    }
+
+    public int getDrawStateHash() {
+        int h = System.identityHashCode(imageReceiver.getBitmap());
+        h = 31 * h + System.identityHashCode(blurImageReceiver.getBitmap());
+        h = 31 * h + Float.floatToIntBits(imageReceiver.getCurrentAlpha());
+        h = 31 * h + (hasImage() ? 1 : 0);
+        return h;
     }
 
     /**
@@ -170,6 +243,8 @@ public class RichMediaItem {
             blurImageReceiver.setImageCoords(bounds);
             blurImageReceiver.setAlpha(imageReceiver.getCurrentAlpha());
             blurImageReceiver.draw(canvas);
+        } else if (hasImage()) {
+            drawBlurFallback(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, imageReceiver.getCurrentAlpha());
         }
         if (effect != null) {
             canvas.translate(bounds.left, bounds.top);

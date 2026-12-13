@@ -164,7 +164,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         } else if (messageObject.messageOwner.peer_id != null && messageObject.messageOwner.peer_id.chat_id != 0) {
             fromChat = getMessagesController().getChat(messageObject.messageOwner.peer_id.chat_id);
         }
-        if (messageObject.messageOwner.from_id.user_id != 0) {
+        if (messageObject.messageOwner.from_id != null && messageObject.messageOwner.from_id.user_id != 0) {
             fromUser = getMessagesController().getUser(messageObject.messageOwner.from_id.user_id);
         }
         var media = MessageObject.getMedia(messageObject.messageOwner);
@@ -271,7 +271,8 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                 float extractorFrameRate = frameRate;
                 frameRate = 0;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    try (MediaMetadataRetriever retriever = new MediaMetadataRetriever()) {
+                    MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                    try {
                         retriever.setDataSource(filePath);
                         String frameCountStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT);
                         String durationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
@@ -283,6 +284,11 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                             }
                         }
                     } catch (Exception ignored) {
+                    } finally {
+                        try {
+                            retriever.release();
+                        } catch (Throwable ignore) {
+                        }
                     }
                 }
                 if (frameRate == 0) {
@@ -295,7 +301,8 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
             extractor.release();
         }
         if (bitRate == 0 || audioBitRate == 0 || sampleRate == 0) {
-            try (MediaMetadataRetriever retriever = new MediaMetadataRetriever()) {
+            MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+            try {
                 retriever.setDataSource(filePath);
                 if (bitRate == 0 || audioBitRate == 0) {
                     String bitrateStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE);
@@ -336,10 +343,16 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                 }
             } catch (Exception e) {
                 FileLog.e(e);
+            } finally {
+                try {
+                    retriever.release();
+                } catch (Throwable ignore) {
+                }
             }
         }
         if (bitRate == 0 || (audioBitRate == 0 && sampleRate > 0)) {
-            try (MediaMetadataRetriever r = new MediaMetadataRetriever()) {
+            MediaMetadataRetriever r = new MediaMetadataRetriever();
+            try {
                 r.setDataSource(filePath);
                 String durationStr = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
                 String hasVideo = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO);
@@ -367,6 +380,11 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                     }
                 }
             } catch (Exception ignored) {
+            } finally {
+                try {
+                    r.release();
+                } catch (Throwable ignore) {
+                }
             }
         }
     }
@@ -1251,16 +1269,20 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                         } else {
                             if (messageObject.messageOwner.fwd_from.from_id.channel_id != 0) {
                                 TLRPC.Chat chat = getMessagesController().getChat(messageObject.messageOwner.fwd_from.from_id.channel_id);
-                                builder.append(chat.title);
-                                builder.append("\n");
-                                if (!TextUtils.isEmpty(chat.username)) {
-                                    builder.append("@");
-                                    builder.append(chat.username);
+                                if (chat != null) {
+                                    builder.append(chat.title);
                                     builder.append("\n");
+                                    if (!TextUtils.isEmpty(chat.username)) {
+                                        builder.append("@");
+                                        builder.append(chat.username);
+                                        builder.append("\n");
+                                    }
+                                    builder.append(chat.id);
+                                } else {
+                                    builder.append(messageObject.messageOwner.fwd_from.from_id.channel_id);
                                 }
-                                builder.append(chat.id);
                             } else if (messageObject.messageOwner.fwd_from.from_id.user_id != 0) {
-                                TLRPC.User user = getMessagesController().getUser(messageObject.messageOwner.fwd_from.from_id.channel_id);
+                                TLRPC.User user = getMessagesController().getUser(messageObject.messageOwner.fwd_from.from_id.user_id);
                                 if (user != null) {
                                     builder.append(ContactsController.formatName(user.first_name, user.last_name));
                                     builder.append("\n");

@@ -65,7 +65,7 @@
     <string name="DeleteCloudBackupSuccess">Cloud data cleared</string>
     <string name="CloudConfigNoBackupToDelete">No data to clear</string>
     <string name="ClearRegexFilters">Clear</string>
-    <string name="ClearRegexFiltersAlertMessage">Are you sure you want to clear all saved filters? This will remove shared filters, user filters, and chat-specific filters.</string>
+    <string name="ClearRegexFiltersAlertMessage">Delete all shared, user, and chat filters?</string>
     <string name="PreferredTranslateTargetLang">Custom preferred language list</string>
     <string name="PreferredTranslateTargetLangExample">e.g. ja, zh_cn, zh_tw</string>
     <string name="PreferredTranslateTargetLangName">Preferred Languages</string>
@@ -91,7 +91,7 @@
     <string name="RegexFiltersExclusions">Exclusions</string>
     <string name="RegexFiltersExclusionsAdd">Add chat</string>
     <string name="RegexFiltersExclusionsEmpty">No excluded chats yet</string>
-    <string name="RegexFiltersExclusionsInfo">Message filters, shadow bans and hiding of blocked users don\'t apply in these chats. Tap a chat to remove it from the list.</string>
+    <string name="RegexFiltersExclusionsInfo">Filters and shadow bans are ignored here. Tap a chat to remove.</string>
     <string name="RegexFiltersExclusionsRemove">Remove from exclusions</string>
     <string name="RegexFiltersExclusionsRemoveText">Filters will apply in **%1$s** again.</string>
     <string name="RegexFiltersExclusionsUnknownChat">Unknown chat</string>
@@ -134,7 +134,7 @@
     <string name="RestartApp">Restart App</string>
     <string name="ResetSettings">Reset Settings</string>
     <string name="ResetSettingsAlert">Are you sure you want to reset all N-Settings?</string>
-    <string name="DontAutoPlayNextVoice">Don\'t Auto Play Next Voice Message</string>
+    <string name="DontAutoPlayNextVoice">Don\'t Auto-Play Next</string>
     <string name="SaveToChatSubfolder">Save Attachments by Chat Name</string>
     <string name="MessageColoredBackground">Colorful Message Backgrounds</string>
     <string name="ColoredBackgroundNotice">Background color and emojis for replies, quotes, and link previews.</string>
@@ -150,11 +150,11 @@
     <string name="TgBrowserOpenFail_Desc">The selected operation is not available because the in-app browser has been disabled.</string>
     <string name="MapPreviewProviderYandexNax">Yandex</string>
     <string name="GhostMode">Ghost Mode</string>
-    <string name="GhostEssentialsHeader">Ghost essentials</string>
+    <string name="GhostEssentialsHeader">Ghost Essentials</string>
     <string name="EnableGhostMode">Enable Ghost</string>
     <string name="DisableGhostMode">Disable Ghost</string>
-    <string name="GhostModeEnabled">Ghost mode turned on</string>
-    <string name="GhostModeDisabled">Ghost mode turned off</string>
+    <string name="GhostModeEnabled">Ghost Mode turned on</string>
+    <string name="GhostModeDisabled">Ghost Mode turned off</string>
     <string name="GhostModeInDrawer">Shortcuts</string>
     <string name="GhostModeStatusIndicator">Ghost Mode Indicator</string>
     <string name="DontSendReadMessagePackets">Don\'t Read Messages</string>
@@ -163,8 +163,8 @@
     <string name="DontSendUploadProgress">Don\'t Send Typing</string>
     <string name="SendOfflinePacketAfterOnline">Go Offline Automatically</string>
     <string name="MarkReadAfterSend">Read on Interact</string>
-    <string name="GhostModeNotice">Long tap on any option to prevent it from changing on toggling Ghost Mode.</string>
-    <string name="MarkReadAfterSendNotice">Automatically reads message when you send a new one, tap a reaction or vote in a poll.</string>
+    <string name="GhostModeNotice">Hold an option to lock it when toggling Ghost Mode.</string>
+    <string name="MarkReadAfterSendNotice">Marks as read when you send, react, or vote.</string>
     <string name="SendWithoutSoundRowNotice">Automatically sends outgoing messages without sound.</string>
     <string name="GhostReadMessage">Read Message</string>
     <string name="GhostModeExcludeRead">Exclude Read</string>
@@ -231,9 +231,9 @@
     <string name="NoCaptionForward">NoCaption forward</string>
     <string name="NoCaptionForwardShort">NoCaption</string>
     <string name="PreferCommonGroupsTab">Prefer Groups Tab</string>
-    <string name="PreferCommonGroupsTabNotice">Auto-select \"Groups\" tab instead of \"Gifts\" when possible.</string>
+    <string name="PreferCommonGroupsTabNotice">Opens Groups instead of Gifts when available.</string>
     <string name="GroupedMessageMenu">Group Message Menu</string>
-    <string name="GroupedMessageMenuNotice">Grouping moves the main actions to the bottom of the message menu.</string>
+    <string name="GroupedMessageMenuNotice">Moves main actions to the bottom of the menu.</string>
     <string name="CopySticker">Copy Sticker</string>
     <string name="CheckUpdate">Check for Updates</string>
     <string name="AutoCheckUpdateOFF">OFF</string>
@@ -265,7 +265,7 @@
     <string name="SaveEditedExclusionMenu">Save Edits</string>
     <string name="MarkdownParser">Markdown Parser</string>
     <string name="KeepTranslatorPreferences">Keep Translator Preferences</string>
-    <string name="KeepTranslatorPreferencesNotice">Preserve the current translator settings when changing App language.</string>
+    <string name="KeepTranslatorPreferencesNotice">Keeps translator settings when changing app language.</string>
     <string name="UsePersianCalendar">Use Persian Calendar</string>
     <string name="UsePersianCalendarInfo">Display date with Solar Hijri calendar</string>
     <string name="DisplayPersianCalendarByLatin">Display Persian calendar by Latin</string>
@@ -335,7 +335,7 @@
     <string name="SaveLocalLastSeen">Save Last Seen Date</string>
     <string name="CopyVideoFrame">Copy Frame</string>
     <string name="SetLocalName">Set Local Name</string>
-    <string name="DeleteChatForBothSides">Use \"Also delete for\" by Default</string>
+    <string name="DeleteChatForBothSides">Delete for Both by Default</string>
     <string name="BackAnimationStyle">Navigation Animation</string>
     <string name="BackAnimationClassic">Classic</string>
     <string name="BackAnimationSpring">Spring</string>
@@ -372,4 +372,18 @@
     <string name="ImportAyuDBAlert">The current message database will be replaced. The app will restart after the import.</string>
     <string name="DisableSwipeToNext">Disable Swipe to Next</string>
     <string name="ForceFontWeightFallback">Force Font Weight Fallback</string>
+    <string name="OEAyuHistoryHeader">Message History</string>
+    <string name="OEAyuWhereToSave">Where to Save</string>
+    <string name="OEAyuDeletedScopePrivate">Private Chats</string>
+    <string name="OEAyuDeletedScopeGroups">Groups</string>
+    <string name="OEAyuDeletedScopeChannels">Channels</string>
+    <string name="OEAyuDeletedScopeBotUsers">Bot Messages</string>
+    <string name="OEAyuDeletedScopeBotChats">Bot Chats</string>
+    <string name="OEAyuDeletedAppearanceHeader">Deleted Appearance</string>
+    <string name="OEAyuActivityHeader">Activity (Spy)</string>
+    <string name="OEAyuFiltersForwardHeader">Filters and Forwarding</string>
+    <string name="OEAyuFiltersActiveCount">On (%1$d)</string>
+    <string name="OEAyuProtectionHeader">Protection</string>
+    <string name="OEAyuDatabaseHeader">Database and Reset</string>
+    <string name="OEGhostInterfaceHeader">Interface</string>
 </resources>

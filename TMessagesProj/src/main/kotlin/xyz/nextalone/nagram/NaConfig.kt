@@ -150,6 +150,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val showEditAndForward =
+        addConfig(
+            "EditAndForward",
+            ConfigItem.configTypeBool,
+            true
+        )
     val doubleTapAction =
         addConfig(
             "DoubleTapAction",

@@ -24,8 +24,8 @@ public class DictationAudio {
     private final Object lock = new Object();
     private byte[] data = new byte[SAMPLE_RATE * 2 * 10];
     private int size;
-    private boolean stopped;
-    private AudioRecord record;
+    private volatile boolean stopped;
+    private volatile AudioRecord record;
     private Thread reader;
 
     @SuppressLint("MissingPermission") // the dictation starts from a voice recording: the permission is granted
@@ -46,16 +46,26 @@ public class DictationAudio {
             record = null;
             return false;
         }
+        final AudioRecord rec = record;
         reader = new Thread(() -> {
-            final byte[] buf = new byte[CHUNK];
-            while (!stopped) {
-                final int n = record.read(buf, 0, buf.length);
-                if (n <= 0) {
-                    if (n < 0) FileLog.d("Dictation: audio read " + n);
-                    break;
+            try {
+                final byte[] buf = new byte[CHUNK];
+                while (!stopped) {
+                    final int n = rec.read(buf, 0, buf.length);
+                    if (n <= 0) {
+                        if (n < 0) FileLog.d("Dictation: audio read " + n);
+                        break;
+                    }
+                    append(buf, n);
+                    levelListener.onLevel(level(buf, n));
                 }
-                append(buf, n);
-                levelListener.onLevel(level(buf, n));
+            } finally {
+                try {
+                    rec.stop();
+                } catch (Exception ignore) {}
+                try {
+                    rec.release();
+                } catch (Exception ignore) {}
             }
         }, "DictationAudio");
         reader.start();
@@ -157,15 +167,12 @@ public class DictationAudio {
             stopped = true;
             lock.notifyAll();
         }
-        if (record != null) {
+        final AudioRecord rec = record;
+        record = null;
+        if (rec != null) {
             try {
-                record.stop();
+                rec.stop();
             } catch (Exception ignore) {}
-            try {
-                if (reader != null) reader.join(300);
-            } catch (InterruptedException ignore) {}
-            record.release();
-            record = null;
         }
     }
 }

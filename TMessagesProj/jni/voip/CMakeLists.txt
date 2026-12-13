@@ -115,7 +115,6 @@ add_library(rnnoise STATIC
         voip/rnnoise/src/pitch.c
         voip/rnnoise/src/rnn_data.c
         voip/rnnoise/src/rnn_reader.c
-        voip/rnnoise/src/rnn_reader.c
         voip/rnnoise/src/rnn.c)
 target_compile_options(rnnoise PUBLIC
         -Wall -finline-functions -fno-strict-aliasing -frtti -Wno-unknown-pragmas -funroll-loops -fexceptions -fno-math-errno)
