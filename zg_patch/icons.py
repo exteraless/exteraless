@@ -60,7 +60,7 @@ def apply():
             d_path = os.path.join(res_dir, d)
             if not os.path.isdir(d_path):
                 continue
-            if d in ("mipmap-anydpi-v26", "drawable-anydpi-v26"):
+            if "anydpi" in d:
                 for fn in os.listdir(d_path):
                     fl = fn.lower()
                     if any(s in fl for s in ("telegram", "classic", "ocean", "premium", "turbo", "night")):
@@ -78,9 +78,13 @@ def apply():
                         if fl.endswith(".png"):
                             sz = Image.open(fp).size
                             (padded_im if ("foreground" in fl or "background" in fl) else raw_im).resize(sz, Image.LANCZOS).save(fp)
-                        elif fl.endswith(".xml") and "foreground" in fl:
-                            with open(fp, "w", encoding="utf-8") as f:
-                                f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
+                        elif fl.endswith(".xml"):
+                            if "foreground" in fl or "background" in fl:
+                                with open(fp, "w", encoding="utf-8") as f:
+                                    f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
+                            else:
+                                with open(fp, "w", encoding="utf-8") as f:
+                                    f.write(adaptive_xml)
 
     icon_names = {
         "Exteraless": "ZetraGram", "Blueprint": "Neon Rose", "Red": "Nothing",
