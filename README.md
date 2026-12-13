@@ -64,8 +64,8 @@
 * [Nagram](https://github.com/NextAlone/Nagram) / [NagramX](https://github.com/risin42/NagramX)
 * [Nekogram](https://github.com/Nekogram/Nekogram)
 * [OctoGram](https://github.com/OctoGramApp/OctoGram)
-* [Telekit](https://github.com/TelekitApp/Telekit)
-* [Finegram](https://github.com/FinegramApp/Finegram)
+* [Telekit]
+* [Finegram](https://github.com/Th3Nekit/Finegram)
 
 ---
 
