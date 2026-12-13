@@ -711,9 +711,10 @@ public class ZgBadgeStore {
                 if (c != null && c.optJSONArray("versions") != null) {
                     JSONArray arr = c.getJSONArray("versions");
                     StringBuilder sb = new StringBuilder();
+                    String nl = System.lineSeparator();
                     for (int i = 0; i < arr.length(); i++) {
                         JSONObject v = arr.getJSONObject(i);
-                        sb.append(v.optString("version")).append("\\n").append(v.optString("notes")).append("\\n\\n");
+                        sb.append(v.optString("version")).append(nl).append(v.optString("notes")).append(nl).append(nl);
                     }
                     String res = sb.toString().trim();
                     if (!res.isEmpty()) AndroidUtilities.runOnUIThread(() -> tv.setText(res));
