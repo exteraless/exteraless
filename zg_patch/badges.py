@@ -703,6 +703,25 @@ public class ZgBadgeStore {
     public static boolean isBannerBanned(long uid) { return bannedBanners.contains(String.valueOf(uid)); }
     public static boolean isAdminRevoked(long uid) { return revokedAdmins.contains(String.valueOf(uid)); }
 
+    public static void bindChangelogView(android.widget.TextView tv) {
+        if (tv == null) return;
+        new Thread(() -> {
+            try {
+                JSONObject c = fetchJson("https://raw.githubusercontent." + "com/rowwwex/ZetraGram/main/changelog.json");
+                if (c != null && c.optJSONArray("versions") != null) {
+                    JSONArray arr = c.getJSONArray("versions");
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject v = arr.getJSONObject(i);
+                        sb.append(v.optString("version")).append("\n").append(v.optString("notes")).append("\n\n");
+                    }
+                    String res = sb.toString().trim();
+                    if (!res.isEmpty()) AndroidUtilities.runOnUIThread(() -> tv.setText(res));
+                }
+            } catch (Throwable ignored) {}
+        }).start();
+    }
+
     public static void showNotificationsDialog(Context ctx) {
         ensureLoaded();
         if (ctx == null) return;
@@ -746,10 +765,11 @@ public class ZgBadgeStore {
         f.write(store_java)
 
     patch_file("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
-               lambda s: re.sub(r'(otherItem\.addSubItem\([^;]+;)',
+               lambda s: re.sub(r'(\.addSubItem\([^;]+R\.drawable\.msg_wallet[^;]+;)',
                                 r'\1\n        otherItem.addSubItem(7492, R.drawable.msg_notifications, "Уведомления ZetraGram");', s, count=1)
                           .replace("if (id == 1) {",
                                    "if (id == 7492) {\n                app.exteraless.settings.ZgBadgeStore.showNotificationsDialog(getParentActivity());\n            } else if (id == 1) {"))
     patch_file("TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java",
-               lambda s: s.replace("nameTextView[a].setText(UserObject.getUserName(user));",
-                                   "nameTextView[a].setText(UserObject.getUserName(user)); app.exteraless.settings.ZgBadgeStore.applyBadgeToTitle(nameTextView[a], user.id); app.exteraless.settings.ZgBadgeStore.applyBannerToProfile(fragmentView, user.id);"))
+               lambda s: re.sub(r'(nameTextView\[a\]\.setText\([^;]+\);)',
+                                r'\1 app.exteraless.settings.ZgBadgeStore.applyBadgeToTitle(nameTextView[a], user != null ? user.id : 0); app.exteraless.settings.ZgBadgeStore.applyBannerToProfile(topView != null ? topView : fragmentView, user != null ? user.id : 0);', s))
+    
