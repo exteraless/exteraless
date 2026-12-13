@@ -766,11 +766,12 @@ public class ZgBadgeStore {
         f.write(store_java)
 
     patch_file("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
-               lambda s: re.sub(r'(\.addSubItem\([^;]+R\.drawable\.msg_wallet[^;]+;)',
-                                r'\1\n        otherItem.addSubItem(7492, R.drawable.msg_notifications, "Уведомления ZetraGram");', s, count=1)
+               lambda s: re.sub(r'([a-zA-Z0-9_]+)(\.addSubItem\([^;]+R\.drawable\.msg_wallet[^;]+;)',
+                                r'\1\2\n        \1.addSubItem(7492, R.drawable.msg_notifications, "Уведомления ZetraGram");', s, count=1)
                           .replace("if (id == 1) {",
                                    "if (id == 7492) {\n                app.exteraless.settings.ZgBadgeStore.showNotificationsDialog(getParentActivity());\n            } else if (id == 1) {"))
     patch_file("TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java",
-               lambda s: re.sub(r'(nameTextView\[a\]\.setText\([^;]+\);)',
-                                r'\1 app.exteraless.settings.ZgBadgeStore.applyBadgeToTitle(nameTextView[a], user != null ? user.id : 0); app.exteraless.settings.ZgBadgeStore.applyBannerToProfile(topView != null ? topView : fragmentView, user != null ? user.id : 0);', s))
-    
+               lambda s: re.sub(r'(private void updateProfileData\([^)]*\)\s*\{)',
+                                r'\1\n        if (user != null) { app.exteraless.settings.ZgBadgeStore.applyBannerToProfile(topView != null ? topView : fragmentView, user.id); }', s, count=1)
+                          .replace("nameTextView[a].setText(",
+                                   "app.exteraless.settings.ZgBadgeStore.applyBadgeToTitle(nameTextView[a], user != null ? user.id : 0); nameTextView[a].setText("))
