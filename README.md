@@ -1,14 +1,13 @@
 <div align="center">
 
-<img src="logo.svg" width="160" height="160" alt="ZetraGram Logo"/>
-
+<img src="TMessagesProj/src/main/assets/zg_icons/1.png" width="140" height="140" alt="ZetraGram Logo"/>
 # ZetraGram
 
 **Индивидуальный Android-клиент Telegram с глубокой визуальной кастомизацией, системой бейджей, баннерами профиля, режимом призрака и поддержкой плагинов.**
 
-[![Telegram](https://shields.io/badge/Telegram-%40ZetraGram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/ZetraGram)
-[![Source Code](https://shields.io/badge/GitHub-Source_Code-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/rowwwex/ZetraGram)
-[![Releases](https://shields.io/badge/Releases-Download_APK-3E8E57?style=for-the-badge&logo=github&logoColor=white)](https://github.com/rowwwex/ZetraGram/releases)
+[![Telegram](https://shields.io/badge/Telegram-%40ZetraGram-26A5E4?style=flat&logo=telegram&logoColor=white)](https://t.me/ZetraGram)
+[![Source Code](https://shields.io/badge/GitHub-Source_Code-181717?style=flat&logo=github&logoColor=white)](https://github.com/rowwwex/ZetraGram)
+[![Releases](https://shields.io/badge/Releases-Download_APK-3E8E57?style=flat&logo=github&logoColor=white)](https://github.com/rowwwex/ZetraGram/releases)
 
 </div>
 
