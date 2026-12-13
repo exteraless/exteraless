@@ -49,13 +49,12 @@ public class SpaceGramThemesActivity extends BaseNekoSettingsActivity {
     private final FontItem[] items = new FontItem[] {
         new FontItem(0,  "Системный",       "Стандартный шрифт системы"),
         new FontItem(1,  "Euclid Circular", "Ровная современная геометрия"),
-        new FontItem(2,  "Arial Rounded",   "Мягкий округлый шрифт без углов"),
-        new FontItem(3,  "Geoform Heavy",   "Массивный геометрический жирный"),
-        new FontItem(4,  "Inter",           "Строгий минимализм и чёткость"),
-        new FontItem(5,  "Тонкий",          "Лёгкий и воздушный тонкий шрифт"),
-        new FontItem(6,  "С засечками",     "Классический книжный стиль с засечками"),
-        new FontItem(7,  "Моноширинный",    "Одинаковая ширина всех букв и цифр"),
-        new FontItem(8,  "Рукописный",      "Живой аккуратный рукописный стиль"),
+        new FontItem(2,  "Geoform Heavy",   "Массивный геометрический жирный"),
+        new FontItem(3,  "Inter",           "Строгий минимализм и чёткость"),
+        new FontItem(4,  "Тонкий",          "Лёгкий и воздушный тонкий шрифт"),
+        new FontItem(5,  "С засечками",     "Классический книжный стиль с засечками"),
+        new FontItem(6,  "Моноширинный",    "Одинаковая ширина всех букв и цифр"),
+        new FontItem(7,  "Рукописный",      "Живой аккуратный рукописный стиль"),
         new FontItem(99, "Выбрать .ttf, .otf или .zip", "Свой файл шрифта из памяти"),
     };
 
@@ -93,6 +92,7 @@ public class SpaceGramThemesActivity extends BaseNekoSettingsActivity {
             act.startActivityForResult(intent, REQ_PICK_FONT);
         } catch (Throwable ignored) {}
     }
+
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQ_PICK_FONT && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
@@ -100,7 +100,7 @@ public class SpaceGramThemesActivity extends BaseNekoSettingsActivity {
         }
     }
 
-    private void installFontFromUri(Uri uri) {
+private void installFontFromUri(Uri uri) {
         Context ctx = ApplicationLoader.applicationContext != null ? ApplicationLoader.applicationContext : getParentActivity();
         if (ctx == null) return;
         File outFile = new File(ctx.getFilesDir(), "zg_custom_font.ttf");
@@ -256,4 +256,4 @@ public class SpaceGramThemesActivity extends BaseNekoSettingsActivity {
         @Override
         public int getItemViewType(int position) { return 100; }
     }
-        }
+}
