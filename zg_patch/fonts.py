@@ -154,9 +154,6 @@ def apply():
     patch_file("TMessagesProj/src/main/java/org/telegram/ui/Components/LinkSpanDrawable.java",
                lambda s: s.replace("super(context);",
                                    "super(context); android.graphics.Typeface sgTf = org.telegram.messenger.AndroidUtilities.getTypeface(\"\"); if (sgTf != null) setTypeface(sgTf);"))
-    patch_file("TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BaseFragment.java",
-               lambda s: s.replace("public void onResume() {",
-                                   "public void onResume() {\n        org.telegram.messenger.AndroidUtilities.applyFontToViewTree(fragmentView);"))
     patch_file("TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java",
                lambda s: s.replace("super(context);",
                                    "super(context); android.graphics.Typeface sgTf = org.telegram.messenger.AndroidUtilities.getTypeface(\"\"); if (sgTf != null) setTypeface(sgTf);"))
