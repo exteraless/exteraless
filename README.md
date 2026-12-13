@@ -1,6 +1,7 @@
 <div align="center">
 
 <img src="TMessagesProj/src/main/assets/zg_icons/1.png" width="140" height="140" alt="ZetraGram Logo"/>
+
 # ZetraGram
 
 **Индивидуальный Android-клиент Telegram с глубокой визуальной кастомизацией, системой бейджей, баннерами профиля, режимом призрака и поддержкой плагинов.**
