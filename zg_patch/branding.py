@@ -123,6 +123,7 @@ private class ListAdapter extends BaseListAdapter {{
     changelog_java = '''package app.exteraless.settings;
 
 import android.content.Context;
+import android.view.View;
 import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.R;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
@@ -143,7 +144,8 @@ public class ChangelogV4Activity extends BaseNekoSettingsActivity {
     @Override protected String getActionBarTitle() { return "Что нового в v4"; }
     @Override protected String getKey() { return "ZetraGram_changelog_v4"; }
     @Override protected BaseListAdapter createAdapter(Context context) { return new ListAdapter(context); }
-
+    @Override protected void onItemClick(View view, int position, float x, float y) {}
+    
     private class ListAdapter extends BaseListAdapter {
         public ListAdapter(Context context) { super(context); }
         @Override
