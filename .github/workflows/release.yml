@@ -110,3 +110,10 @@ jobs:
           name: ZetraGram 13.3.1 (Build #${{ github.run_number }})
           files: TMessagesProj/build/outputs/apk/release/*.apk
           generate_release_notes: true
+      
+      - name: Save rounded logo
+        run: |
+          python3 -c 'from PIL import Image, ImageDraw; im=Image.open("TMessagesProj/src/main/assets/zg_icons/1.png").convert("RGBA").resize((512,512),Image.LANCZOS); m=Image.new("L",(512,512),0); ImageDraw.Draw(m).rounded_rectangle([0,0,511,511],radius=115,fill=255); im.putalpha(m); im.save("logo_round.png")'
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add logo_round.png && git commit -m "Add rounded logo" && git push || true
