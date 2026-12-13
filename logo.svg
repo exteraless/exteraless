@@ -1,0 +1,8 @@
+<svg xmlns="http://w3.org" width="160" height="160" viewBox="0 0 160 160">
+  <defs>
+    <clipPath id="squircle">
+      <rect width="160" height="160" rx="36" ry="36"/>
+    </clipPath>
+  </defs>
+  <image href="TMessagesProj/src/main/assets/zg_icons/1.png" width="160" height="160" clip-path="url(#squircle)"/>
+</svg>
