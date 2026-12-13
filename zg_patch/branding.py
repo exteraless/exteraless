@@ -89,7 +89,7 @@ public class ForkInfoActivity extends BaseNekoSettingsActivity {{
         }}
     }}
 
-private class ListAdapter extends BaseListAdapter {{
+    private class ListAdapter extends BaseListAdapter {{
         public ListAdapter(Context context) {{ super(context); }}
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {{
@@ -145,20 +145,20 @@ public class ChangelogV4Activity extends BaseNekoSettingsActivity {
     @Override protected String getKey() { return "ZetraGram_changelog_v4"; }
     @Override protected BaseListAdapter createAdapter(Context context) { return new ListAdapter(context); }
     @Override protected void onItemClick(View view, int position, float x, float y) {}
-    
+
     private class ListAdapter extends BaseListAdapter {
         public ListAdapter(Context context) { super(context); }
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             if (holder.getItemViewType() == TYPE_HEADER) {
-                ((HeaderCell) holder.itemView).setText("ZetraGram v4 — Система бейджей и уведомлений");
+                ((HeaderCell) holder.itemView).setText("ZetraGram v4.1 — Профиль, бейджи и уведомления");
             } else if (holder.getItemViewType() == TYPE_INFO_PRIVACY) {
                 ((TextInfoPrivacyCell) holder.itemView).setText(
-                    "• Добавлена система бейджей: опознавательный знак пользователей ZetraGram и кастомные значки от разработчика.\\n" +
+                    "• Добавлен раздел «Кастомизация профиля» с живым превью, установкой баннера и настройками показа значков.\\n" +
+                    "• Добавлена система графических бейджей: опознавательный знак пользователей ZetraGram и значки от разработчика.\\n" +
                     "• Добавлена поддержка значков сторонних форков (AyuGram, exteraGram, Margy Gram).\\n" +
-                    "• Добавлен центр уведомлений в меню «три точки» в списке чатов для важных новостей от разработчика.\\n" +
-                    "• Обновлён экран шрифтов (7 пресетов с живым предпросмотром + установка своего .ttf, .otf или .zip).\\n" +
-                    "• Добавлены 11 эксклюзивных иконок приложения."
+                    "• Добавлен центр уведомлений в меню «три точки» в списке чатов.\\n" +
+                    "• Обновлён экран шрифтов (7 пресетов + установка своего .ttf, .otf или .zip) и 11 иконок."
                 );
             }
         }
@@ -174,6 +174,12 @@ public class ChangelogV4Activity extends BaseNekoSettingsActivity {
     with open("TMessagesProj/src/main/java/app/exteraless/settings/ChangelogV4Activity.java", "w", encoding="utf-8") as f:
         f.write(changelog_java)
 
+    short_sha = os.environ.get("GITHUB_SHA", "")[:7]
+    if short_sha:
+        patch_file("TMessagesProj/build.gradle",
+                   lambda s: s.replace('buildConfigField "String", "GIT_HASH", "\\"\\""', f'buildConfigField "String", "GIT_HASH", "\\"{short_sha}\\""')
+                              .replace('GIT_HASH = ""', f'GIT_HASH = "{short_sha}"'))
+
     patch_file("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
                lambda s: re.sub(r'actionBar\.setTitle\([^;]+\);', 'actionBar.setTitle("ZetraGram");', s))
 
@@ -181,21 +187,17 @@ public class ChangelogV4Activity extends BaseNekoSettingsActivity {
         for fn in files:
             if fn.endswith((".java", ".kt")) and fn not in ("ForkInfoActivity.java", "ChangelogV4Activity.java"):
                 p = os.path.join(root, fn)
-                patch_file(p, lambda s: s.replace('exteraless/exteraless', 'rowwwex/ZetraGram')
-                                         .replace('exteraless/ZetraGram', 'rowwwex/ZetraGram')
-                                         .replace('openByUserName("exteraless"', 'openByUserName("ZetraGram"')
-                                         .replace('"exteraless"', '"ZetraGram"')
-                                         .replace('"Exteraless"', '"ZetraGram"'))
+                patch_file(p, lambda s: re.sub(r'"([^"\n]*)[Ee]xteraless([^"\n]*)"', r'"\1ZetraGram\2"', s))
             if "OpenExteraSettingsActivity" in fn:
                 def patch_prefs(s):
-                    s = s.replace('private int appearanceRow;', 'private int appearanceRow;\n    private int sgThemesRow;\n    private int adminPanelRow;')
+                    s = s.replace('private int appearanceRow;', 'private int appearanceRow;\n    private int profileCustRow;\n    private int sgThemesRow;\n    private int adminPanelRow;')
                     s = s.replace('private int sourceRow;', 'private int sourceRow;\n    private int changelogRow;\n    private int forkInfoRow;')
-                    s = s.replace('appearanceRow = addRow("appearance");', 'appearanceRow = addRow("appearance");\n        sgThemesRow = addRow("sg_themes");\n        adminPanelRow = app.exteraless.settings.ForkInfoActivity.isOwnerAccount() ? addRow("zg_admin") : -1;')
+                    s = s.replace('appearanceRow = addRow("appearance");', 'appearanceRow = addRow("appearance");\n        profileCustRow = addRow("zg_prof_cust");\n        sgThemesRow = addRow("sg_themes");\n        adminPanelRow = app.exteraless.settings.ForkInfoActivity.isOwnerAccount() ? addRow("zg_admin") : -1;')
                     s = s.replace('sourceRow = addRow("source");', 'sourceRow = addRow("source");\n        changelogRow = addRow("changelog");\n        forkInfoRow = addRow("forkInfo");')
                     s = re.sub(r'\b(designHeaderRow|designerRow|designersRow|designStudioRow|iconsRow|designDividerRow)\s*=\s*addRow\([^)]*\);', r'\1 = -1;', s)
-                    s = s.replace('if (position == generalRow) {', 'if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == adminPanelRow) {\n            presentFragment(new app.exteraless.settings.ZgControlActivity());\n        } else if (position == changelogRow) {\n            presentFragment(new app.exteraless.settings.ChangelogV4Activity());\n        } else if (position == forkInfoRow) {\n            presentFragment(new app.exteraless.settings.ForkInfoActivity());\n        } else if (position == generalRow) {', 1)
+                    s = s.replace('if (position == generalRow) {', 'if (position == profileCustRow) {\n            presentFragment(new app.exteraless.settings.ZgProfileCustomizeActivity());\n        } else if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == adminPanelRow) {\n            presentFragment(new app.exteraless.settings.ZgControlActivity());\n        } else if (position == changelogRow) {\n            presentFragment(new app.exteraless.settings.ChangelogV4Activity());\n        } else if (position == forkInfoRow) {\n            presentFragment(new app.exteraless.settings.ForkInfoActivity());\n        } else if (position == generalRow) {', 1)
                     s = re.sub(r'(TextCell\s+cell\s*=\s*\(TextCell\)\s*holder\.itemView;\s*)if\s*\(\s*position\s*==\s*generalRow\s*\)\s*\{',
-                               r'\1if (position == sgThemesRow) {\n                        cell.setTextAndIcon("Шрифты", R.drawable.msg_theme, true);\n                    } else if (position == adminPanelRow) {\n                        cell.setTextAndIcon("Админ-панель", R.drawable.msg_secret, true);\n                    } else if (position == changelogRow) {\n                        cell.setTextAndIcon("Что нового (v4)", R.drawable.msg_notifications, true);\n                    } else if (position == forkInfoRow) {\n                        cell.setTextAndIcon("О форке", R.drawable.msg_info, false);\n                    } else if (position == generalRow) {', s, count=1)
+                               r'\1if (position == profileCustRow) {\n                        cell.setTextAndIcon("Кастомизация профиля", R.drawable.msg_openprofile, true);\n                    } else if (position == sgThemesRow) {\n                        cell.setTextAndIcon("Шрифты", R.drawable.msg_theme, true);\n                    } else if (position == adminPanelRow) {\n                        cell.setTextAndIcon("Админ-панель", R.drawable.msg_secret, true);\n                    } else if (position == changelogRow) {\n                        cell.setTextAndIcon("Что нового (v4)", R.drawable.msg_notifications, true);\n                    } else if (position == forkInfoRow) {\n                        cell.setTextAndIcon("О форке", R.drawable.msg_info, false);\n                    } else if (position == generalRow) {', s, count=1)
                     return s
                 patch_file(os.path.join(root, fn), patch_prefs)
 
@@ -206,3 +208,4 @@ public class ChangelogV4Activity extends BaseNekoSettingsActivity {
                            lambda s: s.replace("@exteraless", "@ZetraGram")
                                       .replace(">exteraless<", ">ZetraGram<")
                                       .replace(">Exteraless<", ">ZetraGram<"))
+                
