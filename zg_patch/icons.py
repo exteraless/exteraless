@@ -35,20 +35,23 @@ def apply():
     for alias_name, key_tag, fname in icon_files:
         src = os.path.join(icons_dir, fname)
         if not os.path.exists(src):
-            print("MISSING ICON:", src)
             continue
 
         raw_im = Image.open(src).convert("RGB").resize((512, 512), Image.LANCZOS)
         bg_rgb = raw_im.getpixel((2, 2))
         bg_hex = "#{:02X}{:02X}{:02X}".format(*bg_rgb)
         padded_im = Image.new("RGB", (512, 512), bg_rgb)
-        padded_im.paste(raw_im.resize((275, 275), Image.LANCZOS), (118, 118))
+        padded_im.paste(raw_im.resize((240, 240), Image.LANCZOS), (136, 136))
 
         bg_name, fg_name = f"zg_bg_{key_tag}", f"zg_fg_{key_tag}"
         padded_im.save(os.path.join(nodpi_dir, fg_name + ".png"))
         with open(os.path.join(nodpi_dir, bg_name + ".xml"), "w", encoding="utf-8") as f:
             f.write(f'<shape xmlns:android="{ns_android}"><solid android:color="{bg_hex}"/></shape>\n')
 
+        valid_vec = (
+            f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">'
+            f'<path android:fillColor="{bg_hex}" android:pathData="M0,0h108v108h-108z"/></vector>\n'
+        )
         adaptive_xml = (
             '<?xml version="1.0" encoding="utf-8"?>\n'
             f'<adaptive-icon xmlns:android="{ns_android}">\n'
@@ -80,7 +83,7 @@ def apply():
                             (padded_im if ("foreground" in fl or "background" in fl) else raw_im).resize(sz, Image.LANCZOS).save(fp)
                         elif fl.endswith(".xml") and ("foreground" in fl or "background" in fl):
                             with open(fp, "w", encoding="utf-8") as f:
-                                f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
+                                f.write(valid_vec)
 
     icon_names = {
         "Exteraless": "ZetraGram", "Blueprint": "Neon Rose", "Red": "Nothing",
