@@ -78,6 +78,9 @@ jobs:
 
           find . -maxdepth 4 \( -name "build.gradle*" -o -name "*.kt" -o -name "*.properties" -o -name "google-services.json" \) -exec sed -i 's|com\.exteraless\.app|com.zetragram.messenger|g' {} +
           find TMessagesProj/src/main/res* -name "strings*.xml" -exec sed -i -E 's|>([^<]*)[Ee]xteraless([^<]*)<|>\1ZetraGram\2<|g; s|>([^<]*)[Ee]xteraless([^<]*)<|>\1ZetraGram\2<|g; s|@exteraless|@ZetraGram|g' {} +
+  
+          find TMessagesProj/src/main/res* -name "strings*.xml" -exec sed -i -E 's|>([^<]*)[Ee]xteraless([^<]*)<|>\1ZetraGram\2<|g; s|@exteraless|@ZetraGram|g' {} +
+          sed -i -E "s|(GIT_HASH\s*=\s*\")[^\"]*(\")|\1${GITHUB_SHA:0:7}\2|g" TMessagesProj/build.gradle build.gradle || true
 
           pip install -q Pillow
           python3 zg_patch/apply.py
