@@ -4,10 +4,6 @@
 
 **Индивидуальный Android-клиент Telegram с глубокой кастомизацией, системой бейджей, режимом призрака и сохранёнными сообщениями.**
 
-[![Telegram Channel](https://shields.io)](https://t.me)
-[![GitHub Release](https://shields.io)](https://github.com)
-[![Platform](https://shields.io)](https://github.com)
-
 </div>
 
 ---
