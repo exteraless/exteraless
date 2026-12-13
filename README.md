@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="TMessagesProj/src/main/assets/zg_icons/1.png" width="140" height="140" alt="ZetraGram Logo"/>
+<img src="logo.svg" width="160" height="160" alt="ZetraGram Logo"/>
 
 # ZetraGram
 
