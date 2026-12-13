@@ -6,7 +6,7 @@
 
 **Индивидуальный Android-клиент Telegram с глубокой визуальной кастомизацией, системой бейджей, баннерами профиля, режимом призрака и поддержкой плагинов.**
 
-[Telegram-канал @ZetraGram](https://t.me) • [Исходный код](https://github.com) • [Скачать APK (Releases)](https://github.com)
+[Telegram-канал](https://t.me/ZetraGram)• [Исходный код](https://github.com/rowwwex/ZetraGram) • [Скачать APK (Releases)](https://github.com/rowwwex/ZetraGram/releases)
 
 </div>
 
@@ -14,7 +14,7 @@
 
 ## Что это
 
-**ZetraGram** — кастомный форк **exteraless / exteraGram**, созданный для тех, кому не хватает стандартных настроек оформления и приватности. Клиент сохраняет полную совместимость с плагинами и модулями на Python, добавляя собственный движок шрифтов, кастомные иконки, оформление профиля, систему значков и центр новостей разработчика прямо внутри приложения. Основа — Telegram для Android **13.3.1**.
+**ZetraGram** — кастомный форк **[exteraless](https://github.com/exteraless/exteraless)**, созданный для тех, кому не хватает стандартных настроек оформления и приватности. Клиент сохраняет полную совместимость с плагинами и модулями на Python, добавляя собственный движок шрифтов, кастомные иконки, оформление профиля, систему значков и центр новостей разработчика прямо внутри приложения. Основа — Telegram для Android **13.3.1**.
 
 * **Имя пакета:** `com.zetragram.messenger` (устанавливается параллельно с официальным Telegram)
 * **Поддерживаемая архитектура:** `arm64-v8a` (современные 64-битные устройства Android 8.0+)
@@ -42,36 +42,30 @@
 
 ---
 
-## Ссылки
-
-* **Telegram-канал:** [t.me/ZetraGram](https://t.me)
-* **Исходный код:** [https://github.com](https://github.com)
-* **Все релизы (APK):** [https://github.com](https://github.com)
-
----
-
 ## Установка и сборка
 
 ### Установка готового APK
-1. Перейдите на страницу [Releases](https://github.com) и скачайте свежий файл `ZetraGram-arm64-v8a.apk`.
+1. Перейдите на страницу [Releases](https://github.com/rowwwex/ZetraGram/releases) и скачайте свежий файл `ZetraGram-arm64-v8a.apk`.
 2. Откройте скачанный файл и подтвердите установку (при обновлении старую версию удалять не нужно).
 
 ### Сборка через GitHub Actions
-1. Создайте форк репозитория и добавьте в `Settings → Secrets and variables → Actions` свои ключи Telegram API (`APP_ID` и `APP_HASH`, полученные на [my.telegram.org](https://telegram.org)).
-2. Запустите workflow **Release Build** во вкладке **Actions** — готовый подписанный APK появится в артефактах сборки и в разделе релизов.
+1. Создайте форк репозитория и добавьте в `Settings → Secrets and variables → Actions` свои ключи Telegram API (`APP_ID` и `APP_HASH`, полученные на [my.telegram.org](https://my.telegram.org)).
+3. Запустите workflow **Release Build** во вкладке **Actions** — готовый подписанный APK появится в артефактах сборки и в разделе релизов.
 
 ---
 
 ## Благодарности
 
-* [exteraless](https://github.com)
-* [exteraGram](https://github.com)
-* [AyuGram](https://github.com)
-* [Cherrygram](https://github.com)
-* [Inugram](https://github.com)
-* [Nagram](https://github.com) / [NagramX](https://github.com)
-* [Nekogram](https://github.com)
-* [OctoGram](https://github.com)
+* [exteraless](https://github.com/exteraless/exteraless)
+* [exteraGram](https://github.com/exteraSquad/exteraGram)
+* [AyuGram](https://github.com/AyuGram/AyuGram4A)
+* [Cherrygram](https://github.com/arsLan4k1390/Cherrygram)
+* [Inugram](https://github.com/teidesu/inugram)
+* [Nagram](https://github.com/NextAlone/Nagram) / [NagramX](https://github.com/risin42/NagramX)
+* [Nekogram](https://github.com/Nekogram/Nekogram)
+* [OctoGram](https://github.com/OctoGramApp/OctoGram)
+* [Telekit](https://github.com/TelekitApp/Telekit)
+* [Finegram](https://github.com/FinegramApp/Finegram)
 
 ---
 
@@ -79,7 +73,7 @@
 
 ## What this is
 
-**ZetraGram** is a deeply customized Android fork of **exteraless / exteraGram**, built on Telegram **13.3.1**. It combines full plugin and Python scripting support with a custom font engine, adaptive Material You icons, profile banners, a badge system, and enhanced privacy features.
+**ZetraGram** is a deeply customized Android fork of **[exteraless](https://github.com/exteraless/exteraless)**, built on Telegram **13.3.1**. It combines full plugin and Python scripting support with a custom font engine, adaptive Material You icons, profile banners, a badge system, and enhanced privacy features.
 
 * **Package name:** `com.zetragram.messenger` (installs alongside the official Telegram client)
 * **Architecture:** `arm64-v8a` (64-bit Android 8.0+ devices)
@@ -105,5 +99,5 @@
 
 ## Building via GitHub Actions
 
-1. Fork this repository and add your Telegram API credentials (`APP_ID` and `APP_HASH` from [my.telegram.org](https://telegram.org)) to **Repository Secrets**.
+1. Fork this repository and add your Telegram API credentials (`APP_ID` and `APP_HASH` from [my.telegram.org](https://my.telegram.org)) to **Repository Secrets**.
 2. Run the **Release Build** workflow in the **Actions** tab to compile the signed `arm64-v8a` APK.
