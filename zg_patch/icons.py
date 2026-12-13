@@ -80,8 +80,8 @@ def apply():
                             (padded_im if ("foreground" in fl or "background" in fl) else raw_im).resize(sz, Image.LANCZOS).save(fp)
                         elif fl.endswith(".xml") and ("foreground" in fl or "background" in fl):
                             with open(fp, "w", encoding="utf-8") as f:
-                                f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')                            if "foreground" in fl or "background" in fl:
-                                
+                                f.write(f'<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"/>\n')
+
     icon_names = {
         "Exteraless": "ZetraGram", "Blueprint": "Neon Rose", "Red": "Nothing",
         "Nya": "Deep Cobalt", "Ayu": "Cyber Violet", "Quack": "Sunset",
