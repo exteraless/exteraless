@@ -6,9 +6,7 @@
 
 **Индивидуальный Android-клиент Telegram с глубокой кастомизацией, системой бейджей, режимом призрака и сохранёнными сообщениями.**
 
-[![Telegram](https://shields.io)](https://t.me)
-[![GitHub Release](https://shields.io)](https://github.com)
-[![Platform](https://shields.io)](https://github.com)
+**Telegram-канал:** `https://t.me` • **Релизы (APK):** `https://github.com`
 
 </div>
 
@@ -44,15 +42,16 @@
 
 ## Ссылки
 
-* **Канал:** [@ZetraGram](https://t.me)
-* **Исходный код:** [https://github.com](https://github.com)
+* **Telegram-канал:** `https://t.me`
+* **Исходный код:** `https://github.com`
+* **Скачать APK:** `https://github.com`
 
 ---
 
 ## Установка и сборка
 
 ### Готовый APK
-1. Перейдите в раздел **[Releases](https://github.com)** и скачайте актуальный `ZetraGram-arm64-v8a.apk`.
+1. Откройте раздел **Releases** (`https://github.com`) и скачайте актуальный `ZetraGram-arm64-v8a.apk`.
 2. Установите APK на Android (подпись постоянная — обновления ставятся поверх без потери данных).
 
 ### Сборка через GitHub Actions
@@ -63,14 +62,13 @@
 
 ## Благодарности
 
-* [exteraless](https://github.com)
-* [exteraGram](https://github.com)
-* [AyuGram](https://github.com)
-* [Cherrygram](https://github.com)
-* [Inugram](https://github.com)
-* [Nagram](https://github.com) / [NagramX](https://github.com)
-* [Nekogram](https://github.com)
-* [OctoGram](https://github.com)
+* **exteraless** — `https://github.com`
+* **exteraGram** — `https://github.com`
+* **AyuGram** — `https://github.com`
+* **Cherrygram** — `https://github.com`
+* **NagramX** — `https://github.com`
+* **Nekogram** — `https://github.com`
+* **OctoGram** — `https://github.com`
 
 ---
 
