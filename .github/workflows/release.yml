@@ -8,12 +8,28 @@ on:
       - '**.md'
       - '.github/**'
       - '!.github/workflows/release.yml'
+      - '!.github/scripts/**'
   workflow_dispatch:
     inputs:
       publish:
         description: 'Post the APK to the Telegram channel'
         type: boolean
         default: true
+      release_tag:
+        description: 'Optional tag (e.g. v13.4.6 or auto) for a full GitHub release'
+        type: string
+        required: false
+        default: ''
+      title:
+        description: 'Optional custom GitHub release title'
+        type: string
+        required: false
+        default: ''
+      notes:
+        description: 'Optional release changelog (overrides commit body)'
+        type: string
+        required: false
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -102,46 +118,49 @@ jobs:
           name: Release
           path: |
             TMessagesProj/build/outputs/apk/release/*.apk
-      - name: Collect changes since last CI
+      - name: Prepare release notes
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish) && !contains(github.event.head_commit.message, '[skip publish]') }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
-          CHANGELOG_FILE="$RUNNER_TEMP/ci-commits.txt"
-          : > "$CHANGELOG_FILE"
-          PREV_TAG=$(gh release list --limit 100 --json tagName,isPrerelease,publishedAt \
-            -q "[.[] | select(.isPrerelease and (.tagName | startswith(\"ci-\")) and .tagName != \"ci-$SHORT\")] | sort_by(.publishedAt) | reverse | .[0].tagName // empty")
-          if [ -n "$PREV_TAG" ]; then
-            gh api "repos/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${GITHUB_SHA}" \
-              --jq 'if (.status == "ahead" or .status == "diverged") then (.commits[] | .commit.message | split("\n")[0]) else empty end' \
-              > "$CHANGELOG_FILE" 2>/dev/null || : > "$CHANGELOG_FILE"
-          fi
-          if [ ! -s "$CHANGELOG_FILE" ]; then
-            jq -r '(.commits // []) | map(.message | split("\n")[0]) | .[]' "$GITHUB_EVENT_PATH" > "$CHANGELOG_FILE" 2>/dev/null || true
-          fi
-          echo "CI_COMMITS_FILE=$CHANGELOG_FILE" >> "$GITHUB_ENV"
-      - name: Publish GitHub pre-release
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: python3 .github/scripts/build_release_notes.py
+      - name: Publish GitHub release
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.publish) && !contains(github.event.head_commit.message, '[skip publish]') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
-          TAG="ci-$SHORT"
-          NOTES_FILE="$RUNNER_TEMP/ci-notes.txt"
-          if [ -n "$CI_COMMITS_FILE" ] && [ -s "$CI_COMMITS_FILE" ]; then
-            sed 's/^/• /' "$CI_COMMITS_FILE" > "$NOTES_FILE"
+          if [ "$CI_IS_PRERELEASE" = "true" ]; then
+            PRERELEASE_FLAGS=(--prerelease --latest=false)
           else
-            printf 'CI build %s\n' "$SHORT" > "$NOTES_FILE"
+            PRERELEASE_FLAGS=(--prerelease=false --latest)
           fi
-          gh release create "$TAG" TMessagesProj/build/outputs/apk/release/*.apk \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "exteraless CI $SHORT" --notes-file "$NOTES_FILE"
-          gh release list --limit 100 --json tagName,isPrerelease,createdAt \
-            -q '[.[] | select(.isPrerelease and (.tagName | startswith("ci-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
-            while read -r old; do
-              gh release delete "$old" --yes --cleanup-tag
-            done
+          if gh release view "$CI_RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$CI_RELEASE_TAG" \
+              --title "$CI_RELEASE_TITLE" \
+              --notes-file "$CI_GITHUB_BODY_FILE" \
+              "${PRERELEASE_FLAGS[@]}"
+            gh release upload "$CI_RELEASE_TAG" TMessagesProj/build/outputs/apk/release/*.apk --clobber
+          else
+            gh release create "$CI_RELEASE_TAG" TMessagesProj/build/outputs/apk/release/*.apk \
+              --target "$GITHUB_SHA" \
+              "${PRERELEASE_FLAGS[@]}" \
+              --title "$CI_RELEASE_TITLE" \
+              --notes-file "$CI_GITHUB_BODY_FILE"
+          fi
+          RELEASE_URL=$(gh release view "$CI_RELEASE_TAG" --json url -q .url 2>/dev/null || true)
+          if [ -n "$RELEASE_URL" ]; then
+            echo "CI_RELEASE_URL=$RELEASE_URL" >> "$GITHUB_ENV"
+          fi
+          if [ "$CI_IS_PRERELEASE" = "true" ]; then
+            gh release list --limit 100 --json tagName,isPrerelease,createdAt \
+              -q '[.[] | select(.isPrerelease and (.tagName | startswith("ci-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+              while read -r old; do
+                gh release delete "$old" --yes --cleanup-tag
+              done
+          fi
       - name: Send APK to Telegram
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish) && !contains(github.event.head_commit.message, '[skip publish]') }}
         env:

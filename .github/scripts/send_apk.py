@@ -2,6 +2,7 @@ import asyncio
 import glob
 import json
 import os
+import re
 
 from pyrogram import Client
 
@@ -33,6 +34,23 @@ def commits():
     return out
 
 
+def release_notes():
+    notes_file = os.environ.get("CI_RELEASE_NOTES_FILE")
+    if not notes_file or not os.path.isfile(notes_file):
+        return ""
+    try:
+        with open(notes_file, encoding="utf-8") as handle:
+            raw = handle.read().strip()
+    except Exception:
+        return ""
+    if not raw:
+        return ""
+    raw = raw.replace("\r\n", "\n").replace("\r", "\n")
+    raw = re.sub(r"(?m)^\s{0,3}#{1,6}\s*(.+)$", r"**\1**", raw)
+    raw = re.sub(r"(?m)^\s{0,3}[*-]\s+", "• ", raw)
+    return raw.strip()
+
+
 def head_subject():
     lines = (os.environ.get("COMMIT_MESSAGE") or "").strip().splitlines()
     return lines[0] if lines else "без описания"
@@ -49,14 +67,61 @@ def quote(entries, skipped):
     return "\n".join(body)
 
 
+def trim_notes(text, limit):
+    if len(text) <= limit:
+        return text
+    if limit <= 1:
+        return text[: max(0, limit)]
+    cut = text[: limit - 1].rstrip()
+    nl = cut.rfind("\n")
+    if nl >= limit // 2:
+        cut = cut[:nl].rstrip()
+    return cut + "…"
+
+
+def header_title():
+    is_prerelease = (os.environ.get("CI_IS_PRERELEASE") or "true").lower() != "false"
+    custom = (os.environ.get("CI_RELEASE_TITLE") or "").strip()
+    if not is_prerelease and custom:
+        return custom
+    return TITLE
+
+
 def caption():
     sha = (os.environ.get("COMMIT_SHA") or "")[:9]
-    tail = f"`{sha}`\n{os.environ.get('RUN_URL', '')}"
+    link = (os.environ.get("CI_RELEASE_URL") or "").strip() or (os.environ.get("RUN_URL") or "").strip()
+    tail = f"`{sha}`\n{link}" if link else f"`{sha}`"
+    header = f"**{header_title()}**"
+    notes = release_notes()
     entries = commits() or [head_subject()]
-    skipped = 0
 
+    if notes:
+        skipped = 0
+        while True:
+            parts = [header, notes]
+            block = quote(entries, skipped)
+            if block:
+                parts.append(block)
+            parts.append(tail)
+            text = "\n\n".join(parts)
+            if len(text) <= CAPTION_LIMIT:
+                return text
+            if entries:
+                entries = entries[1:]
+                skipped += 1
+            else:
+                break
+        budget = CAPTION_LIMIT - len(header) - len(tail) - 4
+        trimmed = trim_notes(notes, budget)
+        parts = [header]
+        if trimmed:
+            parts.append(trimmed)
+        parts.append(tail)
+        return "\n\n".join(parts)[:CAPTION_LIMIT]
+
+    skipped = 0
     while True:
-        parts = [f"**{TITLE}**"]
+        parts = [header]
         block = quote(entries, skipped)
         if block:
             parts.append(block)
@@ -101,4 +166,5 @@ def chat():
         return raw
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
