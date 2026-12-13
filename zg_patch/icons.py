@@ -60,7 +60,7 @@ def apply():
             d_path = os.path.join(res_dir, d)
             if not os.path.isdir(d_path):
                 continue
-            if "anydpi" in d:
+            if "anydpi-v26" in d:
                 for fn in os.listdir(d_path):
                     fl = fn.lower()
                     if any(s in fl for s in ("telegram", "classic", "ocean", "premium", "turbo", "night")):
