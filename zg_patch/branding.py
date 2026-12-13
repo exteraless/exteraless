@@ -88,7 +88,8 @@ public class ForkInfoActivity extends BaseNekoSettingsActivity {{
             }}
         }}
     }}
-        private class ListAdapter extends BaseListAdapter {{
+
+    private class ListAdapter extends BaseListAdapter {{
         public ListAdapter(Context context) {{ super(context); }}
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {{
@@ -121,7 +122,7 @@ public class ForkInfoActivity extends BaseNekoSettingsActivity {{
 
     short_sha = os.environ.get("GITHUB_SHA", "")[:7]
     if short_sha:
-        for gp in ("TMessagesProj/build.gradle", "build.gradle"):
+        for gp in ("TMessagesProj/build.gradle", "build.gradle", "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"):
             patch_file(gp, lambda s: re.sub(r'(GIT_HASH\s*[=:]\s*)"[^"]*"', rf'\1"{short_sha}"', s)
                                        .replace('buildConfigField "String", "GIT_HASH", "\\"\\""', f'buildConfigField "String", "GIT_HASH", "\\"{short_sha}\\""'))
 
@@ -134,28 +135,28 @@ public class ForkInfoActivity extends BaseNekoSettingsActivity {{
                 p = os.path.join(root, fn)
                 patch_file(p, lambda s: s.replace('exteraless/exteraless', 'rowwwex/ZetraGram')
                                          .replace('exteraless/ZetraGram', 'rowwwex/ZetraGram')
-                                         .replace('openByUserName("exteraless"', 'openByUserName("ZetraGram"')
+                                         .replace('@exteraless', '@ZetraGram')
                                          .replace('"exteraless"', '"ZetraGram"')
                                          .replace('"Exteraless"', '"ZetraGram"'))
             if "OpenExteraSettingsActivity" in fn:
                 def patch_prefs(s):
                     s = s.replace('private int appearanceRow;', 'private int appearanceRow;\n    private int profileCustRow;\n    private int sgThemesRow;\n    private int adminPanelRow;')
-                    s = s.replace('private int sourceRow;', 'private int sourceRow;\n    private int forkInfoRow;')
+                    s = s.replace('private int sourceRow;', 'private int sourceRow;\n    private int aboutHeaderRow;\n    private int forkInfoRow;')
                     s = s.replace('appearanceRow = addRow("appearance");', 'appearanceRow = addRow("appearance");\n        profileCustRow = addRow("zg_prof_cust");\n        sgThemesRow = addRow("sg_themes");\n        adminPanelRow = app.exteraless.settings.ForkInfoActivity.isOwnerAccount() ? addRow("zg_admin") : -1;')
-                    s = s.replace('sourceRow = addRow("source");', 'sourceRow = addRow("source");\n        linksDividerRow = addRow();\n        forkInfoRow = addRow("forkInfo");')
+                    s = s.replace('sourceRow = addRow("source");', 'sourceRow = addRow("source");\n        aboutHeaderRow = addRow("aboutHeader");\n        forkInfoRow = addRow("forkInfo");')
                     s = re.sub(r'\b(designHeaderRow|designerRow|designersRow|designStudioRow|iconsRow|designDividerRow)\s*=\s*addRow\([^)]*\);', r'\1 = -1;', s)
                     s = s.replace('if (position == generalRow) {', 'if (position == profileCustRow) {\n            presentFragment(new app.exteraless.settings.ZgProfileCustomizeActivity());\n        } else if (position == sgThemesRow) {\n            presentFragment(new org.telegram.ui.Components.exteraless.SpaceGramThemesActivity());\n        } else if (position == adminPanelRow) {\n            presentFragment(new app.exteraless.settings.ZgControlActivity());\n        } else if (position == forkInfoRow) {\n            presentFragment(new app.exteraless.settings.ForkInfoActivity());\n        } else if (position == generalRow) {', 1)
                     s = re.sub(r'(TextCell\s+cell\s*=\s*\(TextCell\)\s*holder\.itemView;\s*)if\s*\(\s*position\s*==\s*generalRow\s*\)\s*\{',
                                r'\1if (position == profileCustRow) {\n                        cell.setTextAndIcon("Кастомизация профиля", R.drawable.msg_openprofile, true);\n                    } else if (position == sgThemesRow) {\n                        cell.setTextAndIcon("Шрифты", R.drawable.msg_theme, true);\n                    } else if (position == adminPanelRow) {\n                        cell.setTextAndIcon("Админ-панель", R.drawable.msg_secret, true);\n                    } else if (position == forkInfoRow) {\n                        cell.setTextAndIcon("О форке", R.drawable.msg_info, false);\n                    } else if (position == generalRow) {', s, count=1)
-                    s = s.replace('return TYPE_SHADOW;', 'if (position == linksDividerRow) return TYPE_SHADOW;\n            return TYPE_SHADOW;')
+                    s = re.sub(r'(HeaderCell\s+cell\s*=\s*\(HeaderCell\)\s*holder\.itemView;\s*)',
+                               r'\1if (position == aboutHeaderRow) { cell.setText("О моде"); return; }\n                    ', s, count=1)
+                    s = s.replace('if (position == generalHeaderRow', 'if (position == generalHeaderRow || position == aboutHeaderRow')
                     return s
                 patch_file(os.path.join(root, fn), patch_prefs)
-            if "UpdaterActivity" in fn:
-                def patch_updater(s):
-                    s = s.replace('setTextAndValue(', 'setTextAndValue(')
-                    return re.sub(r'(changelogTextView\.setText\([^)]+\);)',
-                                  r'\1\n        app.exteraless.settings.ZgBadgeStore.bindChangelogView(changelogTextView);', s)
-                patch_file(os.path.join(root, fn), patch_updater)
+            if "Updater" in fn or "Update" in fn:
+                patch_file(os.path.join(root, fn),
+                           lambda s: re.sub(r'(changelogTextView\.setText\([^;]+\);)',
+                                            r'\1\n        app.exteraless.settings.ZgBadgeStore.bindChangelogView(changelogTextView);', s))
 
     for root, _, files in os.walk("TMessagesProj/src/main/res"):
         for fn in files:
