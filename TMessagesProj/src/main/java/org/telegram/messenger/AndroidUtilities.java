@@ -2050,7 +2050,35 @@ public class AndroidUtilities {
         if (pathString.endsWith(".attheme")) {
             return false;
         }
-        return pathString != null && pathString.toLowerCase().contains("/data/data/" + ApplicationLoader.applicationContext.getPackageName());
+        return InternalPathGuard.isPrivatePath(pathString, getAppDataRoots());
+    }
+
+    private static volatile List<String> appDataRoots;
+
+    private static List<String> getAppDataRoots() {
+        List<String> roots = appDataRoots;
+        if (roots != null) {
+            return roots;
+        }
+        ArrayList<String> result = new ArrayList<>();
+        String packageName = ApplicationLoader.applicationContext.getPackageName();
+        int userId = android.os.Process.myUid() / 100000;
+        result.add("/data/data/" + packageName);
+        result.add("/data/user/" + userId + "/" + packageName);
+        result.add("/data/user_de/" + userId + "/" + packageName);
+        try {
+            android.content.pm.ApplicationInfo info = ApplicationLoader.applicationContext.getApplicationInfo();
+            if (info.dataDir != null) {
+                result.add(info.dataDir);
+            }
+            if (Build.VERSION.SDK_INT >= 24 && info.deviceProtectedDataDir != null) {
+                result.add(info.deviceProtectedDataDir);
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        appDataRoots = result;
+        return result;
     }
 
     @SuppressLint("WrongConstant")
