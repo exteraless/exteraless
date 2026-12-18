@@ -11866,7 +11866,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         floatingButtonHidden = hide;
         if (byScroll) {
-            mainTabsHiddenByScroll = MainTabsLayout.isBottomNavigationFloating() && hideByScroll;
+            // MD3-панель, как и плавающая, уезжает вниз при прокрутке списка чатов и возвращается при прокрутке вверх.
+            mainTabsHiddenByScroll = hideByScroll
+                    && (MainTabsLayout.isBottomNavigationFloating()
+                        || app.exteraless.appearance.MainTabsUiHelper.isMaterial3NavigationBar());
         }
         updateFloatingButtonVisibility(true);
         checkUi_mainTabsVisible();
