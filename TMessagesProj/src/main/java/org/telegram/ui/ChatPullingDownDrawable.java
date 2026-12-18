@@ -682,6 +682,8 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         return getNextUnreadDialog(currentDialogId, folderId, filterId, true, null);
     }
 
+    private static final int ARCHIVE_FOLDER_ID = 1;
+
     public static TLRPC.Dialog getNextUnreadDialog(long currentDialogId, int folderId, int filterId, boolean searchNext, int[] params) {
         MessagesController messagesController = AccountInstance.getInstance(UserConfig.selectedAccount).getMessagesController();
         if (params != null) {
@@ -705,7 +707,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         for (int i = 0; i < dialogs.size(); i++) {
             TLRPC.Dialog dialog = dialogs.get(i);
             TLRPC.Chat chat = messagesController.getChat(-dialog.id);
-            if (chat != null && dialog.id != currentDialogId && dialog.unread_count > 0 && DialogObject.isChannel(dialog) && !chat.megagroup && !messagesController.isPromoDialog(dialog.id, false)) {
+            if (chat != null && dialog.id != currentDialogId && dialog.unread_count > 0 && DialogObject.isChannel(dialog) && !chat.megagroup && !messagesController.isPromoDialog(dialog.id, false) && !isArchivedDialog(dialog, folderId)) {
                 String reason = messagesController.getRestrictionReason(chat.restriction_reason);
                 if (reason == null) {
                     return dialog;
@@ -731,7 +733,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
 
             for (int i = 0; i < messagesController.dialogsByFolder.size(); i++) {
                 int newFolderId = messagesController.dialogsByFolder.keyAt(i);
-                if (folderId != newFolderId) {
+                if (folderId != newFolderId && newFolderId != ARCHIVE_FOLDER_ID) {
                     TLRPC.Dialog dialog = getNextUnreadDialog(currentDialogId, newFolderId, 0, false, params);
                     if (dialog != null) {
                         if (params != null) {
@@ -744,6 +746,11 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         }
 
         return null;
+    }
+
+    /** Archived chats stay hidden from quick swipe unless the current list is the archive itself. */
+    private static boolean isArchivedDialog(TLRPC.Dialog dialog, int folderId) {
+        return folderId != ARCHIVE_FOLDER_ID && dialog.folder_id == ARCHIVE_FOLDER_ID;
     }
 
     private TLRPC.TL_forumTopic getNextUnreadTopic(long currentDialogId) {
