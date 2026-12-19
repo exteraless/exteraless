@@ -160,6 +160,7 @@ def classpath(tmp_path_factory):
 @pytest.mark.parametrize('scenario', [
     'cached_album',
     'downloads_missing_photo',
+    'public_storage_path_changes',
     'failed_download',
     'unrelated_failure_waits',
     'timeout_finishes',

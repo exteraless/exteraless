@@ -30,6 +30,9 @@ public final class AlbumAiRequestTest {
             case "downloads_missing_photo":
                 downloadsMissingPhoto();
                 break;
+            case "public_storage_path_changes":
+                publicStoragePathChanges();
+                break;
             case "failed_download":
                 failedDownload();
                 break;
@@ -111,8 +114,24 @@ public final class AlbumAiRequestTest {
         check(result.calls == 1, "no duplicate callback");
     }
 
-    private static void failedDownload() throws Exception {
+    private static void publicStoragePathChanges() throws Exception {
         reset();
+        MessageObject first = photo("one.jpg", "Public caption", false);
+        Result result = new Result();
+        new AlbumAiRequest(0, album(first), result).start();
+
+        check(result.calls == 0, "waits for the photo");
+        File publicFile = new File(dir, "public-one.jpg");
+        write(publicFile);
+        NotificationCenter.instance.post(NotificationCenter.fileLoaded, "one.jpg", publicFile);
+
+        check(result.calls == 1, "callback after download to public storage");
+        check(result.paths.size() == 1, "photo attached from its resolved path");
+        check(result.paths.get(0).equals(publicFile.getAbsolutePath()), "public storage path");
+        contains(result.prompt, "- Photo 1 caption: Public caption");
+    }
+
+    private static void failedDownload() throws Exception {        reset();
         MessageObject first = photo("one.jpg", "Only caption", false);
         Result result = new Result();
         new AlbumAiRequest(0, album(first), result).start();

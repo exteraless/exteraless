@@ -29,18 +29,19 @@ public final class AlbumAiRequest implements NotificationCenter.NotificationCent
         final MessageObject message;
         final AlbumAi.Kind kind;
         final String caption;
-        final File file;
+        final TLRPC.PhotoSize size;
         final ImageLocation location;
         final String fileName;
+        File resolvedFile;
         boolean pending;
         boolean failed;
 
-        Media(MessageObject message, AlbumAi.Kind kind, String caption, File file,
+        Media(MessageObject message, AlbumAi.Kind kind, String caption, TLRPC.PhotoSize size,
               ImageLocation location, String fileName) {
             this.message = message;
             this.kind = kind;
             this.caption = caption;
-            this.file = file;
+            this.size = size;
             this.location = location;
             this.fileName = fileName;
         }
@@ -60,7 +61,6 @@ public final class AlbumAiRequest implements NotificationCenter.NotificationCent
         if (album == null) {
             return;
         }
-        final FileLoader loader = FileLoader.getInstance(currentAccount);
         for (MessageObject message : album) {
             if (message == null) {
                 continue;
@@ -68,19 +68,18 @@ public final class AlbumAiRequest implements NotificationCenter.NotificationCent
             final AlbumAi.Kind kind = message.isPhoto() ? AlbumAi.Kind.PHOTO
                     : message.isVideo() ? AlbumAi.Kind.VIDEO : AlbumAi.Kind.MEDIA;
             final String caption = captionOf(message);
-            File file = null;
+            TLRPC.PhotoSize size = null;
             ImageLocation location = null;
             String fileName = null;
             if (kind == AlbumAi.Kind.PHOTO) {
-                final TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(
+                size = FileLoader.getClosestPhotoSizeWithSize(
                         message.photoThumbs, AndroidUtilities.getPhotoSize());
                 if (size != null && size.location != null) {
-                    file = loader.getPathToAttach(size, false);
                     location = ImageLocation.getForObject(size, message.photoThumbsObject);
                     fileName = FileLoader.getAttachFileName(size);
                 }
             }
-            media.add(new Media(message, kind, caption, file, location, fileName));
+            media.add(new Media(message, kind, caption, size, location, fileName));
         }
     }
 
@@ -90,10 +89,11 @@ public final class AlbumAiRequest implements NotificationCenter.NotificationCent
         }
         started = true;
         for (Media item : media) {
-            if (item.kind != AlbumAi.Kind.PHOTO || item.file == null || item.location == null) {
+            if (item.kind != AlbumAi.Kind.PHOTO || item.size == null || item.location == null) {
                 continue;
             }
-            if (item.file.exists() && item.file.length() > 0) {
+            final File file = fileOf(item);
+            if (file != null && file.exists() && file.length() > 0) {
                 continue;
             }
             item.pending = true;
@@ -133,7 +133,17 @@ public final class AlbumAiRequest implements NotificationCenter.NotificationCent
         if (finished || cancelled) {
             return;
         }
-        if (id == NotificationCenter.fileLoadFailed && args.length > 0 && args[0] instanceof String) {
+        if (id == NotificationCenter.fileLoaded && args.length > 1 && args[1] instanceof File) {
+            final String name = args[0] instanceof String ? (String) args[0] : null;
+            final File finalFile = (File) args[1];
+            for (Media item : media) {
+                if (item.pending && finalFile != null
+                        && (name == null || name.equals(item.fileName))) {
+                    item.resolvedFile = finalFile;
+                }
+            }
+        } else if (id == NotificationCenter.fileLoadFailed && args.length > 0
+                && args[0] instanceof String) {
             final String name = (String) args[0];
             for (Media item : media) {
                 if (item.pending && name.equals(item.fileName)) {
@@ -149,7 +159,8 @@ public final class AlbumAiRequest implements NotificationCenter.NotificationCent
             if (!item.pending || item.failed) {
                 continue;
             }
-            if (item.file != null && item.file.exists() && item.file.length() > 0) {
+            final File file = fileOf(item);
+            if (file != null && file.exists() && file.length() > 0) {
                 continue;
             }
             return true;
@@ -178,16 +189,27 @@ public final class AlbumAiRequest implements NotificationCenter.NotificationCent
         final ArrayList<AlbumAi.Item> items = new ArrayList<>(media.size());
         final ArrayList<String> imagePaths = new ArrayList<>();
         for (Media item : media) {
+            final File file = fileOf(item);
             final boolean attached = item.kind == AlbumAi.Kind.PHOTO
-                    && item.file != null && item.file.exists() && item.file.length() > 0;
+                    && file != null && file.exists() && file.length() > 0;
             if (attached) {
-                imagePaths.add(item.file.getAbsolutePath());
+                imagePaths.add(file.getAbsolutePath());
             }
             items.add(new AlbumAi.Item(item.kind, attached, item.caption));
         }
         if (callback != null) {
             callback.onReady(AlbumAi.buildPrompt(items), imagePaths);
         }
+    }
+
+    private File fileOf(Media item) {
+        if (item.resolvedFile != null) {
+            return item.resolvedFile;
+        }
+        if (item.kind != AlbumAi.Kind.PHOTO || item.size == null) {
+            return null;
+        }
+        return FileLoader.getInstance(currentAccount).getPathToAttach(item.size, false);
     }
 
     private static String captionOf(MessageObject message) {
