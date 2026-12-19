@@ -698,6 +698,14 @@
             </intent-filter>
         </receiver> -->
 
+        <!-- The HTTPS request of the default DNS bootstrap (DnsOverHttpsService): the platform TLS stack initializes
+             in this process, so a native crash of that initialization kills only `:dns`; the client sees the binder
+             die and falls back to the system DNS. -->
+        <service
+            android:name="org.telegram.tgnet.DnsOverHttpsService"
+            android:process=":dns"
+            android:exported="false" />
+
         <!-- The widget engine (HTML widgets' code): no permissions, files or network; one process for every widget. -->
         <service
             android:name="org.telegram.utils.twidget.WidgetEngineService"

@@ -59,17 +59,13 @@ import org.telegram.utils.proxy.ProxySettings;
 import org.telegram.ui.Components.VideoPlayer;
 import org.telegram.ui.LoginActivity;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.InputStream;
 import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
-import java.net.SocketTimeoutException;
-import java.net.URL;
-import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -85,8 +81,6 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import javax.net.ssl.SSLException;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.ErrorDatabase;
@@ -139,6 +133,12 @@ public class ConnectionsManager extends BaseController {
     public final static byte USE_IPV4_IPV6_RANDOM = 2;
 
     private static long lastDnsRequestTime;
+
+    // The HTTPS requests of the default DNS bootstrap go through DnsOverHttpsClient: the platform TLS stack
+    // initializes in the `:dns` helper process, so a native crash there cannot kill the client.
+    private static final String DNS_USER_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 10_0 like Mac OS X) AppleWebKit/602.1.38 (KHTML, like Gecko) Version/10.0 Mobile/14A5297c Safari/602.1";
+    private static final int DNS_CONNECT_TIMEOUT = 5000;
+    private static final int DNS_READ_TIMEOUT = 5000;
 
     public final static int DEFAULT_DATACENTER_ID = Integer.MAX_VALUE;
 
@@ -1062,6 +1062,13 @@ public class ConnectionsManager extends BaseController {
                     return;
                 }
 
+                if (DnsOverHttpsClient.isBlocked()) {
+                    if (BuildVars.LOGS_ENABLED) {
+                        FileLog.d("skip dns-over-https tasks: the dns helper crashed recently, using system dns");
+                    }
+                    return;
+                }
+
                 if (second == 2) {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("start mozilla txt task");
@@ -1375,61 +1382,28 @@ public class ConnectionsManager extends BaseController {
             if (NekoConfig.dnsType.Int() != NekoConfig.DNS_TYPE_DEFAULT) {
                 return dnsFactoryLookup();
             }
-            ByteArrayOutputStream outbuf = null;
-            InputStream httpConnectionStream = null;
             try {
-                URL downloadUrl = new URL("https://www.google.com/resolve?name=" + currentHostName + "&type=A");
-                URLConnection httpConnection = downloadUrl.openConnection();
-                httpConnection.addRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 10_0 like Mac OS X) AppleWebKit/602.1.38 (KHTML, like Gecko) Version/10.0 Mobile/14A5297c Safari/602.1");
-                httpConnection.addRequestProperty("Host", "dns.google.com");
-                httpConnection.setConnectTimeout(1000);
-                httpConnection.setReadTimeout(2000);
-                httpConnection.connect();
-                httpConnectionStream = httpConnection.getInputStream();
-
-                outbuf = new ByteArrayOutputStream();
-
-                byte[] data = new byte[1024 * 32];
-                while (true) {
-                    int read = httpConnectionStream.read(data);
-                    if (read > 0) {
-                        outbuf.write(data, 0, read);
-                    } else if (read == -1) {
-                        break;
-                    } else {
-                        break;
-                    }
-                }
-
-                JSONObject jsonObject = new JSONObject(new String(outbuf.toByteArray()));
-                if (jsonObject.has("Answer")) {
-                    JSONArray array = jsonObject.getJSONArray("Answer");
-                    int len = array.length();
-                    if (len > 0) {
-                        ArrayList<String> addresses = new ArrayList<>(len);
-                        for (int a = 0; a < len; a++) {
-                            addresses.add(array.getJSONObject(a).getString("data"));
+                DnsOverHttpsClient.Response response = DnsOverHttpsClient.fetch(
+                        "https://www.google.com/resolve?name=" + currentHostName + "&type=A",
+                        DNS_USER_AGENT, null, "dns.google.com", 1000, 2000);
+                if (response.isSuccess()) {
+                    JSONObject jsonObject = new JSONObject(new String(response.body, StandardCharsets.UTF_8));
+                    if (jsonObject.has("Answer")) {
+                        JSONArray array = jsonObject.getJSONArray("Answer");
+                        int len = array.length();
+                        if (len > 0) {
+                            ArrayList<String> addresses = new ArrayList<>(len);
+                            for (int a = 0; a < len; a++) {
+                                addresses.add(array.getJSONObject(a).getString("data"));
+                            }
+                            return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
                         }
-                        return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
                     }
+                } else if (BuildVars.LOGS_ENABLED) {
+                    FileLog.d("google dns resolve failed: " + response.error);
                 }
             } catch (Throwable e) {
                 FileLog.e(e, false);
-            } finally {
-                try {
-                    if (httpConnectionStream != null) {
-                        httpConnectionStream.close();
-                    }
-                } catch (Throwable e) {
-                    FileLog.e(e, false);
-                }
-                try {
-                    if (outbuf != null) {
-                        outbuf.close();
-                    }
-                } catch (Exception ignore) {
-
-                }
             }
             try {
                 InetAddress address = InetAddress.getByName(currentHostName);
@@ -1459,6 +1433,43 @@ public class ConnectionsManager extends BaseController {
         }
     }
 
+    /**
+     * Decodes the TXT answers of a dns.google.com / mozilla.cloudflare-dns.com JSON response into the DNS config
+     * buffer: the answers are joined and Base64-decoded as the native side expects.
+     */
+    private static NativeByteBuffer parseDnsAnswers(byte[] responseBody) throws Exception {
+        JSONObject jsonObject = new JSONObject(new String(responseBody, StandardCharsets.UTF_8));
+        JSONArray array = jsonObject.getJSONArray("Answer");
+        int len = array.length();
+        ArrayList<String> arrayList = new ArrayList<>(len);
+        for (int a = 0; a < len; a++) {
+            JSONObject object = array.getJSONObject(a);
+            int type = object.getInt("type");
+            if (type != 16) {
+                continue;
+            }
+            arrayList.add(object.getString("data"));
+        }
+        Collections.sort(arrayList, (o1, o2) -> {
+            int l1 = o1.length();
+            int l2 = o2.length();
+            if (l1 > l2) {
+                return -1;
+            } else if (l1 < l2) {
+                return 1;
+            }
+            return 0;
+        });
+        StringBuilder builder = new StringBuilder();
+        for (int a = 0; a < arrayList.size(); a++) {
+            builder.append(arrayList.get(a).replace("\"", ""));
+        }
+        byte[] bytes = Base64.decode(builder.toString(), Base64.DEFAULT);
+        NativeByteBuffer buffer = new NativeByteBuffer(bytes.length);
+        buffer.writeBytes(bytes);
+        return buffer;
+    }
+
     private static class GoogleDnsLoadTask extends AsyncTask<Void, Void, NativeByteBuffer> {
 
         private int currentAccount;
@@ -1470,8 +1481,6 @@ public class ConnectionsManager extends BaseController {
         }
 
         protected NativeByteBuffer doInBackground(Void... voids) {
-            ByteArrayOutputStream outbuf = null;
-            InputStream httpConnectionStream = null;
             try {
                 String domain = native_isTestBackend(currentAccount) != 0 ? "tapv3.stel.com" : AccountInstance.getInstance(currentAccount).getMessagesController().dcDomainName;
                 int len = Utilities.random.nextInt(116) + 13;
@@ -1481,79 +1490,19 @@ public class ConnectionsManager extends BaseController {
                 for (int a = 0; a < len; a++) {
                     padding.append(characters.charAt(Utilities.random.nextInt(characters.length())));
                 }
-                URL downloadUrl = new URL("https://dns.google.com/resolve?name=" + domain + "&type=ANY&random_padding=" + padding);
-                URLConnection httpConnection = downloadUrl.openConnection();
-                httpConnection.addRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 10_0 like Mac OS X) AppleWebKit/602.1.38 (KHTML, like Gecko) Version/10.0 Mobile/14A5297c Safari/602.1");
-                httpConnection.setConnectTimeout(5000);
-                httpConnection.setReadTimeout(5000);
-                httpConnection.connect();
-                httpConnectionStream = httpConnection.getInputStream();
-                responseDate = (int) (httpConnection.getDate() / 1000);
-
-                outbuf = new ByteArrayOutputStream();
-
-                byte[] data = new byte[1024 * 32];
-                while (true) {
-                    if (isCancelled()) {
-                        break;
+                DnsOverHttpsClient.Response response = DnsOverHttpsClient.fetch(
+                        "https://dns.google.com/resolve?name=" + domain + "&type=ANY&random_padding=" + padding,
+                        DNS_USER_AGENT, null, null, DNS_CONNECT_TIMEOUT, DNS_READ_TIMEOUT);
+                if (!response.isSuccess()) {
+                    if (BuildVars.LOGS_ENABLED) {
+                        FileLog.d("google dns request failed: " + response.error);
                     }
-                    int read = httpConnectionStream.read(data);
-                    if (read > 0) {
-                        outbuf.write(data, 0, read);
-                    } else if (read == -1) {
-                        break;
-                    } else {
-                        break;
-                    }
+                    return null;
                 }
-
-                JSONObject jsonObject = new JSONObject(new String(outbuf.toByteArray()));
-                JSONArray array = jsonObject.getJSONArray("Answer");
-                len = array.length();
-                ArrayList<String> arrayList = new ArrayList<>(len);
-                for (int a = 0; a < len; a++) {
-                    JSONObject object = array.getJSONObject(a);
-                    int type = object.getInt("type");
-                    if (type != 16) {
-                        continue;
-                    }
-                    arrayList.add(object.getString("data"));
-                }
-                Collections.sort(arrayList, (o1, o2) -> {
-                    int l1 = o1.length();
-                    int l2 = o2.length();
-                    if (l1 > l2) {
-                        return -1;
-                    } else if (l1 < l2) {
-                        return 1;
-                    }
-                    return 0;
-                });
-                StringBuilder builder = new StringBuilder();
-                for (int a = 0; a < arrayList.size(); a++) {
-                    builder.append(arrayList.get(a).replace("\"", ""));
-                }
-                byte[] bytes = Base64.decode(builder.toString(), Base64.DEFAULT);
-                NativeByteBuffer buffer = new NativeByteBuffer(bytes.length);
-                buffer.writeBytes(bytes);
-                return buffer;
+                responseDate = (int) response.date;
+                return parseDnsAnswers(response.body);
             } catch (Throwable e) {
-                FileLog.e(e, !(e instanceof SocketTimeoutException || e instanceof SSLException));
-            } finally {
-                try {
-                    if (httpConnectionStream != null) {
-                        httpConnectionStream.close();
-                    }
-                } catch (Throwable e) {
-                    FileLog.e(e);
-                }
-                try {
-                    if (outbuf != null) {
-                        outbuf.close();
-                    }
-                } catch (Exception ignore) {
-
-                }
+                FileLog.e(e);
             }
             return null;
         }
@@ -1565,6 +1514,11 @@ public class ConnectionsManager extends BaseController {
                 currentTask = null;
                 if (result != null) {
                     native_applyDnsConfig(currentAccount, result.address, AccountInstance.getInstance(currentAccount).getUserConfig().getClientPhone(), responseDate);
+                } else if (DnsOverHttpsClient.isBlocked()) {
+                    if (BuildVars.LOGS_ENABLED) {
+                        FileLog.d("failed to get google result");
+                        FileLog.d("skip mozilla task: the dns helper crashed recently, using system dns");
+                    }
                 } else {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("failed to get google result");
@@ -1590,8 +1544,6 @@ public class ConnectionsManager extends BaseController {
         }
 
         protected NativeByteBuffer doInBackground(Void... voids) {
-            ByteArrayOutputStream outbuf = null;
-            InputStream httpConnectionStream = null;
             try {
                 String domain = native_isTestBackend(currentAccount) != 0 ? "tapv3.stel.com" : AccountInstance.getInstance(currentAccount).getMessagesController().dcDomainName;
                 int len = Utilities.random.nextInt(116) + 13;
@@ -1601,80 +1553,19 @@ public class ConnectionsManager extends BaseController {
                 for (int a = 0; a < len; a++) {
                     padding.append(characters.charAt(Utilities.random.nextInt(characters.length())));
                 }
-                URL downloadUrl = new URL("https://mozilla.cloudflare-dns.com/dns-query?name=" + domain + "&type=TXT&random_padding=" + padding);
-                URLConnection httpConnection = downloadUrl.openConnection();
-                httpConnection.addRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 10_0 like Mac OS X) AppleWebKit/602.1.38 (KHTML, like Gecko) Version/10.0 Mobile/14A5297c Safari/602.1");
-                httpConnection.addRequestProperty("accept", "application/dns-json");
-                httpConnection.setConnectTimeout(5000);
-                httpConnection.setReadTimeout(5000);
-                httpConnection.connect();
-                httpConnectionStream = httpConnection.getInputStream();
-                responseDate = (int) (httpConnection.getDate() / 1000);
-
-                outbuf = new ByteArrayOutputStream();
-
-                byte[] data = new byte[1024 * 32];
-                while (true) {
-                    if (isCancelled()) {
-                        break;
+                DnsOverHttpsClient.Response response = DnsOverHttpsClient.fetch(
+                        "https://mozilla.cloudflare-dns.com/dns-query?name=" + domain + "&type=TXT&random_padding=" + padding,
+                        DNS_USER_AGENT, "application/dns-json", null, DNS_CONNECT_TIMEOUT, DNS_READ_TIMEOUT);
+                if (!response.isSuccess()) {
+                    if (BuildVars.LOGS_ENABLED) {
+                        FileLog.d("mozilla dns request failed: " + response.error);
                     }
-                    int read = httpConnectionStream.read(data);
-                    if (read > 0) {
-                        outbuf.write(data, 0, read);
-                    } else if (read == -1) {
-                        break;
-                    } else {
-                        break;
-                    }
+                    return null;
                 }
-
-                JSONObject jsonObject = new JSONObject(new String(outbuf.toByteArray()));
-                JSONArray array = jsonObject.getJSONArray("Answer");
-                len = array.length();
-                ArrayList<String> arrayList = new ArrayList<>(len);
-                for (int a = 0; a < len; a++) {
-                    JSONObject object = array.getJSONObject(a);
-                    int type = object.getInt("type");
-                    if (type != 16) {
-                        continue;
-                    }
-                    arrayList.add(object.getString("data"));
-                }
-                Collections.sort(arrayList, (o1, o2) -> {
-                    int l1 = o1.length();
-                    int l2 = o2.length();
-                    if (l1 > l2) {
-                        return -1;
-                    } else if (l1 < l2) {
-                        return 1;
-                    }
-                    return 0;
-                });
-                StringBuilder builder = new StringBuilder();
-                for (int a = 0; a < arrayList.size(); a++) {
-                    builder.append(arrayList.get(a).replace("\"", ""));
-                }
-                byte[] bytes = Base64.decode(builder.toString(), Base64.DEFAULT);
-                NativeByteBuffer buffer = new NativeByteBuffer(bytes.length);
-                buffer.writeBytes(bytes);
-                return buffer;
+                responseDate = (int) response.date;
+                return parseDnsAnswers(response.body);
             } catch (Throwable e) {
                 FileLog.e(e, false);
-            } finally {
-                try {
-                    if (httpConnectionStream != null) {
-                        httpConnectionStream.close();
-                    }
-                } catch (Throwable e) {
-                    FileLog.e(e);
-                }
-                try {
-                    if (outbuf != null) {
-                        outbuf.close();
-                    }
-                } catch (Exception ignore) {
-
-                }
             }
             return null;
         }
@@ -1741,10 +1632,14 @@ public class ConnectionsManager extends BaseController {
                     native_applyDnsConfig(currentAccount, result.address, AccountInstance.getInstance(currentAccount).getUserConfig().getClientPhone(), responseDate);
                 } else {
                     FileLog.d("failed to get custom dns txt result");
-                    FileLog.d("start google task");
-                    GoogleDnsLoadTask task = new GoogleDnsLoadTask(currentAccount);
-                    task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
-                    currentTask = task;
+                    if (DnsOverHttpsClient.isBlocked()) {
+                        FileLog.d("skip google task: the dns helper crashed recently, using system dns");
+                    } else {
+                        FileLog.d("start google task");
+                        GoogleDnsLoadTask task = new GoogleDnsLoadTask(currentAccount);
+                        task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
+                        currentTask = task;
+                    }
                 }
             });
         }

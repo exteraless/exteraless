@@ -427,6 +427,12 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             auxiliaryProcess = true;
             return;
         }
+        // The DNS-over-HTTPS helper (DnsOverHttpsService) does one HTTPS request for the client: the platform TLS
+        // stack initializes there, so a native crash of that initialization kills only this process.
+        if (org.telegram.tgnet.DnsOverHttpsService.isLookupProcess()) {
+            auxiliaryProcess = true;
+            return;
+        }
         if (isRestartHelperProcess()) {
             auxiliaryProcess = true;
             return;
