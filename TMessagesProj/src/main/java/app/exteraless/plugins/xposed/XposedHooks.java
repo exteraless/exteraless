@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import app.exteraless.plugins.PluginsConstants;
 import app.exteraless.plugins.PluginsController;
 import app.exteraless.plugins.PluginsWatchdog;
+import app.exteraless.plugins.WebViewWarmup;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 
@@ -146,6 +147,7 @@ public final class XposedHooks {
                         .putBoolean(PluginsConstants.KEY_NATIVE_HOOKS_PENDING, true)
                         .commit();
             }
+            WebViewWarmup.ensureBeforeHooks();
             try {
                 if (!XposedBridge.disableHiddenApiRestrictions()) {
                     // Не фатально: для методов самого приложения restrictions не мешают.
