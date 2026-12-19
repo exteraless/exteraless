@@ -505,6 +505,7 @@ public class ChatActivity extends BaseFragment implements
     // chat click menu buttons
     private final static int nkbtn_detail = 2012;
     private final static int oebtn_ask_ai = 2040;
+    private app.exteraless.ai.AlbumAiRequest albumAiRequest;
 
     private static String getMessageContent(MessageObject message) {
         if (message == null || message.messageOwner == null) {
@@ -3863,6 +3864,10 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        if (albumAiRequest != null) {
+            albumAiRequest.cancel();
+            albumAiRequest = null;
+        }
         app.exteraless.plugins.menus.MenuInjector.releaseMessageMenu(this);
         app.exteraless.plugins.PluginViewProxies.release(fragmentView);
         AndroidUtilities.cancelRunOnUIThread(addToChatsOfferEnd); // [NEWS-ADD-CHATS]
@@ -14415,6 +14420,65 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         return groupedMessages;
+    }
+
+    private boolean canAskAiAbout(MessageObject message) {
+        if (message == null) {
+            return false;
+        }
+        if (!TextUtils.isEmpty(getMessageContent(message))) {
+            return true;
+        }
+        MessageObject.GroupedMessages group = getValidGroupedMessage(message);
+        if (group != null) {
+            for (int a = 0; a < group.messages.size(); a++) {
+                MessageObject part = group.messages.get(a);
+                if (part != null && part.isPhoto()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void askAiAbout(MessageObject target) {
+        if (albumAiRequest != null) {
+            albumAiRequest.cancel();
+            albumAiRequest = null;
+        }
+        if (target == null) {
+            return;
+        }
+        MessageObject.GroupedMessages group = getValidGroupedMessage(target);
+        if (group != null) {
+            ArrayList<MessageObject> album = new ArrayList<>(group.messages);
+            Collections.sort(album, (a, b) -> Integer.compare(a.getId(), b.getId()));
+            albumAiRequest = new app.exteraless.ai.AlbumAiRequest(currentAccount, album,
+                    (prompt, imagePaths) -> {
+                        albumAiRequest = null;
+                        if (!isPaused) {
+                            showAskAi(prompt, imagePaths);
+                        }
+                    });
+            albumAiRequest.start();
+            return;
+        }
+        String content = getMessageContent(target);
+        if (!TextUtils.isEmpty(content)) {
+            showAskAi(content, null);
+        }
+    }
+
+    private void showAskAi(String prompt, List<String> imagePaths) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        app.exteraless.ai.ui.AiResponseSheet.show(getParentActivity(), themeDelegate,
+                prompt, chatActivityEnterView != null && !isFeedSearch(), text -> {
+                    if (chatActivityEnterView != null) {
+                        chatActivityEnterView.setFieldText(text);
+                    }
+                }, imagePaths);
     }
 
     public void jumpToDate(int date) {
@@ -37411,16 +37475,7 @@ public class ChatActivity extends BaseFragment implements
         }
         // exteraless plugins: id пунктов плагинов живут в своём диапазоне (MenuInjector).
         if (option == oebtn_ask_ai) {
-            MessageObject target = selectedObject;
-            String content = getMessageContent(target);
-            if (!TextUtils.isEmpty(content)) {
-                app.exteraless.ai.ui.AiResponseSheet.show(getParentActivity(), themeDelegate,
-                        content, chatActivityEnterView != null && !isFeedSearch(), text -> {
-                            if (chatActivityEnterView != null) {
-                                chatActivityEnterView.setFieldText(text);
-                            }
-                        });
-            }
+            askAiAbout(selectedObject);
             closeMenu();
             return;
         }
@@ -52810,7 +52865,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (app.exteraless.ai.AiController.canUseAI()
-                && !TextUtils.isEmpty(getMessageContent(message))) {
+                && canAskAiAbout(message)) {
             items.add(LocaleController.getString(R.string.OEAiAsk));
             options.add(oebtn_ask_ai);
             icons.add(R.drawable.msg_discussion);

@@ -35,6 +35,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RadialProgressView;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,6 +43,7 @@ import java.util.regex.Pattern;
 import app.exteraless.ai.AiConfig;
 import app.exteraless.appearance.M3CircularProgress;
 import app.exteraless.ai.AiController;
+import app.exteraless.ai.data.ImagePart;
 import app.exteraless.ai.data.Message;
 import app.exteraless.ai.data.Role;
 import app.exteraless.ai.network.Client;
@@ -65,6 +67,7 @@ public class AiResponseSheet extends BottomSheet {
     private final String requestId = UUID.randomUUID().toString();
     private final Client client;
     private final String prompt;
+    private final List<String> imagePaths;
     private final boolean allowInsert;
     private final Utilities.Callback<String> onInsert;
     private final Utilities.Callback<String> onComplete;
@@ -108,6 +111,14 @@ public class AiResponseSheet extends BottomSheet {
         show(context, resourcesProvider, prompt, allowInsert, onInsert, null, true);
     }
 
+    /** Shows the sheet with local images attached to the user's message. */
+    public static void show(Context context, Theme.ResourcesProvider resourcesProvider,
+                            String prompt, boolean allowInsert,
+                            Utilities.Callback<String> onInsert, List<String> imagePaths) {
+        show(context, resourcesProvider, prompt, allowInsert, onInsert, null, true,
+                null, null, null, imagePaths);
+    }
+
     public static void show(Context context, Theme.ResourcesProvider resourcesProvider,
                             String prompt, boolean allowInsert,
                             Utilities.Callback<String> onInsert, Role role, boolean useHistory) {
@@ -128,6 +139,15 @@ public class AiResponseSheet extends BottomSheet {
                             Utilities.Callback<String> onInsert, Role role, boolean useHistory,
                             String cachedAnswer, Utilities.Callback<String> onComplete,
                             Client clientOverride) {
+        show(context, resourcesProvider, prompt, allowInsert, onInsert, role, useHistory,
+                cachedAnswer, onComplete, clientOverride, null);
+    }
+
+    private static void show(Context context, Theme.ResourcesProvider resourcesProvider,
+                             String prompt, boolean allowInsert,
+                             Utilities.Callback<String> onInsert, Role role, boolean useHistory,
+                             String cachedAnswer, Utilities.Callback<String> onComplete,
+                             Client clientOverride, List<String> imagePaths) {
         if (context == null || TextUtils.isEmpty(prompt)) {
             return;
         }
@@ -137,16 +157,17 @@ public class AiResponseSheet extends BottomSheet {
             return;
         }
         new AiResponseSheet(context, resourcesProvider, prompt, allowInsert, onInsert,
-                role, useHistory, cachedAnswer, onComplete, clientOverride).show();
+                role, useHistory, cachedAnswer, onComplete, clientOverride, imagePaths).show();
     }
 
     private AiResponseSheet(Context context, Theme.ResourcesProvider resourcesProvider,
                             String prompt, boolean allowInsert,
                             Utilities.Callback<String> onInsert, Role role, boolean useHistory,
                             String cachedAnswer, Utilities.Callback<String> onComplete,
-                            Client clientOverride) {
+                            Client clientOverride, List<String> imagePaths) {
         super(context, false, resourcesProvider);
         this.prompt = prompt;
+        this.imagePaths = imagePaths;
         this.allowInsert = allowInsert;
         this.onInsert = onInsert;
         this.onComplete = onComplete;
@@ -403,7 +424,18 @@ public class AiResponseSheet extends BottomSheet {
         Utilities.globalQueue.postRunnable(() -> {
             ArrayList<Message> messages = withHistory
                     ? AiConfig.getConversationHistory() : new ArrayList<>();
-            messages.add(new Message("user", prompt));
+            ArrayList<ImagePart> images = new ArrayList<>();
+            if (imagePaths != null) {
+                for (int a = 0; a < imagePaths.size(); a++) {
+                    ImagePart image = Client.loadImagePart(imagePaths.get(a));
+                    if (image != null) {
+                        images.add(image);
+                    }
+                }
+            }
+            messages.add(images.isEmpty()
+                    ? new Message("user", prompt)
+                    : new Message("user", prompt, images));
             AndroidUtilities.runOnUIThread(() -> {
                 if (finished || dismissed) {
                     return;
