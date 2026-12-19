@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.exteraless.ai.AiConfig;
+import app.exteraless.ai.data.ImagePart;
 import app.exteraless.ai.data.Message;
 import app.exteraless.ai.data.Role;
 import app.exteraless.ai.data.Service;
@@ -540,8 +541,16 @@ public class Client {
     private static JSONObject encode(Message message) throws Exception {
         JSONObject encoded = new JSONObject();
         encoded.put("role", message.role());
-        byte[] image = message.getImageData();
-        if (image == null || image.length == 0) {
+        List<ImagePart> images = message.getImages();
+        boolean hasImage = false;
+        for (int a = 0; a < images.size(); a++) {
+            ImagePart image = images.get(a);
+            if (image != null && image.getData() != null && image.getData().length > 0) {
+                hasImage = true;
+                break;
+            }
+        }
+        if (!hasImage) {
             encoded.put("content", message.content());
             return encoded;
         }
@@ -549,10 +558,16 @@ public class Client {
         if (!TextUtils.isEmpty(message.content())) {
             parts.put(new JSONObject().put("type", "text").put("text", message.content()));
         }
-        String data = "data:" + message.getMimeType() + ";base64,"
-                + Base64.encodeToString(image, Base64.NO_WRAP);
-        parts.put(new JSONObject().put("type", "image_url")
-                .put("image_url", new JSONObject().put("url", data)));
+        for (int a = 0; a < images.size(); a++) {
+            ImagePart image = images.get(a);
+            if (image == null || image.getData() == null || image.getData().length == 0) {
+                continue;
+            }
+            String data = "data:" + image.getMimeType() + ";base64,"
+                    + Base64.encodeToString(image.getData(), Base64.NO_WRAP);
+            parts.put(new JSONObject().put("type", "image_url")
+                    .put("image_url", new JSONObject().put("url", data)));
+        }
         encoded.put("content", parts);
         return encoded;
     }
@@ -728,6 +743,12 @@ public class Client {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Loads a local image for an AI request, downscaling it when the file is too large. */
+    public static ImagePart loadImagePart(String path) {
+        ImagePayload payload = loadImage(path);
+        return payload == null ? null : new ImagePart(payload.data, payload.mimeType);
     }
 
     private static ImagePayload loadImage(String path) {
