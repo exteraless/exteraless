@@ -27,6 +27,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 
+import app.exteraless.network.SpeedBoostPolicy;
 import tw.nekomimi.nekogram.NekoConfig;
 
 public class FileUploadOperation {
@@ -357,11 +358,13 @@ public class FileUploadOperation {
                     isBigFile = true;
                 }
 
+                boolean premium = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium();
+                boolean uploadBoost = NekoConfig.uploadBoost.Bool() || isFastUpload();
                 long maxUploadParts = MessagesController.getInstance(currentAccount).config.uploadMaxFileParts.get();
-                if (AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
+                if (SpeedBoostPolicy.isUploadPremiumLevel(premium, uploadBoost) && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
                     maxUploadParts = MessagesController.getInstance(currentAccount).config.uploadMaxFilePartsPremium.get();
                 }
-                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : isBigFile ? minUploadChunkSizeBig : NekoConfig.uploadBoost.Bool() || isFastUpload() ? minUploadChunkSizeBoost : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
+                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : isBigFile ? minUploadChunkSizeBig : uploadBoost ? minUploadChunkSizeBoost : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                 if (1024 % uploadChunkSize != 0) {
                     int chunkSize = 64;
                     while (uploadChunkSize > chunkSize) {
@@ -370,8 +373,8 @@ public class FileUploadOperation {
                     uploadChunkSize = chunkSize;
                 }
                 maxRequestsCount = Math.max(1, (slowNetwork ? maxUploadingSlowNetworkKBytes : maxUploadingKBytes) / uploadChunkSize);
-                // TDLib uploads premium files over 8 sessions.
-                uploadConnectionsCount = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() ? ConnectionsManager.UploadConnectionsCountPremium : 4;
+                // TDLib uploads Premium files over 8 sessions; the boost opts into the same pool.
+                uploadConnectionsCount = SpeedBoostPolicy.uploadConnections(premium, uploadBoost);
 
                 if (isEncrypted) {
                     freeRequestIvs = new ArrayList<>(maxRequestsCount);

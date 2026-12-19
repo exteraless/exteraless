@@ -33,6 +33,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipException;
 
+import app.exteraless.network.SpeedBoostPolicy;
 import tw.nekomimi.nekogram.NekoConfig;
 
 public class FileLoadOperation {
@@ -50,6 +51,8 @@ public class FileLoadOperation {
     public static ImmutableByteArrayOutputStream filesQueueByteBuffer;
     private boolean forceSmallChunk;
     private boolean useDownloadByteBudget;
+    private boolean useNativeDownloadByteBudget;
+    private int downloadSpeedBoostLevel;
     private int downloadConnectionsCount = 2;
     private boolean paceDocumentRequests;
     private DownloadRequestPacer downloadRequestPacer;
@@ -301,15 +304,16 @@ public class FileLoadOperation {
     }
 
     private void updateParams() {
-        // Ускорение загрузки, три уровня — перенос FileLoadOperation.updateParams
-        // exteraGram (12.9.0, строка 1758). Уровень 2 берёт куски по мегабайту и
-        // двенадцать параллельных запросов.
-        if (app.exteraless.general.GeneralConfig.INSTANCE.downloadSpeedBoost() == 2 && !forceSmallChunk) {
+        // Ускорение загрузки, три уровня. При активном byte-budget планировщике
+        // Telegram 13+ уровень также задаёт бюджет и число соединений в updateDownloadByteBudget.
+        downloadSpeedBoostLevel = SpeedBoostPolicy.normalizeDownloadLevel(
+                app.exteraless.general.GeneralConfig.INSTANCE.downloadSpeedBoost());
+        if (downloadSpeedBoostLevel == SpeedBoostPolicy.EXTREME && !forceSmallChunk) {
             downloadChunkSizeBig = 1024 * 1024;
             maxDownloadRequests = 12;
             maxDownloadRequestsBig = 12;
         } else if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get()
-                || app.exteraless.general.GeneralConfig.INSTANCE.downloadSpeedBoost() == 1) && !forceSmallChunk) {
+                || downloadSpeedBoostLevel == SpeedBoostPolicy.FAST) && !forceSmallChunk) {
             downloadChunkSizeBig = 1024 * 512;
             maxDownloadRequests = 8;
             maxDownloadRequestsBig = 8;
@@ -894,16 +898,41 @@ public class FileLoadOperation {
         return start(stream, streamOffset, streamPriority);
     }
 
-    // Snapshot the policy for this operation, including its connection pool.
-    // Streams use it too, like TDLib, which shares one downloader between streaming and downloads.
     private void updateDownloadByteBudget() {
         useDownloadByteBudget = !MessagesController.getInstance(currentAccount).config.downloadImprovementKillswitch.get() &&
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
+        // The native 13+ byte-budget scheduler only knows Premium/non-Premium limits, so boosted
+        // tiers schedule on the Java side with their own budget and connections instead.
+        useNativeDownloadByteBudget = useDownloadByteBudget
+                && SpeedBoostPolicy.useNativeDownloadByteBudget(downloadSpeedBoostLevel);
         if (useDownloadByteBudget) {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
-            downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
-            int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
-            currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
+            downloadConnectionsCount = SpeedBoostPolicy.downloadConnections(downloadSpeedBoostLevel, premium);
+            currentMaxDownloadRequests = SpeedBoostPolicy.maxDownloadRequests(
+                    downloadSpeedBoostLevel, premium, currentDownloadChunkSize);
+        }
+    }
+
+    // Saved partial downloads may use a smaller chunk size than the current boost tier.
+    private void alignDownloadChunkSizeToSavedParts() {
+        if (notLoadedBytesRanges == null || notLoadedBytesRanges.isEmpty()
+                || currentDownloadChunkSize <= downloadChunkSize) {
+            return;
+        }
+        int alignedChunk = currentDownloadChunkSize;
+        for (int a = 0, size = notLoadedBytesRanges.size(); a < size; a++) {
+            Range range = notLoadedBytesRanges.get(a);
+            while (alignedChunk > downloadChunkSize
+                    && ((range.start % alignedChunk) != 0
+                    || (range.end < totalBytesCount && (range.end % alignedChunk) != 0))) {
+                alignedChunk /= 2;
+            }
+        }
+        if (alignedChunk != currentDownloadChunkSize) {
+            currentDownloadChunkSize = alignedChunk;
+            if (useDownloadByteBudget) {
+                updateDownloadByteBudget();
+            }
         }
     }
 
@@ -1250,6 +1279,7 @@ public class FileLoadOperation {
                     FileLog.e(e, !AndroidUtilities.isFilNotFoundException(e));
                 }
             }
+            alignDownloadChunkSizeToSavedParts();
 
             if (fileMetadata != null) {
                 FileLoader.getInstance(currentAccount).getFileDatabase().saveFileDialogId(cacheFileParts, fileMetadata);
@@ -2177,6 +2207,8 @@ public class FileLoadOperation {
                     }
                 } else if (!forceSmallChunk) {
                     forceSmallChunk = true;
+                    useDownloadByteBudget = false;
+                    useNativeDownloadByteBudget = false;
                     currentDownloadChunkSize =  1024 * 32;
                     currentMaxDownloadRequests = 4;
                 }
@@ -2499,15 +2531,15 @@ public class FileLoadOperation {
             final TLObject request;
             int connectionType;
             if (useConnectionType == -1) {
-                // Both pool sizes are powers of two; keep the index valid if the counter wraps.
-                connectionType = ConnectionsManager.ConnectionTypeDownload | ((requestsCount & (downloadConnectionsCount - 1)) << 16);
+                // Boosted tiers can use a non-power-of-two connection count (6), so use a modulo.
+                connectionType = ConnectionsManager.ConnectionTypeDownload | ((requestsCount % downloadConnectionsCount) << 16);
                 //globalRequestPointer++;
             } else {
                 connectionType = useConnectionType;
             }
 
             int flags = (isForceRequest ? ConnectionsManager.RequestFlagForceDownload : 0);
-            if (useDownloadByteBudget) {
+            if (useNativeDownloadByteBudget) {
                 flags |= ConnectionsManager.RequestFlagDownloadByteBudget;
                 if (totalBytesCount < 20 * 1024) {
                     flags |= ConnectionsManager.RequestFlagSmallDownload;
