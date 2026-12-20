@@ -157,6 +157,7 @@ import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.LocalPremiumStatusHelper;
 
 import com.radolyn.ayugram.AyuConstants;
+import com.radolyn.ayugram.messages.AyuDeletedMessagePolicy;
 import com.radolyn.ayugram.messages.AyuSavePreferences;
 import com.radolyn.ayugram.messages.AyuMessagesController;
 import com.radolyn.ayugram.utils.AyuGhostUtils;
@@ -7658,7 +7659,23 @@ public class MessagesController extends BaseController implements NotificationCe
         int ayuDeletedMessagesCount = 0;
         if (!scheduled && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
             var ayuMessagesController = AyuMessagesController.getInstance();
-            if (DialogObject.isEncryptedDialog(dialogId) && messages != null && !messages.isEmpty()) { // process TTL messages from secrets
+            final long ayuUserId = UserConfig.getInstance(currentAccount).clientUserId;
+            final boolean hasMessages = messages != null && !messages.isEmpty();
+            final boolean manualDialogDeletion = hasMessages && !DialogObject.isEncryptedDialog(dialogId) && taskId == 0 && !cacheOnly;
+            if (manualDialogDeletion) {
+                // Not every caller marks its deletion as user-initiated; keep the guarantee that
+                // manual deletions are cleaned up and never saved as deleted messages.
+                for (var msgId : messages) {
+                    if (msgId != null && !AyuState.isDeleteKept(dialogId, msgId) && !AyuState.isDeletePermitted(dialogId, msgId)) {
+                        AyuState.permitDeleteMessage(dialogId, msgId);
+                    }
+                }
+            }
+            // The UI thread consumes delete permits as soon as messagesDeleted is posted below, so
+            // snapshot the self-deleted ids before any worker that saves messages can read them.
+            final Set<Integer> selfDeletedIds = AyuDeletedMessagePolicy.snapshotSelfDeleted(messages, dialogId, AyuState::isDeletePermitted);
+
+            if (hasMessages && DialogObject.isEncryptedDialog(dialogId)) { // process TTL messages from secrets
                 final ArrayList<Integer> messagesCopy = new ArrayList<>(messages);
                 final long dialogIdFinal = dialogId;
                 final SparseArray<TLRPC.Message> loadedMessages = collectLoadedDialogMessages(messagesCopy);
@@ -7666,7 +7683,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     ArrayList<AyuSavePreferences> ayuPrefsList = new ArrayList<>();
                     for (int a = 0; a < messagesCopy.size(); a++) {
                         int msgId = messagesCopy.get(a);
-                        if (AyuState.isDeletePermitted(dialogIdFinal, msgId)) {
+                        if (!AyuDeletedMessagePolicy.shouldSaveDeletedMessage(msgId, selfDeletedIds)) {
                             continue;
                         }
                         TLRPC.Message owner = loadedMessages.get(msgId);
@@ -7687,7 +7704,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         getNotificationCenter().postNotificationName(AyuConstants.MESSAGES_DELETED_NOTIFICATION, dialogIdFinal, messagesCopy);
                     });
                 });
-            } else if (messages != null && !messages.isEmpty() && (taskId != 0 || cacheOnly)) { // process TTL messages
+            } else if (hasMessages && (taskId != 0 || cacheOnly)) { // process TTL messages
                 final ArrayList<Integer> messagesCopy = new ArrayList<>(messages);
                 final long dialogIdFinal = dialogId;
                 final SparseArray<TLRPC.Message> loadedMessages = collectLoadedDialogMessages(messagesCopy);
@@ -7695,7 +7712,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     var invalidate = new ArrayList<Integer>();
                     ArrayList<AyuSavePreferences> ayuPrefsList = new ArrayList<>();
                     for (var msgId : messagesCopy) {
-                        if (AyuState.isDeletePermitted(dialogIdFinal, msgId)) {
+                        if (!AyuDeletedMessagePolicy.shouldSaveDeletedMessage(msgId, selfDeletedIds)) {
                             continue;
                         }
                         TLRPC.Message loaded = loadedMessages.get(msgId);
@@ -7714,20 +7731,16 @@ public class MessagesController extends BaseController implements NotificationCe
                         getNotificationCenter().postNotificationName(AyuConstants.MESSAGES_DELETED_NOTIFICATION, dialogIdFinal, invalidate);
                     });
                 });
-            } else if ((messages != null && !messages.isEmpty())) { // process manual deletion of deleted messages
-                var userId = UserConfig.getInstance(currentAccount).clientUserId;
-                ArrayList<Integer> permittedForAyuDeletion = new ArrayList<>();
-                for (var msgId : messages) {
-                    if (!AyuState.isDeleteKept(dialogId, msgId) && !AyuState.isDeletePermitted(dialogId, msgId)) {
-                        AyuState.permitDeleteMessage(dialogId, msgId);
-                    }
-                    if (AyuState.isDeletePermitted(dialogId, msgId)) {
-                        permittedForAyuDeletion.add(msgId);
-                    }
-                }
-                var existingMessageIds = ayuMessagesController.getExistingMessageIds(userId, dialogId, permittedForAyuDeletion);
+            }
+
+            // Drop saved copies of messages the user deletes themselves; otherwise the saved
+            // "deleted message" is merged back into the chat when it is reopened. This used to run
+            // only for non-encrypted dialogs, so deleting a saved deleted message in a secret chat
+            // kept its database row and the message reappeared.
+            if (!selfDeletedIds.isEmpty()) {
+                var existingMessageIds = ayuMessagesController.getExistingMessageIds(ayuUserId, dialogId, new ArrayList<>(selfDeletedIds));
                 if (!existingMessageIds.isEmpty()) {
-                    ayuMessagesController.deleteMessages(userId, dialogId, existingMessageIds);
+                    ayuMessagesController.deleteMessages(ayuUserId, dialogId, existingMessageIds);
                     ayuDeletedMessagesCount = existingMessageIds.size();
                 }
             }
