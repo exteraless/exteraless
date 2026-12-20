@@ -4441,6 +4441,9 @@ public class ChatActivity extends BaseFragment implements
                     if (str.length() != 0) {
                         SendMessagesHelper.getInstance(currentAccount)
                                 .sendMessage(str.toString(), dialog_id, replyTo, getThreadMessage(), null, false, null, null, null, !NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, null, false);
+                        for (int b = 0; b < toDeleteMessagesIds.size(); b++) {
+                            AyuState.permitDeleteMessage(dialog_id, toDeleteMessagesIds.get(b));
+                        }
                         MessagesController.getInstance(currentAccount).deleteMessages(toDeleteMessagesIds, null, null, dialog_id, 0, true, MODE_DEFAULT);
                     }
                     clearSelectionMode();
