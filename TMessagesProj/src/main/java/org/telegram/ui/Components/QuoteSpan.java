@@ -140,12 +140,17 @@ public class QuoteSpan implements LeadingMarginSpan {
         if (spannable == null) {
             return -1;
         }
+        start = Utilities.clamp(start, spannable.length(), 0);
+        end = Utilities.clamp(end, spannable.length(), 0);
+        if (start > end) {
+            final int tmp = start;
+            start = end;
+            end = tmp;
+        }
         QuoteSpan[] existingSpans = spannable.getSpans(start, end, QuoteSpan.class);
         if (existingSpans != null && existingSpans.length > 0) {
             return -1;
         }
-        start = Utilities.clamp(start, spannable.length(), 0);
-        end = Utilities.clamp(end, spannable.length(), 0);
         final QuoteStyleSpan styleSpan = new QuoteStyleSpan();
         final QuoteSpan quoteSpan = styleSpan.span = new QuoteSpan(false, collapse, styleSpan);
         quoteSpan.start = start;
@@ -161,6 +166,12 @@ public class QuoteSpan implements LeadingMarginSpan {
         }
         start = Utilities.clamp(start, editable.length(), 0);
         end = Utilities.clamp(end, editable.length(), 0);
+        if (start > end) {
+            // Selection can be reversed (anchor after the moving edge), so order the bounds before editing.
+            final int tmp = start;
+            start = end;
+            end = tmp;
+        }
         if (start > 0 && editable.charAt(start - 1) != '\n') {
             editable.insert(start, "\n");
             start++;
